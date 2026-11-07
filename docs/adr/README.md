@@ -32,3 +32,10 @@ A record is `Proposed` until the human accepts it.
 | :--- | :--- |
 | [0001](0001-the-rules-and-the-harness-are-adopted-from-brodo.md) | The rules and the harness are adopted from brodo, with the changes viskit needs |
 | [0002](0002-vtk-is-read-and-recorded-and-the-forbidden-list-is-shared.md) | VTK and ParaView may be read and are recorded; the list of forbidden sources is shared with brodo |
+| [0003](0003-points-are-f32-or-f64-as-given.md) | Points are `f32` or `f64`, held in the type they are given |
+| [0004](0004-cell-indices-are-i64-in-memory.md) | Cell offsets and connectivity are `i64` in memory |
+| [0005](0005-the-minimum-rust-version-is-1-98.md) | The minimum Rust version is 1.98 |
+| [0006](0006-cell-types-are-vtk-linear-cells-until-a-use-needs-more.md) | Cell types are VTK's linear cells until a use needs more |
+| [0007](0007-the-licence-is-mit-or-apache-2-0.md) | The licence is MIT OR Apache-2.0 |
+| [0008](0008-viskit-io-reads-into-viskit-types-only.md) | `viskit-io` reads into viskit's types only |
+| [0009](0009-the-data-model-validates-what-it-holds.md) | The data model's types validate what they hold |

@@ -82,7 +82,7 @@ now.
 
 | Crate | Contents | Status |
 | :--- | :--- | :--- |
-| `viskit-core` | The data model (§5) | next |
+| `viskit-core` | The data model (§5) | built in part |
 | `viskit-io` | VTK's file formats (§8) | next |
 | `viskit-brodo` | brodo's grids as a dataset (§10) | held |
 | `viskit-filters` | Filters as pure functions (§6) | held |
@@ -107,7 +107,12 @@ viskit-filters      viskit-render     viskit-io     viskit-brodo
 - `viskit-brodo` is the only crate that depends on brodo; brodo never depends on viskit.
 - Bindings (Python by pyo3, WebAssembly) are thin users of the crates above, held.
 
-## 5. Data model (`viskit-core`, next)
+## 5. Data model (`viskit-core`, built in part)
+
+The sketches below show what each type holds. Their fields are private: each type is made
+by a constructor that refuses what breaks its invariants, with a typed error its rustdoc
+names, and is read through accessors (ADR-0009). No public enum is `#[non_exhaustive]`
+(ADR-0009).
 
 ### 5.1 Arrays
 
@@ -119,9 +124,9 @@ pub enum DataArray {
 }
 
 pub struct Array {
-    pub name: String,
-    pub components: usize,   // 1 scalar, 3 vector, 9 tensor; tuples stored interleaved
-    pub data: DataArray,
+    name: String,
+    components: usize,   // 1 scalar, 3 vector, 9 tensor; tuples stored interleaved
+    data: DataArray,
 }
 ```
 
@@ -134,8 +139,8 @@ pub struct Array {
 
 ```rust
 pub struct Attributes {
-    pub arrays: Vec<Array>,
-    pub active: ActiveArrays,   // indices of Scalars, Vectors, Normals, TCoords, Tensors
+    arrays: Vec<Array>,
+    active: BTreeMap<Attribute, usize>,   // Scalars, Vectors, Normals, TCoords, Tensors
 }
 ```
 
@@ -145,8 +150,8 @@ Names need not be unique, as in VTK; lookup by name returns the first.
 
 ```rust
 pub struct CellArray {
-    pub offsets: Arc<[i64]>,       // n_cells + 1, starting at 0
-    pub connectivity: Arc<[i64]>,
+    offsets: Arc<[i64]>,       // n_cells + 1, starting at 0
+    connectivity: Arc<[i64]>,
 }
 
 #[repr(u8)]
@@ -156,9 +161,11 @@ pub enum CellType { Vertex = 1, PolyVertex = 2, Line = 3, PolyLine = 4, Triangle
 ```
 
 - `CellType` holds VTK's numbers, so `types` arrays are read and written as bytes.
+- Offsets and connectivity are `i64` in memory, whatever a file holds (ADR-0004).
 - Offsets start at 0 and have one more entry than cells; VTK's XML offsets omit the
   leading 0, which the I/O layer adds or drops.
-- Higher-order cells and polyhedra are held until a use needs them (ROADMAP.md §3, Q-004).
+- `CellType` holds VTK's linear cells, 1 to 14; any other number is refused with a typed
+  error naming it. Higher-order cells and polyhedra join when a use needs them (ADR-0006).
 
 ### 5.4 Datasets
 
@@ -175,9 +182,13 @@ pub enum DataObject {
 }
 ```
 
-Every dataset has `point_data`, `cell_data` and `field_data` (`Attributes`). Behaviour
-common to the geometric kinds (counts, bounds, a cell's points) is a trait, `DataSet`,
-implemented by each; `DataObject` is what crosses crate boundaries and files.
+Every dataset but `MultiBlock` has `point_data`, `cell_data` and `field_data`
+(`Attributes`), each array of the first two holding one tuple per point or per cell. A dataset's
+points are a `DataArray` of `F32` or `F64`, three components per point, held in the type
+they were read or given in; any other element type is refused (ADR-0003). Behaviour
+common to the geometric kinds (counts, bounds, a cell's points) is to be a trait,
+`DataSet`, implemented by each, written when something calls it, as are the held variants
+(ADR-0009); `DataObject` is what crosses crate boundaries and files.
 
 ## 6. Filters (`viskit-filters`, held)
 
@@ -229,7 +240,10 @@ design it would follow:
   (zlib, LZ4, LZMA as found).
 - Writing defaults to `appended` raw, `UInt64` headers, little-endian, with compression
   chosen by the caller (none, zlib or LZ4).
+- Offsets and connectivity are read as `Int32` or `Int64`, and held as `i64` (§5.3).
 - Legacy binary is big-endian; the reader swaps bytes.
+- The public API reads into viskit's types and writes from them; the lower layers (XML
+  elements, arrays before decoding) are private (ADR-0008).
 - Every reader takes a limit on what it allocates, so a hostile file cannot exhaust
   memory.
 - Same input, same bytes: writers are deterministic.

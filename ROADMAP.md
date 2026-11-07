@@ -8,11 +8,17 @@ the design is in [ARCHITECTURE.md](ARCHITECTURE.md); versions are in
 
 Overwritten at the end of every unit of work (PLANNING.md §1). History is in git.
 
-- **Done**: the map (ARCHITECTURE.md), and the rules and the harness adopted from brodo
-  (ADR-0001, ADR-0002, both accepted), the gate passing on a workspace with no crate.
-- **Next**: the owner answers or defers the open questions (§3); then stage 1's first
-  crate, `viskit-core`.
+- **Done**: the open questions Q-001 to Q-006 answered by the owner (ADR-0003 to
+  ADR-0008, accepted); `viskit-core` built, its types validating what they hold
+  (ADR-0009, accepted), the workspace's members `crates/*`, and every step of the gate
+  running on it but V9, which waits for 1.0.
+- **Next**: docs/formats.md's first format, `.vtu`
+  written as appended raw data, and the VTK oracle (stage 1).
 - **Unresolved**: the gate has not run on GitHub Actions, the repository having no remote.
+  VTK's Python is not installed under `out/`: installing it was refused by the agent's
+  permissions on 2026-11-07, so the owner installs it (TESTING.md §3) before the oracle.
+  `ImageData` holds its dimensions, not an extent: how a `.vti` whose extent does not
+  start at 0 is read and written back is decided with `viskit-io`.
 
 ## 2. Stages
 
@@ -29,7 +35,7 @@ human chooses by its content (PLANNING.md §7, TESTING.md §2).
 - [x] The rules and the harness, adopted from brodo (ADR-0001), and the rules on sources
       (ADR-0002)
 - [x] The owner accepts ADR-0001 and ADR-0002
-- [ ] The owner answers or defers the open questions (§3)
+- [x] The owner answers or defers the open questions (§3)
 - [ ] A remote on GitHub, and the gate's first run there read (TESTING.md §4)
 - [ ] The closing checks the owner chooses; the version 0.1.0 (TESTING.md V2)
 
@@ -38,7 +44,7 @@ human chooses by its content (PLANNING.md §7, TESTING.md §2).
 **Trigger**: writing VTK files from Rust that are smaller and faster than ASCII, and
 reading them back.
 
-- [ ] `viskit-core`: `DataArray`, `Array`, `Attributes`, `CellArray`, `CellType`,
+- [x] `viskit-core`: `DataArray`, `Array`, `Attributes`, `CellArray`, `CellType`,
       `ImageData`, `PolyData`, `UnstructuredGrid`, `MultiBlock`, `DataObject`; the
       workspace's members turned to `crates/*` (ADR-0001)
 - [ ] docs/formats.md: each format below stated before its code (TESTING.md T13)
@@ -112,16 +118,13 @@ burden; or an interactive viewer needs it.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-| Id | Question | Leaning |
-| :--- | :--- | :--- |
-| Q-001 | Points as `f32`, `f64` or either (a `DataArray`)? | either, as VTK; filters may convert |
-| Q-002 | Offsets and connectivity as `i64` only, or `i32` too for smaller files? | `i64` in memory, either in files |
-| Q-003 | The minimum Rust version | brodo's, 1.98, as `rust-toolchain.toml` pins now (ADR-0001) |
-| Q-004 | When higher-order cells and polyhedra join `CellType` | when a use needs them |
-| Q-005 | Licence | MIT OR Apache-2.0, as brodo, and as `Cargo.toml` states now |
-| Q-006 | Whether `viskit-io` reads into viskit's types only, or offers a lower layer of raw XML pieces | viskit's types only, until a user asks |
+None.
 
-Answered: how much of brodo's process viskit adopts, all of it (ADR-0001).
+Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
+`f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
+the minimum Rust version 1.98 (ADR-0005); Q-004, linear cells until a use needs more
+(ADR-0006); Q-005, MIT OR Apache-2.0 (ADR-0007); Q-006, `viskit-io` reading into viskit's
+types only (ADR-0008).
 
 ## 4. Requests
 
