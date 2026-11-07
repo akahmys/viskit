@@ -17,9 +17,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   so LZ4's pieces differ in size from VTK's, not in what they hold.
 - **Next**: the owner looks at `target/tmp/tree.vtm` in ParaView (TESTING.md T8); then
   reading, which needs an XML parser and golden files VTK writes (TESTING.md T13).
-- **Unresolved**: the remote, `https://github.com/akahmys/viskit.git`, was made by the
-  owner on 2026-11-07; the gate's first run on GitHub Actions follows the first push, and
-  there the oracle is skipped. VTK 9.7.2 reads an empty grid whose offsets keep the
+- **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
+  the owner's run before a push. The gate's first run there, on commit 9a2d12e on
+  2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
+  sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
+  collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
+  sends a report, is on; both set by the owner and read back from the API on 2026-11-07. VTK 9.7.2 reads an empty grid whose offsets keep the
   leading 0 without a warning, so only the oracle tests of grids with cells hold that.
   `ImageData` holds its dimensions, not an extent or a direction: how a `.vti` whose
   extent does not start at 0, or whose direction is not the identity, is read is decided
@@ -41,7 +44,7 @@ human chooses by its content (PLANNING.md §7, TESTING.md §2).
       (ADR-0002)
 - [x] The owner accepts ADR-0001 and ADR-0002
 - [x] The owner answers or defers the open questions (§3)
-- [ ] A remote on GitHub, and the gate's first run there read (TESTING.md §4)
+- [x] A remote on GitHub, and the gate's first run there read (TESTING.md §4)
 - [ ] The closing checks the owner chooses; the version 0.1.0 (TESTING.md V2)
 
 ### Stage 1 — data model and VTK files (next)
