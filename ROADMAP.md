@@ -26,8 +26,10 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   1, viskit-core's tests reading back little of what its types were given; each was
   killed by a test, and the `.vtm` walk's frames became iterators, leaving no index a
   mutant could stop.
-- **Next**: 0.1.0 (TESTING.md V2, V4);
-  then reading, which needs an XML parser and golden files VTK writes (TESTING.md T13).
+- **Done, last**: 0.1.0, closing stage 0 (CHANGELOG.md), its commit to be tagged `v0.1.0`
+  and released on GitHub once the gate there passes on it (TESTING.md V4).
+- **Next**: stage 1's reading, which needs an XML parser and golden files VTK writes
+  (TESTING.md T13).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -59,7 +61,7 @@ retrospective (PLANNING.md §7), as the owner asked on 2026-11-07.
 - [x] A remote on GitHub, and the gate's first run there read (TESTING.md §4)
 - [x] The retrospective and refactoring (PLANNING.md §7): T15 (ADR-0011), PLANNING.md §6,
       item 8 (ADR-0012), the oracle's report of degenerate cells (ADR-0010)
-- [ ] The closing checks the owner chooses; the version 0.1.0 (TESTING.md V2)
+- [x] The closing checks the owner chooses, T11's run; the version 0.1.0 (TESTING.md V2)
 
 ### Stage 1 — data model and VTK files (next)
 
