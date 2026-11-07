@@ -10,6 +10,7 @@ reads FILE with VTK and prints what VTK read, one line each, fields separated by
     image <extent> <origin> <spacing> <direction>
     array <where> <name> <type> <components> <tuples> <values>
     active <where> <attribute> <name>
+    block <place> <name> <kind>
 
 `where` is `points` (the coordinates), `connectivity`, `offsets` (with their leading 0, as
 VTK holds them) and `types` of an unstructured grid, `verts-connectivity`,
@@ -19,6 +20,15 @@ and direction the hexadecimal of their `Float64` bytes. A name is the hexadecima
 UTF-8 bytes, `-` for none and for the cell arrays, whose names VTK sets as it pleases;
 `type` is the XML name of the element type; `values` is the hexadecimal of the values'
 little-endian bytes, `-` for none, so that a test compares them by bits. Connectivity and offsets are given as `Int64`, whatever VTK holds them in.
+
+A multiblock prints `kind vtkMultiBlockDataSet`, then each block in a walk of its tree,
+each block's children in order before the next block: `block`, its place (its index
+among its siblings after its parents', joined by `/`), its name as a name above, and
+`multiblock` or the class of its dataset, then, for a dataset, the lines it prints alone.
+
+Any error or warning VTK gives while reading or describing FILE fails the run, its text
+on standard error: VTK hands back an empty dataset for a file it cannot parse, and drops
+what it will not take with a warning alone (ADR-0010).
 
 `--check` prints the VTK version and fails unless it is VERSION.
 """
@@ -65,7 +75,6 @@ def attribute_lines(where, data, numpy_support, active=True):
 
 def describe(path):
     import vtk
-    from vtk.util import numpy_support
 
     reader = vtk.vtkXMLGenericDataObjectReader()
     reader.SetFileName(path)
@@ -73,6 +82,38 @@ def describe(path):
     data = reader.GetOutput()
     if data is None:
         raise SystemExit(f"VTK read no dataset from {path}")
+    if not data.IsA("vtkMultiBlockDataSet"):
+        return describe_dataset(data)
+    lines = ["kind vtkMultiBlockDataSet"]
+    # A walk with a stack, children pushed in reverse so that it meets them in order.
+    stack = list(reversed(children(data, "")))
+    while stack:
+        child, place, label = stack.pop()
+        if child is None:
+            lines.append(f"block {place} {name(label)} none")
+        elif child.IsA("vtkMultiBlockDataSet"):
+            lines.append(f"block {place} {name(label)} multiblock")
+            stack += reversed(children(child, place))
+        else:
+            lines.append(f"block {place} {name(label)} {child.GetClassName()}")
+            lines += describe_dataset(child)
+    return lines
+
+
+def children(block, at):
+    """Each child of a multiblock with its place and name, in order."""
+    import vtk
+
+    out = []
+    for i in range(block.GetNumberOfBlocks()):
+        label = block.GetMetaData(i).Get(vtk.vtkCompositeDataSet.NAME()) if block.HasMetaData(i) else None
+        out.append((block.GetBlock(i), f"{at}/{i}" if at else str(i), label))
+    return out
+
+
+def describe_dataset(data):
+    from vtk.util import numpy_support
+
     lines = [f"kind {data.GetClassName()}",
              f"points {data.GetNumberOfPoints()}", f"cells {data.GetNumberOfCells()}"]
     if data.IsA("vtkPointSet") and data.GetPoints() is not None:
@@ -114,7 +155,14 @@ def main():
     if len(sys.argv) != 2:
         print(__doc__)
         return 2
-    print("\n".join(describe(sys.argv[1])))
+    # VTK's errors and warnings, caught rather than printed, so that one fails the run.
+    caught = vtk.vtkStringOutputWindow()
+    vtk.vtkOutputWindow.SetInstance(caught)
+    lines = describe(sys.argv[1])
+    if caught.GetOutput():
+        print(caught.GetOutput(), file=sys.stderr)
+        return 1
+    print("\n".join(lines))
     return 0
 
 

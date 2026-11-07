@@ -1,6 +1,11 @@
 doc viskit-io crates/viskit-io/src/../README.md - #1
+lib viskit_io compress::tests::a_last_piece_that_is_full_is_counted_as_0
+lib viskit_io compress::tests::an_empty_array_is_a_header_of_no_piece
+lib viskit_io compress::tests::values_are_cut_into_pieces_of_32768_bytes_each_compressed
 lib viskit_io vti::tests::an_origin_or_spacing_not_finite_is_refused
 lib viskit_io vti::tests::the_extent_starts_at_0_and_an_empty_axis_is_0_to_minus_1
+lib viskit_io vtm::tests::a_file_name_not_in_utf8_is_refused
+lib viskit_io vtm::tests::a_path_with_no_file_name_is_refused
 lib viskit_io vtp::tests::strips_are_written_before_polygons
 lib viskit_io vtu::tests::a_name_xml_does_not_allow_is_refused
 lib viskit_io vtu::tests::an_active_array_shadowed_by_an_earlier_name_is_refused
@@ -8,13 +13,23 @@ lib viskit_io vtu::tests::offsets_count_each_block_and_its_header
 lib viskit_io xml::tests::a_block_is_its_byte_count_then_its_values
 lib viskit_io xml::tests::a_name_xml_does_not_allow_is_refused
 lib viskit_io xml::tests::names_are_escaped_for_an_attribute
+test format the_same_dataset_compressed_gives_the_same_bytes
 test format the_same_grid_gives_the_same_bytes
 test format the_same_polygonal_data_or_image_gives_the_same_bytes
+test format the_same_tree_gives_the_same_files
 test oracle oracle_a_flat_image
+test oracle oracle_a_grid_of_many_pieces
+test oracle oracle_a_tree_compressed
+test oracle oracle_a_tree_of_every_kind_of_dataset
 test oracle oracle_an_empty_grid
 test oracle oracle_an_empty_image
+test oracle oracle_an_empty_tree
 test oracle oracle_an_image_of_awkward_origin_and_spacing
 test oracle oracle_empty_polygonal_data
+test oracle oracle_every_dataset_compressed_by_lz4
+test oracle oracle_every_dataset_compressed_by_zlib
 test oracle oracle_every_element_type_and_attribute
 test oracle oracle_every_linear_cell_type
 test oracle oracle_polygonal_data_of_every_kind_of_cell
+test vtm datasets_are_numbered_in_a_walk_of_the_tree
+test vtm each_dataset_is_compressed_as_the_options_say

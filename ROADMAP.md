@@ -8,22 +8,22 @@ the design is in [ARCHITECTURE.md](ARCHITECTURE.md); versions are in
 
 Overwritten at the end of every unit of work (PLANNING.md §1). History is in git.
 
-- **Done**: `viskit-io` writes `.vtu`, `.vtp` and `.vti`, appended raw, `UInt64` headers,
-  uncompressed (docs/formats.md §2 to §5), and VTK 9.7.2 reads each back with every value
-  the same, by `scripts/audit/vtk_oracle.py`, which now prints polygonal cells and an
-  image's extent, origin, spacing and direction (ADR-0010, amended). An image is written
-  with its extent from 0 and the identity direction; an origin or spacing not finite is
-  refused.
-- **Next**: compression of the appended blocks, zlib and LZ4, which needs a new
-  dependency. `target/tmp/poly.vtp` and `target/tmp/flat.vti`, opened in ParaView 6.2.0
-  by the owner on 2026-11-07, showed every cell and value where the data puts it
-  (TESTING.md T8).
-- **Unresolved**: the gate has not run on GitHub Actions, the repository having no remote,
-  and there the oracle is skipped. VTK 9.7.2 reads an empty grid the same whether its
-  offsets keep the leading 0 or its appended data claims base64, so the empty grid's
-  oracle test holds only its counts and its points' type. `ImageData` holds its
-  dimensions, not an extent or a direction: how a `.vti` whose extent does not start at 0,
-  or whose direction is not the identity, is read is decided with the reader.
+- **Done**: `viskit-io` writes `.vtu`, `.vtp`, `.vti` and `.vtm`, appended raw, `UInt64`
+  headers, uncompressed or by zlib or LZ4 as `WriteOptions` say (docs/formats.md §2 to
+  §6), and VTK 9.7.2 reads each back with every value the same, by
+  `scripts/audit/vtk_oracle.py`, which the gate runs on the owner's machine and which now
+  fails on any error or warning VTK gives (ADR-0010). Compression rests on `miniz_oxide`
+  and `lz4_flex`, pure Rust and without `unsafe`; `lz4_flex` has no acceleration to set,
+  so LZ4's pieces differ in size from VTK's, not in what they hold.
+- **Next**: the owner looks at `target/tmp/tree.vtm` in ParaView (TESTING.md T8); then
+  reading, which needs an XML parser and golden files VTK writes (TESTING.md T13).
+- **Unresolved**: the remote, `https://github.com/akahmys/viskit.git`, was made by the
+  owner on 2026-11-07; the gate's first run on GitHub Actions follows the first push, and
+  there the oracle is skipped. VTK 9.7.2 reads an empty grid whose offsets keep the
+  leading 0 without a warning, so only the oracle tests of grids with cells hold that.
+  `ImageData` holds its dimensions, not an extent or a direction: how a `.vti` whose
+  extent does not start at 0, or whose direction is not the identity, is read is decided
+  with the reader.
 
 ## 2. Stages
 
@@ -55,12 +55,14 @@ reading them back.
 - [ ] docs/formats.md: each format below stated before its code (TESTING.md T13)
 - [ ] The VTK oracle: `scripts/audit/vtk_oracle.py`, the VTK version it names, and golden
       files written by VTK for the readers (T13)
-- [ ] `viskit-io`, writing: `.vtu`, `.vtp`, `.vti` as appended raw data, `UInt64`
+- [x] `viskit-io`, writing: `.vtu`, `.vtp`, `.vti` as appended raw data, `UInt64`
       headers, uncompressed; then zlib and LZ4
 - [ ] `viskit-io`, reading: the same formats in `ascii`, `binary` and `appended`
       encodings, `UInt32` and `UInt64` headers, compressed or not, under a limit, each
       reading module listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
-- [ ] `.vtm` and `.pvd`
+- [ ] `.vtm`: written; reading to come
+- [ ] `.pvd`, held: VTK 9.7.2 neither reads nor writes it, so it waits for a use and an
+      oracle (ADR-0010)
 - [ ] A fuzz target for each way a reader reads (TESTING.md T6)
 
 **Exit**: every format in the list is written by viskit and read back by VTK with the same

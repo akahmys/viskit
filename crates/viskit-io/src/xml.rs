@@ -69,10 +69,15 @@ impl Block<'_> {
         u64::try_from(bytes).map_err(|_| Error::TooLarge(self.len()))
     }
 
-    /// Writes the block: its byte count as a little-endian `UInt64`, then its values,
-    /// little-endian.
+    /// Writes the block uncompressed: its byte count as a little-endian `UInt64`, then its
+    /// values, little-endian.
     pub(crate) fn write(self, out: &mut impl Write) -> Result<(), Error> {
         out.write_all(&self.bytes()?.to_le_bytes())?;
+        self.write_values(out)
+    }
+
+    /// Writes the values alone, little-endian.
+    pub(crate) fn write_values(self, out: &mut impl Write) -> Result<(), Error> {
         match self {
             Self::Data(data) => write_data(data, out)?,
             Self::Int64(values) => write_le(values, out, i64::to_le_bytes)?,

@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use viskit_core::{
-    Array, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points, PolyData,
-    UnstructuredGrid,
+    Array, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, MultiBlock, Points,
+    PolyData, UnstructuredGrid,
 };
 
 /// A name with every character docs/formats.md §2 escapes.
@@ -279,4 +279,46 @@ pub fn flat_image() -> ImageData {
 /// An image of no points.
 pub fn empty_image() -> ImageData {
     ImageData::new([0, 0, 0], [0.0; 3], [1.0; 3]).expect("image")
+}
+
+/// 8192 `Float64` points, 6 pieces of 32768 bytes exactly, in one poly-vertex whose
+/// connectivity is 2 pieces exactly, with point arrays of 1 piece exactly (`Float32`), half
+/// a piece (`Int16`) and 3 pieces exactly (`UInt8` of 12 components), so that compressed
+/// blocks of one piece, many, and a short last piece are read back.
+pub fn large() -> UnstructuredGrid {
+    let n: u16 = 8192;
+    let coordinates: Vec<f64> = (0..3 * u32::from(n)).map(|k| f64::from(k).sqrt()).collect();
+    let points = Points::new(DataArray::F64(coordinates.into())).expect("points");
+    let connectivity: Vec<i64> = (0..i64::from(n)).collect();
+    let cells = CellArray::new(Arc::from([0, i64::from(n)]), connectivity.into()).expect("cells");
+    let mut point_data = Attributes::new();
+    let f: Vec<f32> = (0..n).map(|k| f32::from(k).sin()).collect();
+    point_data.push(array("full piece", 1, DataArray::F32(f.into())));
+    let h: Vec<i16> = (0..n).map(|k| i16::try_from(k).expect("small") - 4096).collect();
+    point_data.push(array("half piece", 1, DataArray::I16(h.into())));
+    let b: Vec<u8> =
+        (0..u32::from(n) * 12).map(|k| u8::try_from(k * 7 % 256).expect("byte")).collect();
+    point_data.push(array("bytes", 12, DataArray::U8(b.into())));
+    UnstructuredGrid::new(points, cells, Arc::from([CellType::PolyVertex]))
+        .expect("grid")
+        .with_point_data(point_data)
+        .expect("point data")
+}
+
+/// A tree of every kind of dataset: an image named with characters to escape, a block of
+/// the mixed grid, polygonal data, an empty block and a deeper block of every cell type,
+/// and a flat image.
+pub fn tree() -> MultiBlock {
+    let mut deeper = MultiBlock::new();
+    deeper.push("cells", every_cell_type());
+    let mut inner = MultiBlock::new();
+    inner.push("grid", mixed());
+    inner.push("poly", poly());
+    inner.push("hollow", MultiBlock::new());
+    inner.push("deeper", deeper);
+    let mut root = MultiBlock::new();
+    root.push(AWKWARD_NAME, image());
+    root.push("inner", inner);
+    root.push("flat", flat_image());
+    root
 }

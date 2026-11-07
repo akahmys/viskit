@@ -5,18 +5,23 @@ viskit's docs/formats.md; VTK reads back what this crate writes with the same va
 
 - [`write_vtu`] writes an `UnstructuredGrid` as VTK's XML `.vtu`, [`write_vtp`] a
   `PolyData` as `.vtp`, and [`write_vti`] an `ImageData` as `.vti`: appended raw data,
-  `UInt64` headers, little-endian, uncompressed. The same dataset gives the same bytes.
+  `UInt64` headers, little-endian, compressed by zlib or LZ4 or not, as [`WriteOptions`]
+  say. [`write_vtm`] writes a `MultiBlock` as `.vtm`, each dataset in a file of its own
+  beside it. The same dataset and options give the same bytes.
 
 ```rust
 use std::sync::Arc;
 use viskit_core::{CellArray, CellType, DataArray, Points, UnstructuredGrid};
+use viskit_io::{Compression, WriteOptions};
 
 let points = Points::new(DataArray::F64(Arc::from([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0])))?;
 let cells = CellArray::new(Arc::from([0, 3]), Arc::from([0, 1, 2]))?;
 let grid = UnstructuredGrid::new(points, cells, Arc::from([CellType::Triangle]))?;
 
 let mut file = Vec::new();
-viskit_io::write_vtu(&grid, &mut file)?;
+let options = WriteOptions::default().compression(Compression::Zlib);
+viskit_io::write_vtu(&grid, &options, &mut file)?;
 assert!(file.starts_with(b"<VTKFile type=\"UnstructuredGrid\""));
+assert!(file.windows(9).any(|w| w == b"vtkZLibDa"));
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```

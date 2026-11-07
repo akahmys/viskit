@@ -52,3 +52,22 @@ With the `.vtp` and `.vti` writers, the owner chose, when asked on 2026-11-07, t
 vertices, lines, polygons and strips, and, for an image, its extent, origin, spacing and
 direction, the last three as the hexadecimal of their `Float64` bytes, so that a
 decimal number written in the XML is held to the bits it was written from.
+
+## Amendment (2026-11-07)
+
+With the `.vtm` writer, the owner chose, when asked on 2026-11-07, that `vtk_oracle.py`
+also prints a multiblock's tree, each block's place and name, and every dataset in it as
+it prints one alone. `.pvd` was measured to have no reader or writer in VTK 9.7.2's
+Python, so VTK cannot be its oracle; the owner chose to hold `.pvd` until a use asks for
+it, rather than take ParaView's `pvpython` as a second oracle or write it with none.
+
+## Amendment (2026-11-07)
+
+A `.vtm` left without its closing `</vtkMultiBlockDataSet>`, which is not well-formed XML,
+was read by VTK 9.7.2 to an empty multiblock, VTK logging the parse error while the
+script exited 0, so an oracle test expecting an empty tree passed on a file VTK had
+refused. VTK's warning that it dropped an active array of the wrong components had
+likewise been printed and passed. The owner chose, when asked on 2026-11-07, that any
+error or warning VTK gives while the script reads and describes a file fails the run:
+the script catches them with a `vtkStringOutputWindow`, measured to catch both, and to
+catch nothing on a file VTK reads cleanly.

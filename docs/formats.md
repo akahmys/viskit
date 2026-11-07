@@ -22,10 +22,11 @@ PROVENANCE.md, that it rests on, with their versions.
 ## 2. VTK's XML files, as viskit writes them
 
 What `viskit_io::write_vtu`, `write_vtp` and `write_vti` share. VTK 9.7.2 reads what each
-writes back with the same values, by bits (TESTING.md T13, ADR-0010).
+writes back with the same values, by bits, compressed or not (TESTING.md T13, ADR-0010).
 
 **The file.** One `VTKFile` element, with `type` the dataset's kind, `version="1.0"`,
-`byte_order="LittleEndian"` and `header_type="UInt64"`, and no `compressor`. VTK 9.7.2
+`byte_order="LittleEndian"` and `header_type="UInt64"`, and, when the data is compressed,
+`compressor`: `vtkZLibDataCompressor` for zlib, `vtkLZ4DataCompressor` for LZ4. VTK 9.7.2
 writes `version="1.0"` for these kinds, and its readers accept every major version up to
 2; a major version below 2 changes only how a ghost array is named, which viskit does not
 write. Inside it, the dataset's element (§3 to §5), then `AppendedData`, with
@@ -55,10 +56,20 @@ unchanged.
 
 **The appended data** is a line feed, three spaces and `_`, then each array's block in the
 order the elements name them, with nothing between them, then a line feed, two spaces,
-`</AppendedData>`, a line feed, `</VTKFile>` and a line feed. A block is the number of its
-data's bytes, as a little-endian `UInt64`, then the values, little-endian. An array's
-`offset` is the position of its block's first byte, counted in bytes from the byte after
-`_`. An empty array's block is its header alone, of 0.
+`</AppendedData>`, a line feed, `</VTKFile>` and a line feed. An array's `offset` is the
+position of its block's first byte, counted in bytes from the byte after `_`.
+
+Uncompressed, a block is the number of its data's bytes, as a little-endian `UInt64`, then
+the values, little-endian. An empty array's block is its header alone, of 0.
+
+Compressed, an array's values, little-endian, are cut into pieces of 32768 bytes, the last
+holding what remains, and each piece is compressed on its own. The block is a header of
+little-endian `UInt64`s, then the compressed pieces in order: the number of pieces, 32768,
+the size of the last piece if it is shorter than 32768 and else 0, then each compressed
+piece's size in bytes. An empty array has no piece, and its header is `0 32768 0`. zlib
+writes each piece as a zlib stream (RFC 1950) at level 5, the level VTK 9.7.2's writers
+set; LZ4 writes each as an LZ4 block, with no frame. Which compressed bytes stand for a
+piece is not promised, only that they decompress to it.
 
 **Refused**, each by an error naming it (CODING.md Rule 21): a name holding a character XML
 1.0 does not allow (a control character other than tab, line feed and carriage return, or
@@ -94,3 +105,30 @@ decimal numbers, each the shortest that reads back as the same `f64`.
 
 **Refused**, besides §2's: an origin or spacing that is not finite, which no decimal
 number writes.
+
+## 6. Writing `.vtm`
+
+`viskit_io::write_vtm` writes a `MultiBlock` to a path, `NAME.vtm`, and each of its datasets
+to a file of its own in the directory `NAME` beside it, which it makes if it is missing; a
+file there of the same name is replaced, and no other is touched. VTK 9.7.2 reads the tree
+back with its names, and every dataset with the same values (§2).
+
+**The datasets' files** are named `NAME_K` and the extension of their kind, `.vtu`, `.vtp`
+or `.vti`, K counting the datasets from 0 in the order a walk of the tree meets them, each
+block's children in order before the next block, as VTK 9.7.2 names them. Each is written
+as §3 to §5 state, with the same compression.
+
+**The `.vtm` file** is one `VTKFile` element, with `type="vtkMultiBlockDataSet"`,
+`version="1.0"` and `byte_order="LittleEndian"`, holding a `vtkMultiBlockDataSet` element.
+In it each block is, in order, a `Block` element with `index` (its place among its
+siblings, from 0) and `name`, holding its children the same way, when it is a
+`MultiBlock`; or else a `DataSet` element with `index`, `name` and `file`, the path of its
+dataset's file from the `.vtm` file's directory, `NAME/NAME_K.EXT`, its parts joined by
+`/`. Names, and the path, are escaped as §2 says. VTK 9.7.2 reads such a file without the
+XML declaration and `header_type` it writes itself.
+
+**Refused**, besides §2's: a path with no file name, or one not in UTF-8, which no `file`
+attribute writes.
+
+`.pvd` is not written: VTK 9.7.2 neither reads nor writes it, so VTK cannot be its oracle
+(TESTING.md T13; ROADMAP.md §2).

@@ -21,6 +21,8 @@ publish = ["crates-io"]
 viskit-core = { path = "crates/viskit-core", version = "0.0.0" }
 viskit-io = { path = "crates/viskit-io", version = "0.0.0" }
 thiserror = "2.0.21"
+miniz_oxide = "0.9.1"
+lz4_flex = { version = "0.14.0", default-features = false, features = ["alloc", "safe-encode", "safe-decode"] }
 
 # Every member declares `[lints] workspace = true`; the audit fails one that does not.
 # Changing a level here is changing a rule (AGENTS.md, "Changing the rules").

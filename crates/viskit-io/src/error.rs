@@ -34,6 +34,9 @@ pub enum Error {
         /// The values.
         values: [f64; 3],
     },
+    /// A path had no file name, or one not in UTF-8, which no `.vtm` file can name.
+    #[error("the path {0:?} has no file name in UTF-8")]
+    PathName(std::path::PathBuf),
     /// An array held more bytes than a file's header counts.
     #[error("an array of {0} values is too large to write")]
     TooLarge(usize),

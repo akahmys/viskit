@@ -6,11 +6,12 @@ use std::io::Write;
 use viskit_core::{Association, UnstructuredGrid};
 
 use crate::Error;
+use crate::compress::WriteOptions;
 use crate::file::File;
 
 /// Writes `grid` to `out` as VTK's XML unstructured grid (`.vtu`): appended raw data,
-/// `UInt64` headers, little-endian, uncompressed, as docs/formats.md §2 and §3 state. The
-/// same grid gives the same bytes.
+/// `UInt64` headers, little-endian, compressed as `options` say, as docs/formats.md §2 and
+/// §3 state. The same grid and options give the same bytes.
 ///
 /// # Errors
 ///
@@ -18,8 +19,13 @@ use crate::file::File;
 /// [`Error::ShadowedActive`] if an active array's name is also an earlier array's of the
 /// same attributes, [`Error::TooLarge`] if an array's bytes overflow a `u64`, and
 /// [`Error::Io`] if writing fails.
-pub fn write_vtu(grid: &UnstructuredGrid, out: impl Write) -> Result<(), Error> {
-    let mut file = File::begin("UnstructuredGrid", "<UnstructuredGrid>", grid.field_data())?;
+pub fn write_vtu(
+    grid: &UnstructuredGrid,
+    options: &WriteOptions,
+    out: impl Write,
+) -> Result<(), Error> {
+    let mut file =
+        File::begin("UnstructuredGrid", options, "<UnstructuredGrid>", grid.field_data())?;
     let piece = format!(
         "<Piece NumberOfPoints=\"{}\" NumberOfCells=\"{}\">",
         grid.n_points(),
@@ -57,7 +63,7 @@ mod tests {
     #[test]
     fn offsets_count_each_block_and_its_header() -> Result<(), Error> {
         let mut out = Vec::new();
-        write_vtu(&triangle(), &mut out)?;
+        write_vtu(&triangle(), &WriteOptions::default(), &mut out)?;
         let text = String::from_utf8_lossy(&out);
         // Points: 8 + 36 bytes; connectivity: 8 + 24; offsets: 8 + 8; types from 92.
         for offset in ["offset=\"0\"", "offset=\"44\"", "offset=\"76\"", "offset=\"92\""] {
@@ -73,7 +79,7 @@ mod tests {
         let second = point_data.push(scalar("t", 3));
         point_data.set_active(Attribute::Scalars, second)?;
         let grid = triangle().with_point_data(point_data)?;
-        let made = write_vtu(&grid, Vec::new());
+        let made = write_vtu(&grid, &WriteOptions::default(), Vec::new());
         assert!(matches!(
             made,
             Err(Error::ShadowedActive { association: Association::Point, attribute: Attribute::Scalars, name })
@@ -87,7 +93,10 @@ mod tests {
         let mut cell_data = Attributes::new();
         cell_data.push(scalar("bad\u{1}", 1));
         let grid = triangle().with_cell_data(cell_data)?;
-        assert!(matches!(write_vtu(&grid, Vec::new()), Err(Error::NameCharacter(_))));
+        assert!(matches!(
+            write_vtu(&grid, &WriteOptions::default(), Vec::new()),
+            Err(Error::NameCharacter(_))
+        ));
         Ok(())
     }
 }

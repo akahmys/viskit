@@ -29,10 +29,14 @@ translated; a format is written in docs/formats.md.
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `Common/DataModel/vtkStructuredData.h` | how a structured grid's cells are counted from its points, an axis of one point counting one cell |
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `Common/DataModel/vtkStructuredData.cxx` | the same; it holds no count of its own |
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLWriter.cxx` | the attributes of `VTKFile` a writer writes: `version`, `byte_order`, `header_type`, `compressor` |
-| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XMLParser/vtkXMLDataParser.cxx` | what `header_type` may be, that its absence means `UInt32`, and the header before an uncompressed block |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XMLParser/vtkXMLDataParser.cxx` | what `header_type` may be, that its absence means `UInt32`, and the header before an uncompressed block, and the header of a compressed one |
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLReader.cxx` | which file versions a reader accepts |
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLReaderVersion.h` | the newest version a reader accepts, 2.3 |
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLUnstructuredDataReader.cxx` | what a version below 2 changes: the name of the ghost array |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLWriterBase.cxx` | the block size, 32768, and the compression level, 5, a writer sets |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/Core/vtkZLibDataCompressor.cxx` | that a zlib piece is a zlib stream, and is read back to exactly its size |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/Core/vtkLZ4DataCompressor.cxx` | that an LZ4 piece is an LZ4 block, and how a level maps to its acceleration |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/Core/vtkDataCompressor.cxx` | that each piece is decompressed on its own |
 
 ## Source files
 
@@ -52,6 +56,8 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-io/src/error.rs` | nothing else |
 | `crates/viskit-io/src/xml.rs` | VTK-FF and VTK's `vtkXMLDataParser.cxx` at v9.7.2, for the appended block; the XML 1.0 specification, for the characters a name may hold and how they are escaped |
 | `crates/viskit-io/src/file.rs` | VTK-FF, for the elements every XML file shares; VTK's `vtkXMLWriter.cxx` and the readers listed above at v9.7.2, and files VTK 9.7.2 wrote, for the file's attributes and layout (docs/formats.md §1) |
+| `crates/viskit-io/src/compress.rs` | VTK's `vtkXMLDataParser.cxx`, `vtkXMLWriterBase.cxx` and the compressors listed above at v9.7.2, and files VTK 9.7.2 wrote, for the compressed block (docs/formats.md §2) |
+| `crates/viskit-io/src/vtm.rs` | VTK-FF, and files VTK 9.7.2 wrote and read, for the elements of `.vtm`, how its datasets' files are named and where they go (docs/formats.md §6) |
 | `crates/viskit-io/src/vtu.rs` | VTK-FF and files VTK 9.7.2 wrote, for the elements of `.vtu` |
 | `crates/viskit-io/src/vtp.rs` | VTK-FF and files VTK 9.7.2 wrote, for the elements of `.vtp` and their order; VTK 9.7.2's Python, run on 2026-11-07, for the order it numbers polygonal cells in |
 | `crates/viskit-io/src/vti.rs` | VTK-FF and files VTK 9.7.2 wrote, for the attributes of `.vti`'s `ImageData` and `Piece` |

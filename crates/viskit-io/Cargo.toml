@@ -12,6 +12,8 @@ include = ["src/**", "README.md", "LICENSE-APACHE", "LICENSE-MIT"]
 
 [dependencies]
 thiserror.workspace = true
+miniz_oxide.workspace = true
+lz4_flex.workspace = true
 viskit-core.workspace = true
 
 [lints]

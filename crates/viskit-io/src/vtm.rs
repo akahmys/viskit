@@ -1,0 +1,141 @@
+//! Writing a multiblock as VTK's XML `.vtm`, its datasets each in a file of its own
+//! (docs/formats.md §6).
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use viskit_core::{Block, DataObject, MultiBlock};
+
+use crate::compress::WriteOptions;
+use crate::xml::escape;
+use crate::{Error, write_vti, write_vtp, write_vtu};
+
+/// Writes `multiblock` to `path`, `NAME.vtm`, and each of its datasets to `NAME/NAME_K.EXT`
+/// beside it, compressed as `options` say, as docs/formats.md §6 states. The directory
+/// `NAME` is made if it is missing; a file in it of the same name is replaced, and no other
+/// is touched. The same multiblock and options give the same bytes in every file.
+///
+/// # Errors
+///
+/// [`Error::PathName`] if `path` has no file name in UTF-8, [`Error::Io`] if making the
+/// directory or writing a file fails, and the errors of [`write_vtu`], [`write_vtp`] and
+/// [`write_vti`] for a dataset in the tree.
+pub fn write_vtm(
+    multiblock: &MultiBlock,
+    options: &WriteOptions,
+    path: impl AsRef<Path>,
+) -> Result<(), Error> {
+    let path = path.as_ref();
+    let stem = path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .ok_or_else(|| Error::PathName(path.to_path_buf()))?;
+    let directory = path.with_file_name(stem);
+    fs::create_dir_all(&directory)?;
+    let mut tree = Tree { xml: String::new(), stem, directory, options, datasets: 0 };
+    tree.line(
+        0,
+        "<VTKFile type=\"vtkMultiBlockDataSet\" version=\"1.0\" byte_order=\"LittleEndian\">",
+    );
+    tree.line(1, "<vtkMultiBlockDataSet>");
+    // A walk with an explicit stack (CODING.md Rule 15): each frame a block's children and
+    // the next of them to write.
+    let mut stack: Vec<(&[Block], usize)> = vec![(multiblock.blocks(), 0)];
+    loop {
+        let depth = stack.len() + 1;
+        let Some(&(blocks, index)) = stack.last() else {
+            break;
+        };
+        let Some(block) = blocks.get(index) else {
+            stack.pop();
+            if !stack.is_empty() {
+                tree.line(depth - 1, "</Block>");
+            }
+            continue;
+        };
+        if let Some(top) = stack.last_mut() {
+            top.1 += 1;
+        }
+        if let Some(inner) = tree.block(depth, index, block)? {
+            stack.push((inner.blocks(), 0));
+        }
+    }
+    tree.line(1, "</vtkMultiBlockDataSet>");
+    tree.line(0, "</VTKFile>");
+    fs::File::create(path)?.write_all(tree.xml.as_bytes())?;
+    Ok(())
+}
+
+/// The `.vtm` file being made, and where its datasets go.
+struct Tree<'a> {
+    xml: String,
+    stem: &'a str,
+    directory: PathBuf,
+    options: &'a WriteOptions,
+    datasets: usize,
+}
+
+impl Tree<'_> {
+    fn line(&mut self, depth: usize, text: &str) {
+        for _ in 0..depth {
+            self.xml.push_str("  ");
+        }
+        self.xml.push_str(text);
+        self.xml.push('\n');
+    }
+
+    /// The element of `block`, the `index`-th of its siblings: a `Block` opened, its
+    /// multiblock returned for its children to be walked, or a `DataSet` whose dataset is
+    /// written to a file of its own.
+    fn block<'b>(
+        &mut self,
+        depth: usize,
+        index: usize,
+        block: &'b Block,
+    ) -> Result<Option<&'b MultiBlock>, Error> {
+        let name = escape(block.name())?;
+        let extension = match block.data() {
+            DataObject::Multi(inner) => {
+                self.line(depth, &format!("<Block index=\"{index}\" name=\"{name}\">"));
+                return Ok(Some(inner));
+            }
+            DataObject::Image(_) => "vti",
+            DataObject::Poly(_) => "vtp",
+            DataObject::Unstructured(_) => "vtu",
+        };
+        let file_name = format!("{}_{}.{extension}", self.stem, self.datasets);
+        let file = fs::File::create(self.directory.join(&file_name))?;
+        match block.data() {
+            DataObject::Image(image) => write_vti(image, self.options, file)?,
+            DataObject::Poly(data) => write_vtp(data, self.options, file)?,
+            DataObject::Unstructured(grid) => write_vtu(grid, self.options, file)?,
+            DataObject::Multi(_) => {}
+        }
+        self.datasets += 1;
+        let relative = escape(&format!("{}/{file_name}", self.stem))?;
+        let element = format!("<DataSet index=\"{index}\" name=\"{name}\" file=\"{relative}\"/>");
+        self.line(depth, &element);
+        Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_with_no_file_name_is_refused() {
+        let made = write_vtm(&MultiBlock::new(), &WriteOptions::default(), "/");
+        assert!(matches!(made, Err(Error::PathName(p)) if p == Path::new("/")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_name_not_in_utf8_is_refused() {
+        use std::os::unix::ffi::OsStrExt;
+        let path = Path::new(std::ffi::OsStr::from_bytes(b"not-utf8-\xff.vtm"));
+        let made = write_vtm(&MultiBlock::new(), &WriteOptions::default(), path);
+        assert!(matches!(made, Err(Error::PathName(p)) if p == path));
+    }
+}

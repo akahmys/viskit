@@ -6,6 +6,7 @@ use std::io::{BufWriter, Write};
 use viskit_core::{Association, Attribute, Attributes, CellArray, CellType, DataArray, Points};
 
 use crate::Error;
+use crate::compress::{Compression, WriteOptions, compressed};
 use crate::xml::{Block, escape};
 
 /// The attributes naming active arrays, in the order they are written.
@@ -17,27 +18,41 @@ const ACTIVE: [(Attribute, &str); 5] = [
     (Attribute::Tensors, "Tensors"),
 ];
 
+/// One appended block: an array's values to write uncompressed, or its compressed block
+/// already made, since its size must be known before the next offset.
+enum Payload<'a> {
+    Raw(Block<'a>),
+    Compressed(Vec<u8>),
+}
+
 /// The XML of a file being made, and the blocks its arrays' offsets point to.
 pub(crate) struct File<'a> {
     kind: &'static str,
+    compression: Compression,
     xml: String,
-    blocks: Vec<Block<'a>>,
+    blocks: Vec<Payload<'a>>,
     offset: u64,
 }
 
 impl<'a> File<'a> {
-    /// A file of `kind`: the `VTKFile` element, the dataset's element opened by `open`, and
-    /// the field data.
+    /// A file of `kind`, written as `options` say: the `VTKFile` element, the dataset's
+    /// element opened by `open`, and the field data.
     pub(crate) fn begin(
         kind: &'static str,
+        options: &WriteOptions,
         open: &str,
         field_data: &'a Attributes,
     ) -> Result<Self, Error> {
-        let mut file = Self { kind, xml: String::new(), blocks: Vec::new(), offset: 0 };
+        let compression = options.compressed_by();
+        let mut file =
+            Self { kind, compression, xml: String::new(), blocks: Vec::new(), offset: 0 };
+        let compressor = compression
+            .compressor()
+            .map_or_else(String::new, |name| format!(" compressor=\"{name}\""));
         file.line(
             0,
             &format!(
-                "<VTKFile type=\"{kind}\" version=\"1.0\" byte_order=\"LittleEndian\" header_type=\"UInt64\">"
+                "<VTKFile type=\"{kind}\" version=\"1.0\" byte_order=\"LittleEndian\" header_type=\"UInt64\"{compressor}>"
             ),
         );
         file.line(1, open);
@@ -65,9 +80,17 @@ impl<'a> File<'a> {
         let line =
             format!("<DataArray {attributes} format=\"appended\" offset=\"{}\" />", self.offset);
         self.line(depth, &line);
-        let end = block.bytes()?.checked_add(8).and_then(|b| b.checked_add(self.offset));
+        let (payload, size) = match self.compression {
+            Compression::None => (Payload::Raw(block), block.bytes()?.checked_add(8)),
+            Compression::Zlib | Compression::Lz4 => {
+                let made = compressed(block, self.compression)?;
+                let size = u64::try_from(made.len()).ok();
+                (Payload::Compressed(made), size)
+            }
+        };
+        let end = size.and_then(|b| b.checked_add(self.offset));
         self.offset = end.ok_or(Error::TooLarge(block.len()))?;
-        self.blocks.push(block);
+        self.blocks.push(payload);
         Ok(())
     }
 
@@ -151,8 +174,11 @@ impl<'a> File<'a> {
         let mut out = BufWriter::new(out);
         out.write_all(self.xml.as_bytes())?;
         out.write_all(b"   _")?;
-        for block in self.blocks {
-            block.write(&mut out)?;
+        for payload in self.blocks {
+            match payload {
+                Payload::Raw(block) => block.write(&mut out)?,
+                Payload::Compressed(bytes) => out.write_all(&bytes)?,
+            }
         }
         out.write_all(b"\n  </AppendedData>\n</VTKFile>\n")?;
         out.into_inner().map_err(|e| Error::Io(e.into_error()))?.flush()?;

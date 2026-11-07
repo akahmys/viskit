@@ -5,11 +5,12 @@ use std::io::Write;
 use viskit_core::{Association, PolyData};
 
 use crate::Error;
+use crate::compress::WriteOptions;
 use crate::file::File;
 
 /// Writes `data` to `out` as VTK's XML polygonal data (`.vtp`): appended raw data, `UInt64`
-/// headers, little-endian, uncompressed, as docs/formats.md §2 and §4 state. The same data
-/// gives the same bytes.
+/// headers, little-endian, compressed as `options` say, as docs/formats.md §2 and §4 state.
+/// The same data and options give the same bytes.
 ///
 /// # Errors
 ///
@@ -17,8 +18,8 @@ use crate::file::File;
 /// [`Error::ShadowedActive`] if an active array's name is also an earlier array's of the
 /// same attributes, [`Error::TooLarge`] if an array's bytes overflow a `u64`, and
 /// [`Error::Io`] if writing fails.
-pub fn write_vtp(data: &PolyData, out: impl Write) -> Result<(), Error> {
-    let mut file = File::begin("PolyData", "<PolyData>", data.field_data())?;
+pub fn write_vtp(data: &PolyData, options: &WriteOptions, out: impl Write) -> Result<(), Error> {
+    let mut file = File::begin("PolyData", options, "<PolyData>", data.field_data())?;
     let piece = format!(
         "<Piece NumberOfPoints=\"{}\" NumberOfVerts=\"{}\" NumberOfLines=\"{}\" NumberOfStrips=\"{}\" NumberOfPolys=\"{}\">",
         data.n_points(),
@@ -66,7 +67,7 @@ mod tests {
         let data = PolyData::new(points, empty(), empty(), cells(&[0, 1, 2]), cells(&[0, 1, 2, 3]))
             .expect("data");
         let mut out = Vec::new();
-        write_vtp(&data, &mut out)?;
+        write_vtp(&data, &WriteOptions::default(), &mut out)?;
         let text = String::from_utf8_lossy(&out);
         let at = |element: &str| text.find(element).expect(element);
         assert!(at("<Verts>") < at("<Lines>"));
