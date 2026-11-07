@@ -9,6 +9,8 @@ recorded here (V6).
 - `viskit-io`: `read_vtu`, `read_vtp` and `read_vti` read VTK's XML files in every
   encoding, header width, byte order and compression docs/formats.md §7 lists, under the
   limit `ReadOptions` sets (ADR-0013); VTK 9.7.2's versions 0.1 and 1.0 are accepted.
+  `read_vtm` reads a `.vtm` and the datasets' files it names, within its directory
+  (docs/formats.md §8).
 - Breaking: `viskit_io::Error` has new variants for what a reader refuses (`Limit`,
   `NotUtf8`, `Xml`, `Unsupported`, `Missing`, `Invalid`, `Values`, `Dataset`), so a
   `match` over it that names every variant no longer compiles; `Error::Io` now names

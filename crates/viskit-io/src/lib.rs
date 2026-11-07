@@ -12,7 +12,7 @@ mod xml;
 
 pub use compress::{Compression, WriteOptions};
 pub use error::Error;
-pub use read::{ReadOptions, read_vti, read_vtp, read_vtu};
+pub use read::{ReadOptions, read_vti, read_vtm, read_vtp, read_vtu};
 pub use vti::write_vti;
 pub use vtm::write_vtm;
 pub use vtp::write_vtp;

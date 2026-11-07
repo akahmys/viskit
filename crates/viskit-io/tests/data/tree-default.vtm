@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<VTKFile type="vtkMultiBlockDataSet" version="1.0" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <vtkMultiBlockDataSet>
+    <DataSet index="0" name="an image" file="tree-default/tree-default_0.vti"/>
+    <Block name="inner" index="1">
+      <DataSet index="0" name="poly é" file="tree-default/tree-default_1.vtp"/>
+      <Block name="hollow" index="1"/>
+      <DataSet index="2" name="grid" file="tree-default/tree-default_2.vtu"/>
+      <Block name="deeper" index="3">
+        <DataSet index="0" name="image" file="tree-default/tree-default_3.vti"/>
+      </Block>
+    </Block>
+    <DataSet index="2" file="tree-default/tree-default_4.vtp"/>
+  </vtkMultiBlockDataSet>
+</VTKFile>

@@ -104,3 +104,8 @@ The owner chose, when asked on 2026-11-07:
 - An oracle test runs `vtk_oracle.py` on each golden file again and compares its output
   with the `.oracle` file, so that an expectation VTK no longer gives fails the gate on
   the owner's machine.
+
+With `read_vtm`, which the owner approved on 2026-11-08, the script also wrote two
+multiblocks, `tree-default.vtm` and `tree-ascii.vtm`, each with its datasets in the
+directory VTK names after it, by VTK's default settings and in ascii, and their `.oracle`
+files, so that a `.vtm` VTK wrote is read as VTK reads it.

@@ -35,3 +35,10 @@ path = "fuzz_targets/read_vti.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "read_vtm"
+path = "fuzz_targets/read_vtm.rs"
+test = false
+doc = false
+bench = false

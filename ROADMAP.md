@@ -37,8 +37,13 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   target per reader ran 60 s with no finding, and the Miri test of `memchr`'s path passed,
   on 2026-11-07, and every mutant of `read/` is caught. VTK 9.7.2 writes names unescaped, and infinite or subnormal values in
   ascii, that it cannot read back itself, so the golden files hold none of them.
-- **Next**: reading `.vtm`, with its golden files and fuzz target; then stage 1's
-  retrospective (PLANNING.md §7).
+- **Done, last**: reading `.vtm` (docs/formats.md §8): `read_vtm` reads a tree and each
+  dataset's file it names under one limit, a path refused that leaves the `.vtm` file's
+  directory; the two golden trees VTK 9.7.2 wrote are read as VTK reads them, its fuzz
+  target ran 60 s, and every mutant of `read/` is caught, on 2026-11-07. Every item of
+  stage 1 but its retrospective is done.
+- **Next**: stage 1's retrospective (PLANNING.md §7), then the closing checks the owner
+  chooses (T6's 900 s per fuzz target, T7's Miri run, T11's run) and 0.2.0.
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -84,19 +89,19 @@ reading them back.
 - [x] `viskit-core`: `DataArray`, `Array`, `Attributes`, `CellArray`, `CellType`,
       `ImageData`, `PolyData`, `UnstructuredGrid`, `MultiBlock`, `DataObject`; the
       workspace's members turned to `crates/*` (ADR-0001)
-- [ ] docs/formats.md: each format below stated before its code (TESTING.md T13)
-- [ ] The VTK oracle: `scripts/audit/vtk_oracle.py`, the VTK version it names, and golden
-      files written by VTK for the readers (T13): `.vtu`, `.vtp` and `.vti`'s written,
-      `.vtm`'s to come
+- [x] docs/formats.md: each format below stated before its code (TESTING.md T13)
+- [x] The VTK oracle: `scripts/audit/vtk_oracle.py`, the VTK version it names, and golden
+      files written by VTK for the readers (T13)
 - [x] `viskit-io`, writing: `.vtu`, `.vtp`, `.vti` as appended raw data, `UInt64`
       headers, uncompressed; then zlib and LZ4
 - [x] `viskit-io`, reading: the same formats in `ascii`, `binary` and `appended`
       encodings, `UInt32` and `UInt64` headers, compressed or not, under a limit, each
       reading module listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
-- [ ] `.vtm`: written; reading to come
+- [x] `.vtm`: written and read
 - [ ] `.pvd`, held: VTK 9.7.2 neither reads nor writes it, so it waits for a use and an
       oracle (ADR-0010)
-- [ ] A fuzz target for each way a reader reads (TESTING.md T6)
+- [x] A fuzz target for each way a reader reads (TESTING.md T6); their 900 s run is a
+      closing check the owner may choose
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 
 **Exit**: every format in the list is written by viskit and read back by VTK with the same

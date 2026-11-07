@@ -8,46 +8,13 @@ mod lines;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use lines::{grid_lines, hex, image_lines, poly_lines};
-use viskit_core::{Block, DataObject, ImageData, MultiBlock, PolyData, UnstructuredGrid};
+use lines::{grid_lines, image_lines, poly_lines, tree_lines};
+use viskit_core::{ImageData, MultiBlock, PolyData, UnstructuredGrid};
 use viskit_io::{Compression, Error, WriteOptions, write_vti, write_vtm, write_vtp, write_vtu};
 
 /// The repository's root: the crate is `crates/viskit-io`.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).expect("root").to_path_buf()
-}
-
-/// One block of a tree to walk: its dataset, its place and its name.
-type Child = (DataObject, String, String);
-
-fn children(blocks: &[Block], at: &str) -> Vec<Child> {
-    let place = |i: usize| if at.is_empty() { i.to_string() } else { format!("{at}/{i}") };
-    blocks
-        .iter()
-        .enumerate()
-        .map(|(i, b)| (b.data().clone(), place(i), b.name().to_owned()))
-        .collect()
-}
-
-/// The lines of `vtk_oracle.py` for a multiblock: each block in a walk of the tree, and
-/// each dataset's own lines after its block's.
-fn tree_lines(tree: &MultiBlock) -> Vec<String> {
-    let mut lines = vec!["kind vtkMultiBlockDataSet".to_owned()];
-    let mut stack: Vec<Child> = children(tree.blocks(), "").into_iter().rev().collect();
-    while let Some((data, place, name)) = stack.pop() {
-        let (kind, own) = match &data {
-            DataObject::Multi(inner) => {
-                stack.extend(children(inner.blocks(), &place).into_iter().rev());
-                ("multiblock", Vec::new())
-            }
-            DataObject::Image(image) => ("vtkImageData", image_lines(image)),
-            DataObject::Poly(poly) => ("vtkPolyData", poly_lines(poly)),
-            DataObject::Unstructured(grid) => ("vtkUnstructuredGrid", grid_lines(grid)),
-        };
-        lines.push(format!("block {place} {} {kind}", hex(name.as_bytes())));
-        lines.extend(own);
-    }
-    lines
 }
 
 /// Writes a file named `name` by `write`, has VTK read it, and compares what VTK read with
@@ -228,7 +195,8 @@ fn oracle_every_golden_file_is_still_what_vtk_reads() {
     let mut checked = 0;
     for entry in std::fs::read_dir(data).expect("tests/data") {
         let path = entry.expect("entry").path();
-        if path.extension().is_some_and(|e| e == "oracle") {
+        // A tree's datasets lie in a directory beside its `.vtm`, checked through it.
+        if path.is_dir() || path.extension().is_some_and(|e| e == "oracle") {
             continue;
         }
         let mut oracle = path.as_os_str().to_owned();
@@ -238,5 +206,5 @@ fn oracle_every_golden_file_is_still_what_vtk_reads() {
         compare(&path, &expected);
         checked += 1;
     }
-    assert!(checked >= 72, "{checked} golden files");
+    assert!(checked >= 74, "{checked} golden files");
 }

@@ -2,11 +2,11 @@
 //! dataset, for the oracle tests and the golden files' (ADR-0010).
 
 use viskit_core::{
-    Array, Attribute, Attributes, CellArray, DataArray, ImageData, Points, PolyData,
-    UnstructuredGrid,
+    Array, Attribute, Attributes, Block, CellArray, DataArray, DataObject, ImageData, MultiBlock,
+    Points, PolyData, UnstructuredGrid,
 };
 
-pub fn hex(bytes: &[u8]) -> String {
+fn hex(bytes: &[u8]) -> String {
     if bytes.is_empty() {
         return "-".to_owned();
     }
@@ -142,5 +142,38 @@ pub fn image_lines(image: &ImageData) -> Vec<String> {
         ),
     ];
     lines.extend(data_lines(image.point_data(), image.cell_data(), image.field_data()));
+    lines
+}
+
+/// One block of a tree to walk: its dataset, its place and its name.
+type Child = (DataObject, String, String);
+
+fn children(blocks: &[Block], at: &str) -> Vec<Child> {
+    let place = |i: usize| if at.is_empty() { i.to_string() } else { format!("{at}/{i}") };
+    blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.data().clone(), place(i), b.name().to_owned()))
+        .collect()
+}
+
+/// The lines of `vtk_oracle.py` for a multiblock: each block in a walk of the tree, and
+/// each dataset's own lines after its block's.
+pub fn tree_lines(tree: &MultiBlock) -> Vec<String> {
+    let mut lines = vec!["kind vtkMultiBlockDataSet".to_owned()];
+    let mut stack: Vec<Child> = children(tree.blocks(), "").into_iter().rev().collect();
+    while let Some((data, place, name)) = stack.pop() {
+        let (kind, own) = match &data {
+            DataObject::Multi(inner) => {
+                stack.extend(children(inner.blocks(), &place).into_iter().rev());
+                ("multiblock", Vec::new())
+            }
+            DataObject::Image(image) => ("vtkImageData", image_lines(image)),
+            DataObject::Poly(poly) => ("vtkPolyData", poly_lines(poly)),
+            DataObject::Unstructured(grid) => ("vtkUnstructuredGrid", grid_lines(grid)),
+        };
+        lines.push(format!("block {place} {} {kind}", hex(name.as_bytes())));
+        lines.extend(own);
+    }
     lines
 }

@@ -1,0 +1,128 @@
+<?xml version="1.0"?>
+<VTKFile type="PolyData" version="0.1" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <PolyData>
+    <FieldData>
+      <DataArray type="Float64" Name="time" NumberOfComponents="2" NumberOfTuples="2" format="ascii" RangeMin="0.5590169943749475" RangeMax="1.25">
+        0.25 0.5 0.75 1
+        <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+          <Value index="0">
+            0.55901699437
+          </Value>
+          <Value index="1">
+            1.25
+          </Value>
+        </InformationKey>
+      </DataArray>
+    </FieldData>
+    <Piece NumberOfPoints="9" NumberOfVerts="1" NumberOfLines="1" NumberOfStrips="1" NumberOfPolys="2">
+      <PointData Scalars="f32" Vectors="f64">
+        <DataArray type="Float32" Name="f32" format="ascii" RangeMin="-3.75" RangeMax="0.25">
+          0.25 -0.25 -0.75 -1.25 -1.75 -2.25
+          -2.75 -3.25 -3.75
+        </DataArray>
+        <DataArray type="Float64" Name="f64" NumberOfComponents="3" format="ascii" RangeMin="0.7453559924999299" RangeMax="12.710450643291745">
+          -1 -0.6666666666666667 -0.33333333333333337 0 0.33333333333333326 0.6666666666666667
+          1 1.3333333333333335 1.6666666666666665 2 2.3333333333333335 2.6666666666666665
+          3 3.333333333333333 3.666666666666667 4 4.333333333333333 4.666666666666667
+          5 5.333333333333333 5.666666666666667 6 6.333333333333333 6.666666666666667
+          7 7.333333333333334 7.666666666666666
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              0.7453559925
+            </Value>
+            <Value index="1">
+              12.710450643
+            </Value>
+          </InformationKey>
+        </DataArray>
+        <DataArray type="Int8" Name="i8" format="ascii" RangeMin="-8" RangeMax="0">
+          0 -1 -2 -3 -4 -5
+          -6 -7 -8
+        </DataArray>
+        <DataArray type="Int16" Name="i16" format="ascii" RangeMin="-2400" RangeMax="0">
+          0 -300 -600 -900 -1200 -1500
+          -1800 -2100 -2400
+        </DataArray>
+        <DataArray type="Int32" Name="i32" format="ascii" RangeMin="-2147483648" RangeMax="-2147483640">
+          -2147483648 -2147483647 -2147483646 -2147483645 -2147483644 -2147483643
+          -2147483642 -2147483641 -2147483640
+        </DataArray>
+        <DataArray type="Int64" Name="i64" format="ascii" RangeMin="-9.223372036854776e+18" RangeMax="-9.223372036854776e+18">
+          -9223372036854775808 -9223372036854775807 -9223372036854775806 -9223372036854775805 -9223372036854775804 -9223372036854775803
+          -9223372036854775802 -9223372036854775801 -9223372036854775800
+        </DataArray>
+        <DataArray type="UInt8" Name="u8" format="ascii" RangeMin="242" RangeMax="250">
+          250 249 248 247 246 245
+          244 243 242
+        </DataArray>
+        <DataArray type="UInt16" Name="u16" format="ascii" RangeMin="60000" RangeMax="60008">
+          60000 60001 60002 60003 60004 60005
+          60006 60007 60008
+        </DataArray>
+        <DataArray type="UInt32" Name="u32" format="ascii" RangeMin="4294967287" RangeMax="4294967295">
+          4294967295 4294967294 4294967293 4294967292 4294967291 4294967290
+          4294967289 4294967288 4294967287
+        </DataArray>
+        <DataArray type="UInt64" Name="u64" format="ascii" RangeMin="1.8446744073709552e+19" RangeMax="1.8446744073709552e+19">
+          18446744073709551615 18446744073709551614 18446744073709551613 18446744073709551612 18446744073709551611 18446744073709551610
+          18446744073709551609 18446744073709551608 18446744073709551607
+        </DataArray>
+      </PointData>
+      <CellData Scalars="kind">
+        <DataArray type="Int16" Name="kind" format="ascii" RangeMin="1" RangeMax="7">
+          1 4 7 7 6
+        </DataArray>
+      </CellData>
+      <Points>
+        <DataArray type="Float32" Name="Points" NumberOfComponents="3" format="ascii" RangeMin="0" RangeMax="2.8284271247461903">
+          0 0 0 1 0 0
+          2 0 0 0 1 0
+          1 1 0 2 1 0
+          0 2 0 1 2 0
+          2 2 0
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              0
+            </Value>
+            <Value index="1">
+              2.8284271247
+            </Value>
+          </InformationKey>
+        </DataArray>
+      </Points>
+      <Verts>
+        <DataArray type="Int64" Name="connectivity" format="ascii" RangeMin="4" RangeMax="4">
+          4
+        </DataArray>
+        <DataArray type="Int64" Name="offsets" format="ascii" RangeMin="1" RangeMax="1">
+          1
+        </DataArray>
+      </Verts>
+      <Lines>
+        <DataArray type="Int64" Name="connectivity" format="ascii" RangeMin="0" RangeMax="2">
+          0 1 2
+        </DataArray>
+        <DataArray type="Int64" Name="offsets" format="ascii" RangeMin="3" RangeMax="3">
+          3
+        </DataArray>
+      </Lines>
+      <Strips>
+        <DataArray type="Int64" Name="connectivity" format="ascii" RangeMin="1" RangeMax="8">
+          1 2 4 5 7 8
+        </DataArray>
+        <DataArray type="Int64" Name="offsets" format="ascii" RangeMin="6" RangeMax="6">
+          6
+        </DataArray>
+      </Strips>
+      <Polys>
+        <DataArray type="Int64" Name="connectivity" format="ascii" RangeMin="0" RangeMax="7">
+          0 1 4 3 3 4
+          7 6
+        </DataArray>
+        <DataArray type="Int64" Name="offsets" format="ascii" RangeMin="4" RangeMax="8">
+          4 8
+        </DataArray>
+      </Polys>
+    </Piece>
+  </PolyData>
+</VTKFile>

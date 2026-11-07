@@ -7,6 +7,7 @@ mod array;
 mod block;
 mod tree;
 mod vti;
+mod vtm;
 mod vtp;
 mod vtu;
 
@@ -19,6 +20,7 @@ use crate::compress::Compression;
 use block::{Encoding, Order, Width};
 
 pub use vti::read_vti;
+pub use vtm::read_vtm;
 pub use vtp::read_vtp;
 pub use vtu::read_vtu;
 
@@ -76,6 +78,11 @@ impl Budget {
         Ok(())
     }
 
+    /// The bytes still allowed.
+    fn left(&self) -> u64 {
+        self.limit.saturating_sub(self.used)
+    }
+
     /// Counts `count` values of `width` bytes each about to be made.
     ///
     /// # Errors
@@ -99,14 +106,24 @@ pub(crate) struct File<'a> {
 /// Reads `input` under `options` as a `VTKFile` of `kind`, and builds what it holds with
 /// `build`, given the file and the dataset's element.
 pub(crate) fn read<T>(
-    mut input: impl Read,
+    input: impl Read,
     options: &ReadOptions,
     kind: &'static str,
     build: impl FnOnce(&File<'_>, Node<'_, '_>, &mut Budget) -> Result<T, Error>,
 ) -> Result<T, Error> {
-    let mut budget = Budget::new(options);
+    read_in(input, &mut Budget::new(options), kind, build)
+}
+
+/// Reads `input` as [`read`] does, counting what it makes in `budget`, which a read of
+/// several files shares.
+pub(crate) fn read_in<T>(
+    mut input: impl Read,
+    budget: &mut Budget,
+    kind: &'static str,
+    build: impl FnOnce(&File<'_>, Node<'_, '_>, &mut Budget) -> Result<T, Error>,
+) -> Result<T, Error> {
     let mut bytes = Vec::new();
-    input.by_ref().take(options.limit.saturating_add(1)).read_to_end(&mut bytes)?;
+    input.by_ref().take(budget.left().saturating_add(1)).read_to_end(&mut bytes)?;
     budget.charge(u64::try_from(bytes.len()).unwrap_or(u64::MAX))?;
     let (xml, appended) = split(&bytes)?;
     let text = std::str::from_utf8(&xml).map_err(|_| Error::NotUtf8)?;
@@ -115,7 +132,7 @@ pub(crate) fn read<T>(
     // `roxmltree` refuses a DTD by default (ADR-0013).
     let document = Document::parse(text).map_err(|e| Error::Xml(e.to_string()))?;
     let (file, element) = vtk_file(&document, appended, kind)?;
-    build(&file, element, &mut budget)
+    build(&file, element, budget)
 }
 
 /// The `VTKFile` element's attributes, and the dataset's element within it.

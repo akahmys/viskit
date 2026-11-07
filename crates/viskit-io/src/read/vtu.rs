@@ -25,7 +25,8 @@ pub fn read_vtu(input: impl Read, options: &ReadOptions) -> Result<UnstructuredG
     super::read(input, options, "UnstructuredGrid", grid)
 }
 
-fn grid(
+/// The dataset of a `.vtu` file's dataset element.
+pub(crate) fn grid(
     file: &File<'_>,
     element: Node<'_, '_>,
     budget: &mut Budget,

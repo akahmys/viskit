@@ -210,3 +210,32 @@ whole extent, or whose direction is not the identity, since `ImageData` holds no
 them; and what the dataset's constructor refuses (ADR-0009). VTK 9.7.2 writes an array's
 name unescaped, so a name it wrote holding `&`, `<` or `"` makes a file that is not XML,
 which VTK cannot read either, measured on 2026-11-07.
+
+## 8. Reading `.vtm`
+
+`viskit_io::read_vtm` reads a `MultiBlock` from a `.vtm` file at a path and the datasets'
+files it names, under one limit for all of them (§7, ADR-0013). Every golden tree VTK wrote
+is read with the tree and the values VTK reads from it, and every tree viskit writes (§6)
+is read back to the tree it was written from.
+
+**The `.vtm` file** is one `VTKFile` element, optionally after an XML declaration, whose
+`type` is `vtkMultiBlockDataSet` and `version` `0.1` or `1.0`, as §7 says; `byte_order`,
+`header_type` and `compressor`, which VTK 9.7.2 writes there too, are checked as §7 says
+and change nothing, each dataset's file stating its own. It holds one
+`vtkMultiBlockDataSet` element, holding the root's blocks in order:
+
+- a `Block` element, a `MultiBlock` holding its own blocks the same way;
+- a `DataSet` element with `file`, the dataset in that file, read by its extension,
+  `.vtu`, `.vtp` or `.vti`, as §7 says.
+
+Each has `index`, its place among its siblings counted from 0, and may have `name`, a
+block's name, empty when absent, as VTK 9.7.2 writes a block it was given no name for.
+
+**The path** in `file` is relative to the `.vtm` file's directory, its parts joined by `/`,
+each a name: not empty, not `.` or `..`, holding no `\` or `:`, so that a read stays
+within that directory.
+
+**Refused**, besides §7's, each by an error naming it: an `index` other than its place; a
+`DataSet` without `file`, which VTK 9.7.2 writes for a block that holds nothing, measured
+on 2026-11-07, and a `MultiBlock` cannot hold; a path that is absolute or has a part §8
+does not allow; an extension other than the three; and a file that cannot be read.

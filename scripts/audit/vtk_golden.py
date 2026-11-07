@@ -12,6 +12,9 @@ an image (`.vti`), each in every way the readers read (docs/formats.md §7):
     <kind>-big-endian-<mode>-...          the same, big-endian, for a few of them
     grid-int32-cells, poly-int32-cells    connectivity and offsets as Int32
     pieces-<mode>-<header>-<compressor>   a grid whose field array spans two pieces
+    tree-default, tree-ascii              a multiblock (`.vtm`) of every kind of dataset,
+                                          each dataset in the directory of its name,
+                                          by VTK's default settings and in ascii
 
 Beside each it writes `<file>.oracle`: a line naming this script and the VTK version, then
 what `vtk_oracle.py` prints of the file. Every file in the directory is written again, and
@@ -180,7 +183,27 @@ HEADERS = ("u32", "u64")
 COMPRESSORS = ("none", "zlib", "lz4")
 
 
+def tree(vtk):
+    """A multiblock: an image, a block of polygonal data, an empty block, a grid and a
+    deeper block holding an image, and a block given no name; no block holds nothing,
+    which VTK writes as a `DataSet` without a file."""
+    def blocks(*children):
+        out = vtk.vtkMultiBlockDataSet()
+        out.SetNumberOfBlocks(len(children))
+        for k, (label, child) in enumerate(children):
+            out.SetBlock(k, child)
+            if label is not None:
+                out.GetMetaData(k).Set(vtk.vtkCompositeDataSet.NAME(), label)
+        return out
+
+    deeper = blocks(("image", image(vtk)))
+    inner = blocks(("poly é", poly(vtk)), ("hollow", blocks()), ("grid", grid(vtk)), ("deeper", deeper))
+    return blocks(("an image", image(vtk)), ("inner", inner), (None, poly(vtk)))
+
+
 def configure(writer, mode, header, compressor):
+    if mode is None:
+        return
     if mode == "ascii":
         writer.SetDataModeToAscii()
         return
@@ -216,6 +239,8 @@ def files(vtk):
                                      ("binary", "u64", "lz4")):
         yield (f"pieces-{mode}-{header}-{compressor}.vtu", vtk.vtkXMLUnstructuredGridWriter, pieces(vtk),
                (mode, header, compressor), {})
+    yield "tree-default.vtm", vtk.vtkXMLMultiBlockDataWriter, tree(vtk), (None, None, None), {}
+    yield "tree-ascii.vtm", vtk.vtkXMLMultiBlockDataWriter, tree(vtk), ("ascii", None, None), {}
 
 
 def main():

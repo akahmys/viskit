@@ -32,7 +32,12 @@ pub fn read_vtp(input: impl Read, options: &ReadOptions) -> Result<PolyData, Err
     super::read(input, options, "PolyData", poly)
 }
 
-fn poly(file: &File<'_>, element: Node<'_, '_>, budget: &mut Budget) -> Result<PolyData, Error> {
+/// The dataset of a `.vtp` file's dataset element.
+pub(crate) fn poly(
+    file: &File<'_>,
+    element: Node<'_, '_>,
+    budget: &mut Budget,
+) -> Result<PolyData, Error> {
     tree::only_attributes(element, &[])?;
     tree::only_children(element, &["FieldData", "Piece"])?;
     let piece = tree::one(element, "Piece")?.ok_or(Error::Missing("Piece"))?;

@@ -8,8 +8,8 @@ use std::path::Path;
 
 use viskit_core::{DataObject, ImageData, MultiBlock, PolyData, UnstructuredGrid};
 use viskit_io::{
-    Compression, Error, ReadOptions, WriteOptions, read_vti, read_vtp, read_vtu, write_vti,
-    write_vtm, write_vtp, write_vtu,
+    Compression, Error, ReadOptions, WriteOptions, read_vti, read_vtm, read_vtp, read_vtu,
+    write_vti, write_vtm, write_vtp, write_vtu,
 };
 
 /// A limit far above any test file's needs.
@@ -356,5 +356,109 @@ fn a_cell_element_absent_reads_as_none_unless_its_count_says_otherwise() -> Resu
     let grid = b"<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\">\
         <UnstructuredGrid><Piece NumberOfPoints=\"0\" NumberOfCells=\"1\"/></UnstructuredGrid></VTKFile>";
     assert!(matches!(read_vtu(&grid[..], &options()), Err(Error::Missing("Cells"))));
+    Ok(())
+}
+
+/// A directory of the test's own under the target's temporary directory, made empty.
+fn fresh(name: &str) -> std::path::PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).expect("remove");
+    }
+    std::fs::create_dir_all(&dir).expect("create");
+    dir
+}
+
+#[test]
+fn every_tree_written_is_read_back_the_same() -> Result<(), Error> {
+    for (compression, name) in [(Compression::None, "none"), (Compression::Lz4, "lz4")] {
+        let path = fresh(&format!("vtm-{name}")).join("tree.vtm");
+        write_vtm(&common::tree(), &WriteOptions::default().compression(compression), &path)?;
+        assert_eq!(read_vtm(&path, &options())?, common::tree());
+        let empty = path.with_file_name("empty.vtm");
+        write_vtm(&MultiBlock::new(), &WriteOptions::default(), &empty)?;
+        assert_eq!(read_vtm(&empty, &options())?, MultiBlock::new());
+    }
+    Ok(())
+}
+
+/// Reads a `.vtm` file holding `blocks` in its `vtkMultiBlockDataSet`, beside an image
+/// file `image.vti`.
+fn vtm(name: &str, blocks: &str) -> Result<MultiBlock, Error> {
+    let dir = fresh(name);
+    write_vti(
+        &common::flat_image(),
+        &WriteOptions::default(),
+        std::fs::File::create(dir.join("image.vti"))?,
+    )?;
+    let text = format!(
+        "<?xml version=\"1.0\"?><VTKFile type=\"vtkMultiBlockDataSet\" version=\"1.0\" \
+         byte_order=\"LittleEndian\"><vtkMultiBlockDataSet>{blocks}</vtkMultiBlockDataSet></VTKFile>"
+    );
+    std::fs::write(dir.join("t.vtm"), text)?;
+    read_vtm(dir.join("t.vtm"), &options())
+}
+
+#[test]
+fn a_block_without_a_name_has_an_empty_one() -> Result<(), Error> {
+    let tree = vtm("vtm-unnamed", "<Block index=\"0\"/><DataSet index=\"1\" file=\"image.vti\"/>")?;
+    assert_eq!(tree.blocks().iter().map(|b| b.name()).collect::<Vec<_>>(), ["", ""]);
+    assert_eq!(tree.blocks()[1].data(), &DataObject::Image(common::flat_image()));
+    Ok(())
+}
+
+#[test]
+fn an_index_not_its_place_or_a_dataset_without_a_file_is_refused() {
+    let skipped = vtm("vtm-index", "<DataSet index=\"1\" file=\"image.vti\"/>");
+    assert!(
+        matches!(&skipped, Err(Error::Unsupported { what: "index", value }) if value == "1"),
+        "{skipped:?}"
+    );
+    let null = vtm("vtm-null", "<DataSet index=\"0\"/>");
+    assert!(matches!(null, Err(Error::Missing("file"))), "{null:?}");
+}
+
+#[test]
+fn a_path_leaving_the_directory_or_of_another_extension_is_refused() {
+    for file in
+        ["../image.vti", "/image.vti", "./image.vti", "a//image.vti", "a\\image.vti", "c:image.vti"]
+    {
+        let read = vtm("vtm-path", &format!("<DataSet index=\"0\" file=\"{file}\"/>"));
+        assert!(
+            matches!(&read, Err(Error::Unsupported { what: "file", value }) if value == file),
+            "{file}: {read:?}"
+        );
+    }
+    let read = vtm("vtm-extension", "<DataSet index=\"0\" file=\"image.vtk\"/>");
+    assert!(
+        matches!(&read, Err(Error::Unsupported { what: "extension", value }) if value == "vtk"),
+        "{read:?}"
+    );
+    let read = vtm("vtm-absent", "<DataSet index=\"0\" file=\"absent.vti\"/>");
+    assert!(matches!(read, Err(Error::Io(_))), "{read:?}");
+}
+
+#[test]
+fn one_limit_holds_the_vtm_file_and_its_datasets_together() -> Result<(), Error> {
+    let dir = fresh("vtm-limit");
+    let mut file = Vec::new();
+    write_vti(&common::flat_image(), &WriteOptions::default(), &mut file)?;
+    std::fs::write(dir.join("image.vti"), &file)?;
+    let blocks: String =
+        (0..4).map(|k| format!("<DataSet index=\"{k}\" file=\"image.vti\"/>")).collect();
+    let text = format!(
+        "<VTKFile type=\"vtkMultiBlockDataSet\" version=\"1.0\" byte_order=\"LittleEndian\">\
+         <vtkMultiBlockDataSet>{blocks}</vtkMultiBlockDataSet></VTKFile>"
+    );
+    std::fs::write(dir.join("t.vtm"), text)?;
+    // The least power of 2 one image file reads under: under twice what it makes, so too
+    // little for four, which eight times it holds with the `.vtm` file.
+    let mut one = 1_u64 << 10;
+    while read_vti(&file[..], &ReadOptions::new(one)).is_err() {
+        one *= 2;
+    }
+    let read = read_vtm(dir.join("t.vtm"), &ReadOptions::new(one));
+    assert!(matches!(read, Err(Error::Limit { .. })), "{read:?}");
+    assert_eq!(read_vtm(dir.join("t.vtm"), &ReadOptions::new(8 * one))?.len(), 4);
     Ok(())
 }

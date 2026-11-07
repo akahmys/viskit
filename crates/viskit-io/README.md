@@ -10,7 +10,8 @@ viskit's docs/formats.md; VTK reads back what this crate writes with the same va
   beside it. The same dataset and options give the same bytes.
 - [`read_vtu`], [`read_vtp`] and [`read_vti`] read them back from what VTK writes, in every
   encoding, header width, byte order and compression docs/formats.md §7 lists, making no
-  more bytes from a file than the limit [`ReadOptions`] sets.
+  more bytes from a file than the limit [`ReadOptions`] sets; [`read_vtm`] reads a
+  `MultiBlock` and each dataset's file beside it, under one limit for them all.
 
 ```rust
 use std::sync::Arc;

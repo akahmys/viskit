@@ -27,7 +27,12 @@ pub fn read_vti(input: impl Read, options: &ReadOptions) -> Result<ImageData, Er
     super::read(input, options, "ImageData", image)
 }
 
-fn image(file: &File<'_>, element: Node<'_, '_>, budget: &mut Budget) -> Result<ImageData, Error> {
+/// The dataset of a `.vti` file's dataset element.
+pub(crate) fn image(
+    file: &File<'_>,
+    element: Node<'_, '_>,
+    budget: &mut Budget,
+) -> Result<ImageData, Error> {
     tree::only_attributes(element, &["WholeExtent", "Origin", "Spacing", "Direction"])?;
     tree::only_children(element, &["FieldData", "Piece"])?;
     let extent: [i64; 6] = tree::numbers(element, "WholeExtent")?;

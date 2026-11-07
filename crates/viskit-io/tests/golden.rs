@@ -7,8 +7,8 @@ mod lines;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use lines::{grid_lines, image_lines, poly_lines};
-use viskit_io::{Error, ReadOptions, read_vti, read_vtp, read_vtu};
+use lines::{grid_lines, image_lines, poly_lines, tree_lines};
+use viskit_io::{Error, ReadOptions, read_vti, read_vtm, read_vtp, read_vtu};
 
 /// A limit far above any golden file's needs.
 const LIMIT: u64 = 1 << 26;
@@ -22,7 +22,7 @@ fn golden(prefix: &str) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = fs::read_dir(data())
         .expect("tests/data")
         .map(|entry| entry.expect("entry").path())
-        .filter(|path| path.extension().is_some_and(|e| e != "oracle"))
+        .filter(|path| path.is_file() && path.extension().is_some_and(|e| e != "oracle"))
         .filter(|path| path.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix)))
         .collect();
     files.sort();
@@ -43,11 +43,16 @@ fn expected(path: &Path) -> Vec<String> {
 /// Reads each golden file of `prefix` by `read`, and compares its lines with VTK's; at
 /// least `count` files.
 fn each(prefix: &str, count: usize, read: impl Fn(&[u8]) -> Result<Vec<String>, Error>) {
+    each_path(prefix, count, |path| read(&fs::read(path).expect("read")));
+}
+
+/// Reads each golden file of `prefix` by `read`, given its path, and compares its lines
+/// with VTK's; at least `count` files.
+fn each_path(prefix: &str, count: usize, read: impl Fn(&Path) -> Result<Vec<String>, Error>) {
     let files = golden(prefix);
     assert!(files.len() >= count, "{prefix}: {} files", files.len());
     for path in files {
-        let bytes = fs::read(&path).expect("read");
-        let lines = read(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let lines = read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert_eq!(lines, expected(&path), "{}", path.display());
     }
 }
@@ -74,4 +79,10 @@ fn every_golden_polygonal_data_is_read_as_vtk_reads_it() {
 fn every_golden_image_is_read_as_vtk_reads_it() {
     let options = ReadOptions::new(LIMIT);
     each("image-", 22, |bytes| Ok(image_lines(&read_vti(bytes, &options)?)));
+}
+
+#[test]
+fn every_golden_tree_is_read_as_vtk_reads_it() {
+    let options = ReadOptions::new(LIMIT);
+    each_path("tree-", 2, |path| Ok(tree_lines(&read_vtm(path, &options)?)));
 }
