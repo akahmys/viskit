@@ -1,0 +1,264 @@
+# Architecture
+
+This document is the map of viskit: the whole structure it is meant to grow into, so that
+each part built fits the rest. Most of it is not built. Each section says whether its part
+is **built**, **next** or **held**; ROADMAP.md §2 says what moves a part from held to
+built, and §3 holds the questions still open.
+
+The map is kept as prose and small sketches, never as empty crates, traits or modules: a
+part is written as code only when a use needs it (§2, P1). The rules the work follows are
+in AGENTS.md and the phase documents it lists.
+
+## 1. Purpose and scope
+
+viskit reads, transforms, writes and draws scientific data in pure Rust, in the style of
+VTK: a data model of grids and meshes with named arrays on them, filters that turn one
+dataset into another, VTK's file formats at the boundary, and a renderer kept apart from
+the rest.
+
+It is not a Rust ParaView. ParaView and VTK already serve general visualisation well;
+viskit exists for what they serve badly:
+
+| Use | What viskit offers that VTK and ParaView do not |
+| :--- | :--- |
+| a Rust program (a solver, a shape kernel) showing or writing its own data | a library with no C++ to build or link |
+| a page in a browser | the same code compiled to WebAssembly, drawn with WebGPU |
+| sparse volumes, such as brodo's | a sparse tree held as a dataset of its own, not expanded into cells |
+| a program writing VTK files | a pure-Rust writer and reader of VTK's XML formats, binary and compressed |
+
+**Out of scope**: a general GUI application, a plugin system, distributed parallelism
+(MPI), and solvers. Each may be reconsidered if a use asks for it; none shapes the design
+now.
+
+## 2. Principles
+
+- **P1. A map, not boxes.** The structure is decided in this document; code is written
+  only for a use at hand. No crate, trait or abstraction is created before something
+  calls it.
+- **P2. Data is immutable and shared.** Arrays are reference-counted slices
+  (`Arc<[T]>`). A filter that passes an array through shares it; one that changes it
+  copies on write. Datasets are `Send + Sync`, so filters and branches can run in
+  parallel without locks.
+- **P3. Filters are pure functions.** A filter is its parameters plus
+  `fn execute(&self, input: &In) -> Result<Out>`. It holds no input, output or pipeline
+  state, and can be called directly with no pipeline.
+- **P4. VTK's formats at the boundary.** What viskit writes, ParaView opens; what VTK
+  writes, viskit reads. Cell types use VTK's numbers, arrays VTK's layout, so that
+  conversion at the boundary is a copy at most.
+- **P5. VTK as the oracle.** A writer is tested by VTK reading its output back with the
+  same values; a reader by reading files VTK wrote (TESTING.md T13). Formats are written
+  from VTK's documentation, and from its source where the documentation is silent, read
+  and recorded as AGENTS.md S1 allows, in viskit's own words (docs/formats.md).
+- **P6. Layers depend one way** (§4). Drawing never depends on filters, and the data
+  model depends on nothing in viskit.
+- **P7. Pure Rust, safe Rust.** No C or C++ dependency (CODING.md Rule 12), and no
+  `unsafe` but in one module an ADR names (Rule 4). HDF5, which is C, waits for such an
+  exception.
+
+## 3. Repository layout
+
+```
+./
+├── AGENTS.md, ARCHITECTURE.md, ROADMAP.md, README.md
+├── PLANNING.md, CODING.md, TESTING.md, AUDITING.md
+├── PROVENANCE.md, CHANGELOG.md, SECURITY.md, LICENSE-MIT, LICENSE-APACHE
+├── Cargo.toml, Cargo.lock, rust-toolchain.toml, clippy.toml, rustfmt.toml,
+│   deny.toml, .betterleaks.toml, .gitignore, .gitattributes
+├── .cargo/mutants.toml          # cargo-mutants: the equivalent mutants (TESTING.md T11)
+├── .claude/settings.json        # Claude Code: the guard hooks
+├── .github/workflows/           # GitHub Actions: the gate and the mutation run
+├── docs/adr/                    # decision records
+├── docs/formats.md              # what of VTK's formats viskit reads and writes
+├── scripts/audit/               # the audit, and project.py, its settings
+├── scripts/hooks/               # git and Claude Code hooks
+├── crates/                      # the crates of §4, each added when built
+├── xtask/                       # project tooling, when there is any
+├── spikes/                      # throwaway prototypes, never in the build
+├── fuzz/                        # cargo-fuzz targets, outside the workspace (TESTING.md T6)
+├── target/, out/                # build and run output, git-ignored
+```
+
+## 4. Crates and layers
+
+| Crate | Contents | Status |
+| :--- | :--- | :--- |
+| `viskit-core` | The data model (§5) | next |
+| `viskit-io` | VTK's file formats (§8) | next |
+| `viskit-brodo` | brodo's grids as a dataset (§10) | held |
+| `viskit-filters` | Filters as pure functions (§6) | held |
+| `viskit-render` | Drawing with wgpu (§9) | held |
+| `viskit-pipeline` | A cached graph of filters (§7) | held |
+| `viskit` | A facade re-exporting the others, for users who want one dependency | held |
+
+Dependencies point down this graph only:
+
+```
+          viskit-pipeline
+           /           \
+viskit-filters      viskit-render     viskit-io     viskit-brodo
+           \           |              /               /
+            +----------+-------------+---------------+
+                          viskit-core
+```
+
+- `viskit-render` knows datasets, not filters: a filter's output is drawn the same as a
+  file's.
+- `viskit-io` knows nothing of drawing or filters.
+- `viskit-brodo` is the only crate that depends on brodo; brodo never depends on viskit.
+- Bindings (Python by pyo3, WebAssembly) are thin users of the crates above, held.
+
+## 5. Data model (`viskit-core`, next)
+
+### 5.1 Arrays
+
+```rust
+pub enum DataArray {
+    F32(Arc<[f32]>), F64(Arc<[f64]>),
+    I8(Arc<[i8]>), I16(Arc<[i16]>), I32(Arc<[i32]>), I64(Arc<[i64]>),
+    U8(Arc<[u8]>), U16(Arc<[u16]>), U32(Arc<[u32]>), U64(Arc<[u64]>),
+}
+
+pub struct Array {
+    pub name: String,
+    pub components: usize,   // 1 scalar, 3 vector, 9 tensor; tuples stored interleaved
+    pub data: DataArray,
+}
+```
+
+- The scalar type is a runtime enum, not a generic parameter, so that datasets read from
+  files of any type share one type. Code generic over the element is reached by a
+  dispatch macro.
+- The element types are VTK's XML `type` names, one to one.
+
+### 5.2 Attributes
+
+```rust
+pub struct Attributes {
+    pub arrays: Vec<Array>,
+    pub active: ActiveArrays,   // indices of Scalars, Vectors, Normals, TCoords, Tensors
+}
+```
+
+Names need not be unique, as in VTK; lookup by name returns the first.
+
+### 5.3 Cells
+
+```rust
+pub struct CellArray {
+    pub offsets: Arc<[i64]>,       // n_cells + 1, starting at 0
+    pub connectivity: Arc<[i64]>,
+}
+
+#[repr(u8)]
+pub enum CellType { Vertex = 1, PolyVertex = 2, Line = 3, PolyLine = 4, Triangle = 5,
+                    TriangleStrip = 6, Polygon = 7, Pixel = 8, Quad = 9, Tetra = 10,
+                    Voxel = 11, Hexahedron = 12, Wedge = 13, Pyramid = 14, /* … */ }
+```
+
+- `CellType` holds VTK's numbers, so `types` arrays are read and written as bytes.
+- Offsets start at 0 and have one more entry than cells; VTK's XML offsets omit the
+  leading 0, which the I/O layer adds or drops.
+- Higher-order cells and polyhedra are held until a use needs them (ROADMAP.md §3, Q-004).
+
+### 5.4 Datasets
+
+```rust
+pub enum DataObject {
+    Image(ImageData),               // regular grid: dims, origin, spacing (VTK: vtkImageData)
+    Rectilinear(RectilinearGrid),   // held
+    Structured(StructuredGrid),     // held
+    Poly(PolyData),                 // points, verts, lines, polys, strips
+    Unstructured(UnstructuredGrid), // points, cells, types
+    Sparse(SparseVolume),           // held: a sparse tree (§10)
+    Multi(MultiBlock),              // named children (VTK: vtkMultiBlockDataSet)
+    Table(Table),                   // held
+}
+```
+
+Every dataset has `point_data`, `cell_data` and `field_data` (`Attributes`). Behaviour
+common to the geometric kinds (counts, bounds, a cell's points) is a trait, `DataSet`,
+implemented by each; `DataObject` is what crosses crate boundaries and files.
+
+## 6. Filters (`viskit-filters`, held)
+
+```rust
+pub trait Filter: Send + Sync + 'static {
+    type Input;
+    type Output;
+    fn execute(&self, input: &Self::Input) -> Result<Self::Output, Error>;
+}
+```
+
+- Inputs and outputs are concrete types (`ImageData`, `PolyData`, …); the pipeline (§7)
+  erases them to `DataObject`.
+- Parallelism is inside a filter, with rayon. A filter's output is deterministic: the same
+  input and parameters give the same output, whatever the thread count.
+- The first filters are chosen by use; candidates are slice, threshold, contour (marching
+  cubes on `ImageData`) and a sparse volume to `ImageData` blocks.
+
+## 7. Pipeline (`viskit-pipeline`, held)
+
+Built only when connecting filters by hand becomes the burden (ROADMAP.md §2, stage 5). The
+design it would follow:
+
+- Nodes in an arena (`slotmap`), addressed by id: no reference cycles, no `RefCell`.
+- Each node holds a type-erased filter, its input ids, a revision raised when its
+  parameters change, and a cached output (`Arc<DataObject>`) with the key it was computed
+  under.
+- `update(id)` pulls: it updates the inputs, computes a key from the node's revision and
+  its inputs' output revisions, and returns the cache when the key matches. This replaces
+  VTK's modification times.
+- Independent branches update in parallel.
+- A typed handle (`Node<Out>`) gives the user compile-time checks of connections; the
+  graph itself holds `DataObject`.
+- Streaming (pieces, extents) is left room for by a request argument to `update`, not
+  built.
+
+## 8. Files (`viskit-io`, next)
+
+| Format | Read | Write | Status |
+| :--- | :--- | :--- | :--- |
+| XML `.vtu`, `.vtp`, `.vti` | yes | yes | next |
+| XML `.vtm` (multiblock), `.pvd` (time series) | yes | yes | next |
+| legacy `.vtk` | yes, both cell layouts (before 5.1, and 5.1's offsets and connectivity) | no | held |
+| XML `.pvtu` and other parallel pieces | yes | held | held |
+| VTKHDF `.vtkhdf` | held: HDF5 is C, and needs an exception to CODING.md Rule 12 | held | held |
+
+- XML data in all three encodings is read: `ascii`, `binary` (base64) and `appended`
+  (raw or base64), with headers of `UInt32` or `UInt64` and the compressors VTK documents
+  (zlib, LZ4, LZMA as found).
+- Writing defaults to `appended` raw, `UInt64` headers, little-endian, with compression
+  chosen by the caller (none, zlib or LZ4).
+- Legacy binary is big-endian; the reader swaps bytes.
+- Every reader takes a limit on what it allocates, so a hostile file cannot exhaust
+  memory.
+- Same input, same bytes: writers are deterministic.
+- Testing (P5): each writer's files are read back by VTK's Python with the same values;
+  files written by VTK are kept as golden inputs to the readers; readers are fuzzed.
+
+## 9. Drawing (`viskit-render`, held)
+
+- wgpu, so that the same code draws natively and in a browser; `winit` for a window,
+  only in the windowed program, never in the library.
+- A **mapper** turns a dataset into GPU buffers, applying a colour map to the active
+  scalars; a **scene** holds actors (a mapped dataset, a material, a transform), a camera
+  and lights; a **renderer** draws a scene to a surface or an image.
+- Headless drawing to an image is supported from the start, so that drawing is tested by
+  comparing images.
+- A sparse volume is drawn by ray marching its tree on the GPU, as brodo's held viewer
+  `piatto` is designed (brodo's ARCHITECTURE.md, section 6.2), rather than by expanding it.
+- Interaction (orbit, pan, zoom) is a small trait over input events, outside the
+  renderer.
+
+## 10. brodo (`viskit-brodo`, held)
+
+- A brodo grid becomes `DataObject::Sparse`, holding a `brodo::GridView` (memory-mapped,
+  zero-copy) and the names and types of its fields.
+- Conversions to VTK's kinds live here, not in brodo: a sparse volume to a multiblock of
+  `ImageData` (a leaf of 8³ each, a tile one block of its region), or to an unstructured
+  grid of voxels as brodo's own `.vtu` writer does.
+- brodo keeps its own ASCII `.vtu` output for checking its results; viskit's I/O is for
+  everything else.
+- viskit follows brodo's releases by tag, as brodo's README asks. brodo is not on
+  crates.io, so `viskit-brodo` waits for an exception to CODING.md Rule 13, which takes
+  dependencies from crates.io alone.

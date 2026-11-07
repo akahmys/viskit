@@ -1,0 +1,8 @@
+# The mutants excluded from the milestone-close run as equivalent, and nothing else; the
+# run's settings are in `scripts/audit/mutants.py` (TESTING.md T11, brodo ADR-0023).
+
+# Mutants no test can tell from the original. Each pattern has a comment above it saying
+# why, and matches at least one mutant (`scripts/audit/mutants.py`). Leave line numbers
+# out of a pattern, so that it survives an edit above it.
+exclude_re = [
+]

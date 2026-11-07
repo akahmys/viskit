@@ -1,0 +1,129 @@
+# Roadmap
+
+Where the work is, what is next, and what is still open. Rules are in the phase documents;
+the design is in [ARCHITECTURE.md](ARCHITECTURE.md); versions are in
+[CHANGELOG.md](CHANGELOG.md).
+
+## 1. Status
+
+Overwritten at the end of every unit of work (PLANNING.md §1). History is in git.
+
+- **Done**: the map (ARCHITECTURE.md), and the rules and the harness adopted from brodo
+  (ADR-0001, ADR-0002, both accepted), the gate passing on a workspace with no crate.
+- **Next**: the owner answers or defers the open questions (§3); then stage 1's first
+  crate, `viskit-core`.
+- **Unresolved**: the gate has not run on GitHub Actions, the repository having no remote.
+
+## 2. Stages
+
+viskit grows by stages. Each stage is useful on its own, so that stopping after any of
+them wastes nothing, and each starts only when a use asks for it (ARCHITECTURE.md §2, P1).
+A stage's trigger says what use starts it; its exit says when it is done. Closing a stage
+sets its version (TESTING.md V2), after the closing checks its checklist lists, which the
+human chooses by its content (PLANNING.md §7, TESTING.md §2).
+
+### Stage 0 — the map and the rules
+
+- [x] ARCHITECTURE.md: scope, principles, layout, layers, the data model, and the design
+      of the held parts
+- [x] The rules and the harness, adopted from brodo (ADR-0001), and the rules on sources
+      (ADR-0002)
+- [x] The owner accepts ADR-0001 and ADR-0002
+- [ ] The owner answers or defers the open questions (§3)
+- [ ] A remote on GitHub, and the gate's first run there read (TESTING.md §4)
+- [ ] The closing checks the owner chooses; the version 0.1.0 (TESTING.md V2)
+
+### Stage 1 — data model and VTK files (next)
+
+**Trigger**: writing VTK files from Rust that are smaller and faster than ASCII, and
+reading them back.
+
+- [ ] `viskit-core`: `DataArray`, `Array`, `Attributes`, `CellArray`, `CellType`,
+      `ImageData`, `PolyData`, `UnstructuredGrid`, `MultiBlock`, `DataObject`; the
+      workspace's members turned to `crates/*` (ADR-0001)
+- [ ] docs/formats.md: each format below stated before its code (TESTING.md T13)
+- [ ] The VTK oracle: `scripts/audit/vtk_oracle.py`, the VTK version it names, and golden
+      files written by VTK for the readers (T13)
+- [ ] `viskit-io`, writing: `.vtu`, `.vtp`, `.vti` as appended raw data, `UInt64`
+      headers, uncompressed; then zlib and LZ4
+- [ ] `viskit-io`, reading: the same formats in `ascii`, `binary` and `appended`
+      encodings, `UInt32` and `UInt64` headers, compressed or not, under a limit, each
+      reading module listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
+- [ ] `.vtm` and `.pvd`
+- [ ] A fuzz target for each way a reader reads (TESTING.md T6)
+
+**Exit**: every format in the list is written by viskit and read back by VTK with the same
+values, and every golden file VTK wrote is read by viskit with the same values.
+
+### Stage 2 — brodo's grids (held)
+
+**Trigger**: looking at brodo's grids in ParaView without expanding every voxel into a
+cell, or reading them into viskit.
+
+- [ ] An exception to CODING.md Rule 13 for brodo, a Git dependency (ARCHITECTURE.md §10)
+- [ ] `viskit-brodo`: a brodo grid as `DataObject::Sparse` over a `GridView`
+- [ ] A sparse volume to a `.vtm` of `ImageData` leaves and tiles, every field of the
+      grid as an array
+- [ ] A check that VTK's reading of the `.vtm` gives the voxel values brodo holds
+
+**Exit**: a grid of brodo's golden files written as `.vtm` and read back by VTK with every
+value the same.
+
+### Stage 3 — drawing (held)
+
+**Trigger**: a user asks for a viewer or for drawing to embed, or grids too large for
+ParaView must be looked at.
+
+- [ ] `viskit-render`, headless first: `PolyData` drawn to an image, tested against
+      golden images (TESTING.md §1, Image tier)
+- [ ] A slice of an `ImageData` or a sparse volume, coloured by a colour map
+- [ ] An isosurface of a sparse volume by ray marching on the GPU
+- [ ] A windowed program, a thin user of the library
+- [ ] The same drawing in a browser through WebAssembly
+
+**Exit**: a brodo cache file opened in the windowed program, its isosurface and a moving
+slice drawn.
+
+### Stage 4 — filters (held)
+
+**Trigger**: drawing or writing needs a dataset transformed first.
+
+- [ ] Candidates, chosen by use: slice, threshold, contour (marching cubes), clip, glyph
+- [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
+      where outputs are comparable
+
+### Stage 5 — pipeline (held)
+
+**Trigger**: connecting filters by hand, and recomputing only what changed, becomes the
+burden; or an interactive viewer needs it.
+
+- [ ] `viskit-pipeline` as ARCHITECTURE.md §7 designs it
+
+### Later, unordered
+
+- Python bindings (pyo3)
+- VTKHDF, after an exception to CODING.md Rule 12 for HDF5
+- Legacy `.vtk` reading
+- Parallel pieces (`.pvtu` and the like)
+- Higher-order cells and polyhedra
+
+## 3. Open questions
+
+Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
+§2), never by an implementation.
+
+| Id | Question | Leaning |
+| :--- | :--- | :--- |
+| Q-001 | Points as `f32`, `f64` or either (a `DataArray`)? | either, as VTK; filters may convert |
+| Q-002 | Offsets and connectivity as `i64` only, or `i32` too for smaller files? | `i64` in memory, either in files |
+| Q-003 | The minimum Rust version | brodo's, 1.98, as `rust-toolchain.toml` pins now (ADR-0001) |
+| Q-004 | When higher-order cells and polyhedra join `CellType` | when a use needs them |
+| Q-005 | Licence | MIT OR Apache-2.0, as brodo, and as `Cargo.toml` states now |
+| Q-006 | Whether `viskit-io` reads into viskit's types only, or offers a lower layer of raw XML pieces | viskit's types only, until a user asks |
+
+Answered: how much of brodo's process viskit adopts, all of it (ADR-0001).
+
+## 4. Requests
+
+Features asked for outside ARCHITECTURE.md §1's scope (AGENTS.md S4), and issues the owner
+approved (S5). None.
