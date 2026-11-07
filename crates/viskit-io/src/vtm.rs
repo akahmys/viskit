@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use viskit_core::{Block, DataObject, MultiBlock};
 
 use crate::compress::WriteOptions;
-use crate::xml::escape;
+use crate::xml::{escape, push_line};
 use crate::{Error, write_vti, write_vtp, write_vtu};
 
 /// Writes `multiblock` to `path`, `NAME.vtm`, and each of its datasets to `NAME/NAME_K.EXT`
@@ -78,11 +78,7 @@ struct Tree<'a> {
 
 impl Tree<'_> {
     fn line(&mut self, depth: usize, text: &str) {
-        for _ in 0..depth {
-            self.xml.push_str("  ");
-        }
-        self.xml.push_str(text);
-        self.xml.push('\n');
+        push_line(&mut self.xml, depth, text);
     }
 
     /// The element of `block`, the `index`-th of its siblings: a `Block` opened, its

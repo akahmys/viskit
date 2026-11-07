@@ -71,3 +71,15 @@ likewise been printed and passed. The owner chose, when asked on 2026-11-07, tha
 error or warning VTK gives while the script reads and describes a file fails the run:
 the script catches them with a `vtkStringOutputWindow`, measured to catch both, and to
 catch nothing on a file VTK reads cleanly.
+
+## Amendment (2026-11-07)
+
+The retrospective of stage 0 found the oracle's first grids passing with every point on
+one line, their cells collapsed, until the owner opened them in ParaView (TESTING.md T8).
+Measured with VTK 9.7.2's `vtkCellSizeFilter` on 2026-11-07: a collinear triangle and a
+bow-tie quadrilateral were sized 0, and a tetrahedron, hexahedron, wedge and pyramid
+turned inside out were given a negative volume, while a voxel or a pixel was sized by its
+bounds, a voxel in a hexahedron's order still 1. The owner chose, when asked on
+2026-11-07, that `vtk_oracle.py` prints a `degenerate` line for each cell of one to three
+dimensions whose size is not positive, which no test expects, so that such test data
+fails before it is looked at; a voxel or pixel out of order is left to the eye.

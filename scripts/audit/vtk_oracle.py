@@ -11,6 +11,7 @@ reads FILE with VTK and prints what VTK read, one line each, fields separated by
     array <where> <name> <type> <components> <tuples> <values>
     active <where> <attribute> <name>
     block <place> <name> <kind>
+    degenerate <cell> <type> <size>
 
 `where` is `points` (the coordinates), `connectivity`, `offsets` (with their leading 0, as
 VTK holds them) and `types` of an unstructured grid, `verts-connectivity`,
@@ -25,6 +26,13 @@ A multiblock prints `kind vtkMultiBlockDataSet`, then each block in a walk of it
 each block's children in order before the next block: `block`, its place (its index
 among its siblings after its parents', joined by `/`), its name as a name above, and
 `multiblock` or the class of its dataset, then, for a dataset, the lines it prints alone.
+
+A `degenerate` line names each cell of one, two or three dimensions whose length, area or
+volume, as VTK's `vtkCellSizeFilter` measures it, is not positive: a cell collapsed, or a
+tetrahedron, hexahedron, wedge or pyramid turned inside out, whose volume it gives
+negative. A valid dataset prints none, so a test's expected lines hold none. A voxel or a
+pixel is sized by its bounds, so one whose points are out of order is not caught
+(ADR-0010).
 
 Any error or warning VTK gives while reading or describing FILE fails the run, its text
 on standard error: VTK hands back an empty dataset for a file it cannot parse, and drops
@@ -139,6 +147,28 @@ def describe_dataset(data):
     lines += attribute_lines("point", data.GetPointData(), numpy_support)
     lines += attribute_lines("cell", data.GetCellData(), numpy_support)
     lines += attribute_lines("field", data.GetFieldData(), numpy_support, active=False)
+    lines += degenerate_lines(data)
+    return lines
+
+
+def degenerate_lines(data):
+    """A line for each cell of one to three dimensions whose size is not positive."""
+    import vtk
+
+    if data.GetNumberOfCells() == 0:
+        return []
+    sizes = vtk.vtkCellSizeFilter()
+    sizes.SetInputData(data)
+    sizes.Update()
+    measured = sizes.GetOutput().GetCellData()
+    by_dimension = {1: "Length", 2: "Area", 3: "Volume"}
+    lines = []
+    for i in range(data.GetNumberOfCells()):
+        dimension = data.GetCell(i).GetCellDimension()
+        if dimension in by_dimension:
+            size = measured.GetArray(by_dimension[dimension]).GetValue(i)
+            if not size > 0:
+                lines.append(f"degenerate {i} {data.GetCellType(i)} {size!r}")
     return lines
 
 

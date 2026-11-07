@@ -7,7 +7,7 @@ use viskit_core::{Association, Attribute, Attributes, CellArray, CellType, DataA
 
 use crate::Error;
 use crate::compress::{Compression, WriteOptions, compressed};
-use crate::xml::{Block, escape};
+use crate::xml::{Block, escape, push_line};
 
 /// The attributes naming active arrays, in the order they are written.
 const ACTIVE: [(Attribute, &str); 5] = [
@@ -68,11 +68,7 @@ impl<'a> File<'a> {
     }
 
     pub(crate) fn line(&mut self, depth: usize, text: &str) {
-        for _ in 0..depth {
-            self.xml.push_str("  ");
-        }
-        self.xml.push_str(text);
-        self.xml.push('\n');
+        push_line(&mut self.xml, depth, text);
     }
 
     /// A `DataArray` element whose block is `block`, `attributes` written before `format`.

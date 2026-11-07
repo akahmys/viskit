@@ -15,8 +15,14 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   fails on any error or warning VTK gives (ADR-0010). Compression rests on `miniz_oxide`
   and `lz4_flex`, pure Rust and without `unsafe`; `lz4_flex` has no acceleration to set,
   so LZ4's pieces differ in size from VTK's, not in what they hold.
-- **Next**: the owner looks at `target/tmp/tree.vtm` in ParaView (TESTING.md T8); then
-  reading, which needs an XML parser and golden files VTK writes (TESTING.md T13).
+- **Done, last**: stage 0's retrospective (PLANNING.md §7). It added TESTING.md T15,
+  test data that tells apart what a test could confuse (ADR-0011); PLANNING.md §6, item
+  8, a question to the owner citing what it rests on (ADR-0012); and the oracle's report
+  of cells collapsed or inside out, which no test expects (ADR-0010). The XML writers
+  share one line helper.
+- **Next**: stage 0 closes with T11's run, the check the owner chose; then 0.1.0 (TESTING.md
+  V2, V4);
+  then reading, which needs an XML parser and golden files VTK writes (TESTING.md T13).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -34,7 +40,8 @@ viskit grows by stages. Each stage is useful on its own, so that stopping after 
 them wastes nothing, and each starts only when a use asks for it (ARCHITECTURE.md §2, P1).
 A stage's trigger says what use starts it; its exit says when it is done. Closing a stage
 sets its version (TESTING.md V2), after the closing checks its checklist lists, which the
-human chooses by its content (PLANNING.md §7, TESTING.md §2).
+human chooses by its content (PLANNING.md §7, TESTING.md §2). Every stage closes with a
+retrospective (PLANNING.md §7), as the owner asked on 2026-11-07.
 
 ### Stage 0 — the map and the rules
 
@@ -45,6 +52,8 @@ human chooses by its content (PLANNING.md §7, TESTING.md §2).
 - [x] The owner accepts ADR-0001 and ADR-0002
 - [x] The owner answers or defers the open questions (§3)
 - [x] A remote on GitHub, and the gate's first run there read (TESTING.md §4)
+- [x] The retrospective and refactoring (PLANNING.md §7): T15 (ADR-0011), PLANNING.md §6,
+      item 8 (ADR-0012), the oracle's report of degenerate cells (ADR-0010)
 - [ ] The closing checks the owner chooses; the version 0.1.0 (TESTING.md V2)
 
 ### Stage 1 — data model and VTK files (next)
@@ -67,6 +76,7 @@ reading them back.
 - [ ] `.pvd`, held: VTK 9.7.2 neither reads nor writes it, so it waits for a use and an
       oracle (ADR-0010)
 - [ ] A fuzz target for each way a reader reads (TESTING.md T6)
+- [ ] The retrospective and refactoring (PLANNING.md §7)
 
 **Exit**: every format in the list is written by viskit and read back by VTK with the same
 values, and every golden file VTK wrote is read by viskit with the same values.
@@ -81,6 +91,7 @@ cell, or reading them into viskit.
 - [ ] A sparse volume to a `.vtm` of `ImageData` leaves and tiles, every field of the
       grid as an array
 - [ ] A check that VTK's reading of the `.vtm` gives the voxel values brodo holds
+- [ ] The retrospective and refactoring (PLANNING.md §7)
 
 **Exit**: a grid of brodo's golden files written as `.vtm` and read back by VTK with every
 value the same.
@@ -96,6 +107,7 @@ ParaView must be looked at.
 - [ ] An isosurface of a sparse volume by ray marching on the GPU
 - [ ] A windowed program, a thin user of the library
 - [ ] The same drawing in a browser through WebAssembly
+- [ ] The retrospective and refactoring (PLANNING.md §7)
 
 **Exit**: a brodo cache file opened in the windowed program, its isosurface and a moving
 slice drawn.
@@ -107,6 +119,7 @@ slice drawn.
 - [ ] Candidates, chosen by use: slice, threshold, contour (marching cubes), clip, glyph
 - [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
+- [ ] The retrospective and refactoring (PLANNING.md §7)
 
 ### Stage 5 — pipeline (held)
 
@@ -114,6 +127,7 @@ slice drawn.
 burden; or an interactive viewer needs it.
 
 - [ ] `viskit-pipeline` as ARCHITECTURE.md §7 designs it
+- [ ] The retrospective and refactoring (PLANNING.md §7)
 
 ### Later, unordered
 

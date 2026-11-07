@@ -91,6 +91,10 @@ Never guess at an implementation, a schema, an API, or a library's behaviour.
    before writing it.
 7. **Compare results as numbers** (by bits, or within a tolerance), never as text: how a
    number is printed differs between languages and formats.
+8. **Cite what a question to the human rests on.** An option offered to the human that
+   rests on a fact from outside the repository, a default, a version, a figure, names
+   where it was read, with its version; what cannot be cited is looked up first, or not
+   offered (ADR-0012). Held by review alone.
 
 ## 7. Retrospective and refactoring
 

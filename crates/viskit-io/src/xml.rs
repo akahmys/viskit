@@ -33,6 +33,15 @@ pub(crate) fn escape(name: &str) -> Result<String, Error> {
     Ok(out)
 }
 
+/// Appends `text` to `xml` as a line, indented two spaces for each level of `depth`.
+pub(crate) fn push_line(xml: &mut String, depth: usize, text: &str) {
+    for _ in 0..depth {
+        xml.push_str("  ");
+    }
+    xml.push_str(text);
+    xml.push('\n');
+}
+
 /// The values of one appended block.
 #[derive(Clone, Copy)]
 pub(crate) enum Block<'a> {
