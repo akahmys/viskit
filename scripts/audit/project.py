@@ -19,7 +19,7 @@ APPLICATIONS: list[str] = []
 # Modules that parse untrusted bytes (a file), as directories or files under
 # `crates/<crate>/src/`. Indexing and slicing are banned in them (Rule 3), and their crate
 # is fuzzed (TESTING.md T6). A module is listed in the commit that creates it (brodo ADR-0009).
-UNTRUSTED_INPUT: list[str] = []
+UNTRUSTED_INPUT: list[str] = ["crates/viskit-io/src/read"]  # ADR-0013
 
 # The one file allowed to contain `unsafe` (Rule 4): none, until an ADR names one. At most
 # one entry.

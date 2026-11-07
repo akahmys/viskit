@@ -42,3 +42,4 @@ A record is `Proposed` until the human accepts it.
 | [0010](0010-vtk-9-7-2-is-the-oracle-run-by-the-gate.md) | VTK 9.7.2 is the oracle, run by the gate on the owner's machine |
 | [0011](0011-test-data-tells-apart-what-a-test-could-confuse.md) | Test data tells apart what a test could confuse |
 | [0012](0012-a-question-to-the-owner-cites-what-it-rests-on.md) | A question to the owner cites what it rests on |
+| [0013](0013-viskit-io-reads-vtk-xml-files-under-a-limit.md) | `viskit-io` reads VTK's XML files under a limit the caller sets |

@@ -83,3 +83,24 @@ bounds, a voxel in a hexahedron's order still 1. The owner chose, when asked on
 2026-11-07, that `vtk_oracle.py` prints a `degenerate` line for each cell of one to three
 dimensions whose size is not positive, which no test expects, so that such test data
 fails before it is looked at; a voxel or pixel out of order is left to the eye.
+
+## Amendment (2026-11-07)
+
+With the readers (ADR-0013), TESTING.md T13 asked for golden files written by VTK, each
+kept with the script and the VTK version that wrote it. CODING.md L4 allows a script only
+under `scripts/audit/`, `scripts/hooks/` or `xtask`, so none can lie beside the files.
+A file of 50 points VTK 9.7.2 wrote in binary was about 2.6 KB, measured on 2026-11-07.
+The owner chose, when asked on 2026-11-07:
+
+- `scripts/audit/vtk_golden.py`, run with VTK's Python at the version `vtk_oracle.py`
+  names, writes every golden file into `crates/viskit-io/tests/data/`, which the
+  repository holds: for each kind, `ascii`, and `binary`, `appended` raw and `appended`
+  base64, each with `UInt32` and `UInt64` headers, uncompressed, by zlib and by LZ4, and
+  besides `BigEndian` and cells of `Int32` connectivity and offsets.
+- Beside each file it writes, as `<file>.oracle`, what `vtk_oracle.py` prints of it,
+  after a first line naming the script and the VTK version. A test of `viskit-io`, not
+  ignored, reads each golden file with viskit and compares what it read with those lines,
+  by bits, so that GitHub Actions and the mutants run it too (TESTING.md T11).
+- An oracle test runs `vtk_oracle.py` on each golden file again and compares its output
+  with the `.oracle` file, so that an expectation VTK no longer gives fails the gate on
+  the owner's machine.

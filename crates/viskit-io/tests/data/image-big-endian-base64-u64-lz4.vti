@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="1.0" byte_order="BigEndian" header_type="UInt64" compressor="vtkLZ4DataCompressor">
+  <ImageData WholeExtent="0 3 0 2 0 1" Origin="0.1 -0 1e-30" Spacing="0.3333333333333333 25000000000 7e-09" Direction="1 0 0 0 1 0 0 0 1">
+    <FieldData>
+      <DataArray type="Float64" Name="time" NumberOfComponents="2" NumberOfTuples="2" format="appended" RangeMin="0.55901699437"        RangeMax="1.25"                 offset="0"                   >
+        <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+          <Value index="0">
+            0.55901699437
+          </Value>
+          <Value index="1">
+            1.25
+          </Value>
+        </InformationKey>
+      </DataArray>
+    </FieldData>
+    <Piece Extent="0 3 0 2 0 1"                                                       >
+      <PointData Scalars="f32" Vectors="f64">
+        <DataArray type="Float32" Name="f32" format="appended" RangeMin="-11.25"               RangeMax="0.25"                 offset="88"                  >
+        </DataArray>
+        <DataArray type="Float64" Name="f64" NumberOfComponents="3" format="appended" RangeMin="0.7453559925"         RangeMax="38.685340318"         offset="264"                 >
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              0.7453559925
+            </Value>
+            <Value index="1">
+              38.685340318
+            </Value>
+          </InformationKey>
+        </DataArray>
+        <DataArray type="Int8" Name="i8" format="appended" RangeMin="-23"                  RangeMax="0"                    offset="916"                 >
+        </DataArray>
+        <DataArray type="Int16" Name="i16" format="appended" RangeMin="-6900"                RangeMax="0"                    offset="996"                 >
+        </DataArray>
+        <DataArray type="Int32" Name="i32" format="appended" RangeMin="-2147483648"          RangeMax="-2147483625"          offset="1108"                >
+        </DataArray>
+        <DataArray type="Int64" Name="i64" format="appended" RangeMin="-9.2233720369e+18"    RangeMax="-9.2233720369e+18"    offset="1284"                >
+        </DataArray>
+        <DataArray type="UInt8" Name="u8" format="appended" RangeMin="227"                  RangeMax="250"                  offset="1464"                >
+        </DataArray>
+        <DataArray type="UInt16" Name="u16" format="appended" RangeMin="60000"                RangeMax="60023"                offset="1544"                >
+        </DataArray>
+        <DataArray type="UInt32" Name="u32" format="appended" RangeMin="4294967272"           RangeMax="4294967295"           offset="1656"                >
+        </DataArray>
+        <DataArray type="UInt64" Name="u64" format="appended" RangeMin="1.8446744074e+19"     RangeMax="1.8446744074e+19"     offset="1828"                >
+        </DataArray>
+      </PointData>
+      <CellData Scalars="cell">
+        <DataArray type="UInt32" Name="cell" format="appended" RangeMin="0"                    RangeMax="5"                    offset="2004"                >
+        </DataArray>
+      </CellData>
+    </Piece>
+  </ImageData>
+  <AppendedData encoding="base64">
+   _AAAAAAAAAAEAAAAAAACAAAAAAAAAAAAgAAAAAAAAACE=wD/QAAAAAAAAP+AAAAoA8AE/6AAAAAAAAD/wAAAAAAAAAAAAAAAAAAEAAAAAAACAAAAAAAAAAABgAAAAAAAAAGI=8FE+gAAAvoAAAL9AAAC/oAAAv+AAAMAQAADAMAAAwFAAAMBwAADAiAAAwJgAAMCoAADAuAAAwMgAAMDYAADA6AAAwPgAAMEEAADBDAAAwRQAAMEcAADBJAAAwSwAAME0AAA=AAAAAAAAAAEAAAAAAACAAAAAAAAAAAJAAAAAAAAAAcY=8Qy/8AAAAAAAAL/lVVVVVVVWv9VVVVVVVVYAAAAZABI/EACzVD/lVVVVVVVWP/AYACD1VQEAslY/+qqqqqqqqkAAGACxQAKqqqqqqqtABVUhACFACBcAsQBACqqqqqqqqkANFwCxVkAQAAAAAAAAQBEQAMFVQBKqqqqqqqtAFAAxACFAFRcAs1VAFqqqqqqqq0AYGAATGRgAExpoABEcFwDBAEAdVVVVVVVWQB6qGQAjQCAYABEgDwDBq0AhVVVVVVVVQCIAGQAjQCIYABMjUAARJBcAwQBAJKqqqqqqq0AlVRkAI0AmGAATJjAAEScXAMBVQCgAAAAAAABAKKoZAMGrQClVVVVVVVVAKgAxACBAKhcAQ6qrQCswABEsFwDBAEAsqqqqqqqrQC1VSQAjQC4YABEuMADBqkAvVVVVVVVWQDAAGQAhQDAnALNVQDCqqqqqqqtAMRgAEzEYABExOADBq0AyAAAAAAAAQDJVGQAjQDIYABEzLwDAAEAzVVVVVVVVQDOqGQCzq0A0AAAAAAAAQDQwABA0FwBDqqtANTAAETUXAMFVQDWqqqqqqqtANgBJAPABQDZVVVVVVVVANqqqqqqqqw==AAAAAAAAAAEAAAAAAACAAAAAAAAAAAAYAAAAAAAAABo=8AkA//79/Pv6+fj39vX08/Lx8O/u7ezr6uk=AAAAAAAAAAEAAAAAAACAAAAAAAAAAAAwAAAAAAAAADI=8CEAAP7U/aj8fPtQ+iT4+PfM9qD1dPRI8xzx8PDE75jubO1A7BTq6Om86JDnZOY45Qw=AAAAAAAAAAEAAAAAAACAAAAAAAAAAABgAAAAAAAAAGI=8FGAAAAAgAAAAYAAAAKAAAADgAAABIAAAAWAAAAGgAAAB4AAAAiAAAAJgAAACoAAAAuAAAAMgAAADYAAAA6AAAAPgAAAEIAAABGAAAASgAAAE4AAABSAAAAVgAAAFoAAABc=AAAAAAAAAAEAAAAAAACAAAAAAAAAAADAAAAAAAAAAGY=IoAAAQADCAATAQgAEwIIABMDCAATBAgAEwUIABMGCAATBwgAEwgIABMJCAATCggAEwsIABMMCAATDQgAEw4IABMPCAATEAgAExEIABMSCAATEwgAExQIABMVCACQFoAAAAAAAAAXAAAAAAAAAAEAAAAAAACAAAAAAAAAAAAYAAAAAAAAABo=8An6+fj39vX08/Lx8O/u7ezr6uno5+bl5OM=AAAAAAAAAAEAAAAAAACAAAAAAAAAAAAwAAAAAAAAADI=8CHqYOph6mLqY+pk6mXqZupn6mjqaepq6mvqbOpt6m7qb+pw6nHqcupz6nTqdep26nc=AAAAAAAAAAEAAAAAAACAAAAAAAAAAABgAAAAAAAAAF8=Ev8BAPBK/v////3////8////+/////r////5////+P////f////2////9f////T////z////8v////H////w////7////+7////t////7P///+v////q////6f///+g=AAAAAAAAAAEAAAAAAACAAAAAAAAAAADAAAAAAAAAAGI=Gv8BABP+DwAT/QgAE/wIABP7CAAT+ggAE/kIABP4CAAT9wgAE/YIABP1CAAT9AgAE/MIABPyCAAT8QgAE/AIABPvCAAT7ggAE+0IABPsCAAT6wgAE+oIAJDp/////////+g=AAAAAAAAAAEAAAAAAACAAAAAAAAAAAAYAAAAAAAAABc=EgABAPACAQAAAAIAAAADAAAABAAAAAU=
+  </AppendedData>
+</VTKFile>

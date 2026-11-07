@@ -1,0 +1,111 @@
+<?xml version="1.0"?>
+<VTKFile type="UnstructuredGrid" version="0.1" byte_order="BigEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <UnstructuredGrid>
+    <FieldData>
+      <DataArray type="Float64" Name="time" NumberOfComponents="2" NumberOfTuples="2" format="binary" RangeMin="0.5590169943749475" RangeMax="1.25">
+        AAAAAQAAgAAAAAAgAAAAFg==eF6zv8AABvYPoPQLKP0BQgMAVUgEhQ==
+        <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+          <Value index="0">
+            0.55901699437
+          </Value>
+          <Value index="1">
+            1.25
+          </Value>
+        </InformationKey>
+      </DataArray>
+    </FieldData>
+    <Piece NumberOfPoints="7" NumberOfCells="3">
+      <PointData Scalars="f32" Vectors="f64">
+        <DataArray type="Float32" Name="f32" format="binary" RangeMin="-2.75" RangeMax="0.25">
+          AAAAAQAAgAAAAAAcAAAAHg==eF6za2Bg2AfE+x2AeAEQP2BgOCAAxAYMDAB3RAe6
+        </DataArray>
+        <DataArray type="Float64" Name="f64" NumberOfComponents="3" format="binary" RangeMin="0.7453559924999299" RangeMax="9.249624617007738">
+          AAAAAQAAgAAAAACoAAAAUw==eF7b/4EBDPY/DQWBsP1XITQDFNhD+CH2UHl7qHr7r1D+r1Vg4ABV78AE5q52YAXLhzpwQMW5oOp4IfocBKDiglB1QlB9IlBxUai4GEQcAEGGNDU=
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              0.7453559925
+            </Value>
+            <Value index="1">
+              9.249624617
+            </Value>
+          </InformationKey>
+        </DataArray>
+        <DataArray type="Int8" Name="i8" format="binary" RangeMin="-6" RangeMax="0">
+          AAAAAQAAgAAAAAAHAAAADw==eF5j+P/v75/fvwAUzwXs
+        </DataArray>
+        <DataArray type="Int16" Name="i16" format="binary" RangeMin="-1800" RangeMax="0">
+          AAAAAQAAgAAAAAAOAAAAFw==eF5jYPh35e+KPzW/A36p/PgBAD7OCUk=
+        </DataArray>
+        <DataArray type="Int32" Name="i32" format="binary" RangeMin="-2147483648" RangeMax="-2147483642">
+          AAAAAQAAgAAAAAAcAAAAHA==eF5rYGBgaGBgYARiJiBmBmIWIGYFYjYAOL0Dlg==
+        </DataArray>
+        <DataArray type="Int64" Name="i64" format="binary" RangeMin="-9.223372036854776e+18" RangeMax="-9.223372036854776e+18">
+          AAAAAQAAgAAAAAA4AAAAHA==eF5rYICABgjFCKWZoDQzlGaB0qxQmg0AcWUDlg==
+        </DataArray>
+        <DataArray type="UInt8" Name="u8" format="binary" RangeMin="244" RangeMax="250">
+          AAAAAQAAgAAAAAAHAAAAEA==eF779fPH929fvwAAGycGwg==
+        </DataArray>
+        <DataArray type="UInt16" Name="u16" format="binary" RangeMin="60000" RangeMax="60006">
+          AAAAAQAAgAAAAAAOAAAAFw==eF57lfAq8VXSq+RXKa9SX6UBAEX5CRw=
+        </DataArray>
+        <DataArray type="UInt32" Name="u32" format="binary" RangeMin="4294967289" RangeMax="4294967295">
+          AAAAAQAAgAAAAAAcAAAAGg==eF77/x8M/gHxXyD+A8S/gfgXEP8EAJP0G9A=
+        </DataArray>
+        <DataArray type="UInt64" Name="u64" format="binary" RangeMin="1.8446744073709552e+19" RangeMax="1.8446744073709552e+19">
+          AAAAAQAAgAAAAAA4AAAAGg==eF77/x8F/IPSf6H0Hyj9G0r/gtI/ATUpN7Q=
+        </DataArray>
+      </PointData>
+      <CellData Normals="normals">
+        <DataArray type="Int32" Name="id" format="binary" RangeMin="7" RangeMax="9">
+          AAAAAQAAgAAAAAAMAAAAEg==eF5jYGBgZ2Bg4ABiTgAAfAAZ
+        </DataArray>
+        <DataArray type="Float32" Name="a name é" NumberOfComponents="3" format="binary" RangeMin="1.1754943508222875e-38" RangeMax="3.4028234663852886e+38">
+          AAAAAQAAgAAAAAAkAAAAIw==eF6zb2Bg2A/E9fX//zMAaRAAUfWJG58dUGBgsAeyAcRxCZE=
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              1.1754943508e-38
+            </Value>
+            <Value index="1">
+              3.4028234664e+38
+            </Value>
+          </InformationKey>
+        </DataArray>
+        <DataArray type="Float32" Name="normals" NumberOfComponents="3" format="binary" RangeMin="1" RangeMax="1">
+          AAAAAQAAgAAAAAAkAAAAEg==eF5jYIAA+wYGOEBnAwAidAI+
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              1
+            </Value>
+            <Value index="1">
+              1
+            </Value>
+          </InformationKey>
+        </DataArray>
+      </CellData>
+      <Points>
+        <DataArray type="Float64" Name="Points" NumberOfComponents="3" format="binary" RangeMin="0" RangeMax="1">
+          AAAAAQAAgAAAAACoAAAARQ==eF5jYCAO2H9ApTHkLx97b67/MsD+XT6fsEvIf5j4/pePy2dP/7Lc/tF5ZZbSqHg08RX7IeKxaOb47AebEwo3HwA82CP4
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              0
+            </Value>
+            <Value index="1">
+              1
+            </Value>
+          </InformationKey>
+        </DataArray>
+      </Points>
+      <Cells>
+        <DataArray type="Int64" Name="connectivity" format="binary" RangeMin="0" RangeMax="6">
+          AAAAAQAAgAAAAABgAAAAHg==eF5jYEABjFCaCUoz4+CzQGlWKM2GRsMAIwAFUQAi
+        </DataArray>
+        <DataArray type="Int64" Name="offsets" format="binary" RangeMin="4" RangeMax="12">
+          AAAAAQAAgAAAAAAYAAAAEg==eF5jYAADFgjFwAmleQAAuQAa
+        </DataArray>
+        <DataArray type="UInt8" Name="types" format="binary" RangeMin="4" RangeMax="10">
+          AAAAAQAAgAAAAAADAAAACw==eF7jYmcBAAAzABY=
+        </DataArray>
+      </Cells>
+    </Piece>
+  </UnstructuredGrid>
+</VTKFile>

@@ -58,6 +58,13 @@ Python than a system's may be (ADR-0010):
 uv venv --python 3.13 out/vtk-venv && uv pip install --python out/vtk-venv/bin/python vtk==<the version vtk_oracle.py names>
 ```
 
+The golden files the readers are held to, and each one's `.oracle` file, are written
+again by `scripts/audit/vtk_golden.py`, run with that Python (ADR-0010):
+
+```bash
+out/vtk-venv/bin/python -I scripts/audit/vtk_golden.py
+```
+
 The fuzzer (T6) needs a nightly toolchain and `cargo install cargo-fuzz`. Its manifest,
 `fuzz/Cargo.toml`, is written by hand rather than by `cargo fuzz init`, which at a virtual
 workspace's root points the dependency at the root and leaves out `[workspace]`:

@@ -8,6 +8,9 @@ viskit's docs/formats.md; VTK reads back what this crate writes with the same va
   `UInt64` headers, little-endian, compressed by zlib or LZ4 or not, as [`WriteOptions`]
   say. [`write_vtm`] writes a `MultiBlock` as `.vtm`, each dataset in a file of its own
   beside it. The same dataset and options give the same bytes.
+- [`read_vtu`], [`read_vtp`] and [`read_vti`] read them back from what VTK writes, in every
+  encoding, header width, byte order and compression docs/formats.md §7 lists, making no
+  more bytes from a file than the limit [`ReadOptions`] sets.
 
 ```rust
 use std::sync::Arc;
@@ -23,5 +26,8 @@ let options = WriteOptions::default().compression(Compression::Zlib);
 viskit_io::write_vtu(&grid, &options, &mut file)?;
 assert!(file.starts_with(b"<VTKFile type=\"UnstructuredGrid\""));
 assert!(file.windows(9).any(|w| w == b"vtkZLibDa"));
+
+let read = viskit_io::read_vtu(&file[..], &viskit_io::ReadOptions::new(1 << 20))?;
+assert_eq!(read, grid);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```

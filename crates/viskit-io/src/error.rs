@@ -3,11 +3,11 @@
 use thiserror::Error;
 use viskit_core::{Association, Attribute};
 
-/// What a writer refused or failed at.
+/// What a reader or a writer refused or failed at.
 #[derive(Debug, Error)]
 pub enum Error {
-    /// Writing to the output failed.
-    #[error("writing failed: {0}")]
+    /// Reading the input or writing the output failed.
+    #[error("reading or writing failed: {0}")]
     Io(#[from] std::io::Error),
     /// A name held a character XML 1.0 does not allow, which no XML reader returns.
     #[error("the name {0:?} holds a character XML 1.0 does not allow")]
@@ -40,4 +40,50 @@ pub enum Error {
     /// An array held more bytes than a file's header counts.
     #[error("an array of {0} values is too large to write")]
     TooLarge(usize),
+    /// A read would have made more bytes from the file than its limit allows
+    /// (docs/formats.md §7).
+    #[error("reading needs {needed} bytes, more than the limit of {limit}")]
+    Limit {
+        /// The bytes the read would have made by then, at least.
+        needed: u64,
+        /// The limit.
+        limit: u64,
+    },
+    /// The file, its appended data cut out, is not UTF-8.
+    #[error("the file is not UTF-8")]
+    NotUtf8,
+    /// The file, its appended data cut out, is not well-formed XML, or holds a DTD.
+    #[error("the file is not XML a reader takes: {0}")]
+    Xml(String),
+    /// The file holds what docs/formats.md §7 does not read: an element, an attribute or an
+    /// attribute's value, named by `what`.
+    #[error("the {what} {value:?} is not read")]
+    Unsupported {
+        /// What it is: `element`, `attribute`, or the attribute whose value it is.
+        what: &'static str,
+        /// The element's or attribute's name, or the value.
+        value: String,
+    },
+    /// An element or an attribute docs/formats.md §7 needs is missing.
+    #[error("the file has no {0}")]
+    Missing(&'static str),
+    /// An attribute's value is not the number or numbers it must be.
+    #[error("the attribute {what} has the value {value:?}, which does not read")]
+    Invalid {
+        /// The attribute.
+        what: &'static str,
+        /// Its value.
+        value: String,
+    },
+    /// An array's values do not read as its attributes say.
+    #[error("the array {array:?} {reason}")]
+    Values {
+        /// The array's name.
+        array: String,
+        /// What is wrong with them.
+        reason: &'static str,
+    },
+    /// What was read makes no dataset: its constructor refused it (ADR-0009).
+    #[error("the dataset read is refused: {0}")]
+    Dataset(#[from] viskit_core::Error),
 }

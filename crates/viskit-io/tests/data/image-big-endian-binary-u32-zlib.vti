@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="BigEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <ImageData WholeExtent="0 3 0 2 0 1" Origin="0.1 -0 1e-30" Spacing="0.3333333333333333 25000000000 7e-09" Direction="1 0 0 0 1 0 0 0 1">
+    <FieldData>
+      <DataArray type="Float64" Name="time" NumberOfComponents="2" NumberOfTuples="2" format="binary" RangeMin="0.5590169943749475" RangeMax="1.25">
+        AAAAAQAAgAAAAAAgAAAAFg==eF6zv8AABvYPoPQLKP0BQgMAVUgEhQ==
+        <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+          <Value index="0">
+            0.55901699437
+          </Value>
+          <Value index="1">
+            1.25
+          </Value>
+        </InformationKey>
+      </DataArray>
+    </FieldData>
+  <Piece Extent="0 3 0 2 0 1">
+    <PointData Scalars="f32" Vectors="f64">
+      <DataArray type="Float32" Name="f32" format="binary" RangeMin="-11.25" RangeMax="0.25">
+        AAAAAQAAgAAAAABgAAAASw==eF6za2Bg2AfE+x2AeAEQP2BgOCAAxAZAHADEBUDcAcQzgHgFEO8A4hNAfAOIXwDxDwaGgyxAzAPEIkAsA8QqQKwDxCYMDACMYxwF
+      </DataArray>
+      <DataArray type="Float64" Name="f64" NumberOfComponents="3" format="binary" RangeMin="0.7453559924999299" RangeMax="38.68534031846632">
+        AAAAAQAAgAAAAAJAAAAAvQ==eF4tz0lqAkEUBmARAhIQEjEhhhic4hSjPW+7DqEeUg/Rp8gRsnfjxlWw+3ub4n31vxqqS6uu6u9wr2P126wtVTb9vrRfypdX/e1UV5AP7bo9h4d6/xA6/FGu28yFJ/4s1zPX5y/8lb/xAX/nH3zo3E/3jPhIbmxuwid8ymd8xr/4nM/5gi/5kq/4mq/5N9/wDf/hW7717p1/RDySi8zFPOYxT3jCE57ylKc84xnPeM5znvOCF7xo/B8oFq8h
+        <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+          <Value index="0">
+            0.7453559925
+          </Value>
+          <Value index="1">
+            38.685340318
+          </Value>
+        </InformationKey>
+      </DataArray>
+      <DataArray type="Int8" Name="i8" format="binary" RangeMin="-23" RangeMax="0">
+        AAAAAQAAgAAAAAAYAAAAIw==eF4BGADn/wD//v38+/r5+Pf29fTz8vHw7+7t7Ovq6QsrFe0=
+      </DataArray>
+      <DataArray type="Int16" Name="i16" format="binary" RangeMin="-6900" RangeMax="0">
+        AAAAAQAAgAAAAAAwAAAAOw==eF4BMADP/wAA/tT9qPx8+1D6JPj498z2oPV09EjzHPHw8MTvmO5s7UDsFOro6bzokOdk5jjlDDPxIUI=
+      </DataArray>
+      <DataArray type="Int32" Name="i32" format="binary" RangeMin="-2147483648" RangeMax="-2147483625">
+        AAAAAQAAgAAAAABgAAAANA==eF4Nw4cNgDAMALCwKXsUeLenY0suEVEiKmsbWzt7B0eTk7OLq5u7h6eXt9nH1+8HeTINFQ==
+      </DataArray>
+      <DataArray type="Int64" Name="i64" format="binary" RangeMin="-9.223372036854776e+18" RangeMax="-9.223372036854776e+18">
+        AAAAAQAAgAAAAADAAAAANw==eF4txbcBgCAAADB7VwTbu5zuQLIkV0Uu1W7cunPvwaMnz168evPuw8Gno5Mv3378+vsB8VANFQ==
+      </DataArray>
+      <DataArray type="UInt8" Name="u8" format="binary" RangeMin="227" RangeMax="250">
+        AAAAAQAAgAAAAAAYAAAAIw==eF4BGADn//r5+Pf29fTz8vHw7+7t7Ovq6ejn5uXk4xwjFl0=
+      </DataArray>
+      <DataArray type="UInt16" Name="u16" format="binary" RangeMin="60000" RangeMax="60023">
+        AAAAAQAAgAAAAAAwAAAALQ==eF4FwYcBgCAAAKBX22alNvVnrgh0eoPRZLYIVtFmd0iy4nS5PV6fqv0NsSAF
+      </DataArray>
+      <DataArray type="UInt32" Name="u32" format="binary" RangeMin="4294967272" RangeMax="4294967295">
+        AAAAAQAAgAAAAABgAAAAMg==eF4dw4cNgCAAALD/PxVxL1RQbGzSWn+vj8Xs7eVp8nB3c3VxdnJ0sLcz2hpsPv57Xo0=
+      </DataArray>
+      <DataArray type="UInt64" Name="u64" format="binary" RangeMin="1.8446744073709552e+19" RangeMax="1.8446744073709552e+19">
+        AAAAAQAAgAAAAADAAAAANg==eF5VxbcBgCAAALD/PxWxN1RQXLKYJbX+vH5cnH378unkw7s3r148e/Lowb07R7cObj7cNb4t
+      </DataArray>
+    </PointData>
+    <CellData Scalars="cell">
+      <DataArray type="UInt32" Name="cell" format="binary" RangeMin="0" RangeMax="5">
+        AAAAAQAAgAAAAAAYAAAAFg==eF5jYAADRiBmAmJmIGYBYlYAAHcAEA==
+      </DataArray>
+    </CellData>
+  </Piece>
+  </ImageData>
+</VTKFile>

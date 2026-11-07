@@ -26,10 +26,19 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   1, viskit-core's tests reading back little of what its types were given; each was
   killed by a test, and the `.vtm` walk's frames became iterators, leaving no index a
   mutant could stop.
-- **Done, last**: 0.1.0, closing stage 0 (CHANGELOG.md), its commit to be tagged `v0.1.0`
-  and released on GitHub once the gate there passes on it (TESTING.md V4).
-- **Next**: stage 1's reading, which needs an XML parser and golden files VTK writes
-  (TESTING.md T13).
+- **Done, last**: 0.1.0, closing stage 0 (CHANGELOG.md): its commit 0cc5948 passed the gate
+  on the owner's machine and every job on GitHub Actions, and carries the tag `v0.1.0`,
+  released on GitHub on 2026-11-07 with its CHANGELOG.md section as notes (TESTING.md V4).
+- **Done, last**: reading `.vtu`, `.vtp` and `.vti` (docs/formats.md §7, ADR-0013):
+  `read_vtu`, `read_vtp` and `read_vti` under the limit `ReadOptions` sets, through
+  `roxmltree` and `base64`, the module `crates/viskit-io/src/read/` listed in
+  `UNTRUSTED_INPUT`. The 72 golden files `scripts/audit/vtk_golden.py` had VTK 9.7.2 write
+  (ADR-0010) are each read with the values VTK reads, by a test that needs no VTK; a fuzz
+  target per reader ran 60 s with no finding, and the Miri test of `memchr`'s path passed,
+  on 2026-11-07, and every mutant of `read/` is caught. VTK 9.7.2 writes names unescaped, and infinite or subnormal values in
+  ascii, that it cannot read back itself, so the golden files hold none of them.
+- **Next**: reading `.vtm`, with its golden files and fuzz target; then stage 1's
+  retrospective (PLANNING.md §7).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -37,9 +46,13 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
   sends a report, is on; both set by the owner and read back from the API on 2026-11-07. VTK 9.7.2 reads an empty grid whose offsets keep the
   leading 0 without a warning, so only the oracle tests of grids with cells hold that.
-  `ImageData` holds its dimensions, not an extent or a direction: how a `.vti` whose
-  extent does not start at 0, or whose direction is not the identity, is read is decided
-  with the reader.
+  `ImageData` holds its dimensions, not an extent or a direction, so a `.vti` whose extent
+  does not start at 0, or whose direction is not the identity, is refused (ADR-0013). The
+  XML tree's count, 4096 bytes plus 32 for each byte of text, is measured on `roxmltree`
+  0.21.2, not proven; the fuzzer's memory limit watches it. The secret scan reads `fuzz/corpus/`, which
+  `.gitignore` ignores but `.betterleaks.toml` does not allow, and found keys in the
+  fuzzer's random inputs: the corpus was deleted before the gate, and allowing it is a rule
+  change for the owner to decide.
 
 ## 2. Stages
 
@@ -73,10 +86,11 @@ reading them back.
       workspace's members turned to `crates/*` (ADR-0001)
 - [ ] docs/formats.md: each format below stated before its code (TESTING.md T13)
 - [ ] The VTK oracle: `scripts/audit/vtk_oracle.py`, the VTK version it names, and golden
-      files written by VTK for the readers (T13)
+      files written by VTK for the readers (T13): `.vtu`, `.vtp` and `.vti`'s written,
+      `.vtm`'s to come
 - [x] `viskit-io`, writing: `.vtu`, `.vtp`, `.vti` as appended raw data, `UInt64`
       headers, uncompressed; then zlib and LZ4
-- [ ] `viskit-io`, reading: the same formats in `ascii`, `binary` and `appended`
+- [x] `viskit-io`, reading: the same formats in `ascii`, `binary` and `appended`
       encodings, `UInt32` and `UInt64` headers, compressed or not, under a limit, each
       reading module listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
 - [ ] `.vtm`: written; reading to come

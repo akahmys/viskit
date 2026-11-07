@@ -132,3 +132,81 @@ attribute writes.
 
 `.pvd` is not written: VTK 9.7.2 neither reads nor writes it, so VTK cannot be its oracle
 (TESTING.md T13; ROADMAP.md §2).
+
+## 7. Reading `.vtu`, `.vtp` and `.vti`
+
+`viskit_io::read_vtu`, `read_vtp` and `read_vti` read an `UnstructuredGrid`, a `PolyData`
+and an `ImageData` from what VTK 9.7.2 writes, under a limit (ADR-0013). Every golden file
+VTK wrote (`crates/viskit-io/tests/data/`, TESTING.md T13) is read with the values VTK
+reads from it, by bits, and every file viskit writes (§2 to §5) is read back to the
+dataset it was written from.
+
+**The file.** One `VTKFile` element whose `type` is the reader's kind, `UnstructuredGrid`,
+`PolyData` or `ImageData`, holding that kind's element. Its attributes:
+
+- `version`: `0.1` or `1.0`, the versions VTK 9.7.2 writes, `0.1` with `UInt32` headers
+  and `1.0` with `UInt64`, measured on 2026-11-07. They read alike for the arrays viskit
+  holds (§2).
+- `byte_order`: `LittleEndian` or `BigEndian`, the order of every binary value, headers
+  included.
+- `header_type`: `UInt32` or `UInt64`, the width of every header's numbers; `UInt32` when
+  absent, as VTK 9.7.2 reads it.
+- `compressor`: absent, `vtkZLibDataCompressor` or `vtkLZ4DataCompressor`.
+
+**Elements** are those §3 to §5 write, in any order among siblings, and one `Piece`. In the
+dataset's element, `FieldData` is optional; in the `Piece`, `PointData`, `CellData`,
+`Points` and the cell elements are each optional, one absent read as holding nothing.
+
+**Each array** is a `DataArray` with `type`, one of the ten XML names of the element types
+(ARCHITECTURE.md §5.1); `Name`, absent read as empty; `NumberOfComponents`, absent read as
+1; `format`, `ascii`, `binary` or `appended`; `offset` for an appended one; and
+`NumberOfTuples`, which an array of field data must have. The number of tuples of an
+array of point or cell data is the piece's points or cells. `RangeMin` and `RangeMax`, and
+an `InformationKey` element named `L2_NORM_RANGE` of location `vtkDataArray`, are ranges
+VTK derives from the values, and are skipped. The point data's and the cell data's
+attributes `Scalars`, `Vectors`, `Normals`, `TCoords` and `Tensors` make the first array
+of their name active, as VTK does.
+
+- Points are the one array of `Points`, `Float32` or `Float64` (ADR-0003).
+- `connectivity` and `offsets` are `Int32` or `Int64`, held as `i64` (ADR-0004); the
+  leading 0 the offsets omit is added. A `.vtu`'s `types` are `UInt8`, each a cell type
+  VTK numbers 1 to 14 (ADR-0006).
+- A `.vti`'s `ImageData` has `WholeExtent`, `Origin` and `Spacing`, and may have
+  `Direction`, read as the identity when absent; its `Piece` has `Extent`. Its dimensions
+  are the extent's sizes, `i1 - i0 + 1` on each axis.
+
+**The values**, in each format:
+
+- `ascii`: the array's text, the direct text of its `DataArray`, holds its values
+  separated by white space, integers in decimal and floating values as Rust's `str::parse`
+  reads them, which rounds correctly. VTK 9.7.2 writes an infinite or a subnormal value
+  in ascii that it cannot read back itself, measured on 2026-11-07.
+- `binary`: the text, white space left out, is base64. Uncompressed, it encodes the
+  block's header, one number, the bytes of the values, then the values, together.
+  Compressed, it encodes the header (§2's numbers, in the header's width) on its own,
+  padded, then the compressed pieces together.
+- `appended`: `AppendedData`'s `encoding` is `raw` or `base64`. Its data starts after the
+  `_` that follows the element's start, and ends at the last `</AppendedData>`; an array's
+  `offset` counts from the byte after `_`. Raw, a block is as §2 says, in the header's
+  width and the file's byte order. Base64, a block is encoded as a `binary` array's text
+  is, and its `offset` counts characters.
+- Compressed, each piece is decompressed to the size the header gives it, 32768 bytes or
+  the last piece's, and a piece that decompresses to another size is refused.
+
+**Under the limit.** `ReadOptions::new(limit)` sets the most bytes a read may make from the
+file: the input it reads, the XML tree, counted as 4096 bytes plus 32 for each byte of its
+text, and each block decoded or decompressed and each array's values, each counted before
+it is made from the size the file declares. A read that would pass it stops with
+`Error::Limit`.
+
+**Refused**, each by an error naming it (CODING.md Rule 21): a file that is not XML or
+not UTF-8; a DTD; a `type`, `version`, `byte_order`, `header_type`, `compressor`
+(`vtkLZMADataCompressor` among them), `format` or `encoding` not listed above; an element
+or a `DataArray` attribute not listed above, an `InformationKey` other than the skipped
+one included; an array whose values are too few or too many for its tuples, or that does
+not decode; a header whose sizes overflow, or point past the data; a piece more than one;
+an image whose extent does not start at 0 on every axis, whose piece's extent is not its
+whole extent, or whose direction is not the identity, since `ImageData` holds none of
+them; and what the dataset's constructor refuses (ADR-0009). VTK 9.7.2 writes an array's
+name unescaped, so a name it wrote holding `&`, `<` or `"` makes a file that is not XML,
+which VTK cannot read either, measured on 2026-11-07.
