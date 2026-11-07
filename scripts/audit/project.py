@@ -37,6 +37,11 @@ UNSAFE_CALL = None
 # to this list.
 OUTPUT_DIRS = ["target", "out"]
 
+# Where cargo-fuzz builds and keeps its corpus, findings and coverage (TESTING.md T6),
+# held to the same two lists by `paths.py`, since the fuzzer's random inputs can look like
+# secrets to betterleaks (ADR-0014).
+FUZZ_DIRS = ["fuzz/target", "fuzz/corpus", "fuzz/artifacts", "fuzz/coverage"]
+
 # The files that state or enforce a rule, as paths from the root (AGENTS.md, "Changing the
 # rules"): a commit touching one names an ADR it stages (`commit_msg_check.py`), and every
 # path AGENTS.md names there is one (`documents.py`). Cargo.toml's lint levels are a rule

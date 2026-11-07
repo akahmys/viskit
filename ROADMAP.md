@@ -40,10 +40,15 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
 - **Done, last**: reading `.vtm` (docs/formats.md §8): `read_vtm` reads a tree and each
   dataset's file it names under one limit, a path refused that leaves the `.vtm` file's
   directory; the two golden trees VTK 9.7.2 wrote are read as VTK reads them, its fuzz
-  target ran 60 s, and every mutant of `read/` is caught, on 2026-11-07. Every item of
-  stage 1 but its retrospective is done.
-- **Next**: stage 1's retrospective (PLANNING.md §7), then the closing checks the owner
-  chooses (T6's 900 s per fuzz target, T7's Miri run, T11's run) and 0.2.0.
+  target ran 60 s, and every mutant of `read/` is caught, on 2026-11-07.
+- **Done, last**: stage 1's retrospective (PLANNING.md §7), on 2026-11-08. `vtk_golden.py`
+  fails unless each golden file declares what its name says, as the `Int32` cells had
+  passed while written `Int64` (ADR-0010); the secret scan skips `fuzz/corpus/`,
+  `fuzz/artifacts/` and `fuzz/coverage/`, as the fuzzer's inputs had failed it, and
+  `paths.py` holds them to `.gitignore` (ADR-0014); a unit's mutants run before its commit
+  (TESTING.md T11, ADR-0015). Every item of stage 1 is done.
+- **Next**: the closing checks the owner chooses for stage 1 (T6's 900 s per fuzz target,
+  T7's Miri run, T11's run), then 0.2.0.
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -54,10 +59,7 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `ImageData` holds its dimensions, not an extent or a direction, so a `.vti` whose extent
   does not start at 0, or whose direction is not the identity, is refused (ADR-0013). The
   XML tree's count, 4096 bytes plus 32 for each byte of text, is measured on `roxmltree`
-  0.21.2, not proven; the fuzzer's memory limit watches it. The secret scan reads `fuzz/corpus/`, which
-  `.gitignore` ignores but `.betterleaks.toml` does not allow, and found keys in the
-  fuzzer's random inputs: the corpus was deleted before the gate, and allowing it is a rule
-  change for the owner to decide.
+  0.21.2, not proven; the fuzzer's memory limit watches it.
 
 ## 2. Stages
 
@@ -102,7 +104,9 @@ reading them back.
       oracle (ADR-0010)
 - [x] A fuzz target for each way a reader reads (TESTING.md T6); their 900 s run is a
       closing check the owner may choose
-- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [x] The retrospective and refactoring (PLANNING.md §7): each golden file held to what
+      its name says (ADR-0010), the fuzzer's directories skipped by the secret scan
+      (ADR-0014), a unit's mutants run before its commit (ADR-0015); nothing refactored
 
 **Exit**: every format in the list is written by viskit and read back by VTK with the same
 values, and every golden file VTK wrote is read by viskit with the same values.

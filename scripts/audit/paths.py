@@ -7,8 +7,9 @@ and not this. What a pattern cannot judge is a relative path: `../x` is fine in 
 names a sibling of the project in another. This resolves each `../` path against the file
 that holds it and fails when the result is outside the root.
 
-It also holds CODING.md L2 to one list, `OUTPUT_DIRS` in `project.py`: each directory there
-is git-ignored at the root and in `.betterleaks.toml`'s path allow-list at the root alone.
+It also holds CODING.md L2 to one list, `OUTPUT_DIRS` in `project.py`, and cargo-fuzz's
+directories to another, `FUZZ_DIRS` (ADR-0014): each directory there is git-ignored at the
+root and in `.betterleaks.toml`'s path allow-list at the root alone.
 This scan and `documents.py` read the text files git would commit, tracked or not ignored,
 by `text_files`, so that a directory of an output's name deeper in the tree, and a file of
 any name, is read.
@@ -20,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from project import OUTPUT_DIRS
+from project import FUZZ_DIRS, OUTPUT_DIRS
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 # Japanese letters, and CJK punctuation and full-width forms (AGENTS.md writing rule 6),
@@ -66,17 +67,18 @@ def files() -> list[Path]:
 
 
 def output_dirs() -> list[str]:
-    """Each output directory missing from `.gitignore` or betterleaks' allow-list (L2)."""
+    """Each output or fuzzer directory missing from `.gitignore` or betterleaks' allow-list
+    (L2, ADR-0014)."""
     ignored = (ROOT / ".gitignore").read_text().split("\n")
     leaks = (ROOT / ".betterleaks.toml").read_text()
     allow = leaks[leaks.find("[[allowlists]]") :] if "[[allowlists]]" in leaks else ""
     allow = allow[: allow.find("\n]") + 2]
     failures = []
-    for d in OUTPUT_DIRS:
+    for d, why in [(d, "CODING.md L2") for d in OUTPUT_DIRS] + [(d, "ADR-0014") for d in FUZZ_DIRS]:
         if f"/{d}/" not in ignored:
-            failures.append(f"  .gitignore: /{d}/ is not ignored (CODING.md L2)")
+            failures.append(f"  .gitignore: /{d}/ is not ignored ({why})")
         if f"'''^{d}/'''" not in allow:
-            failures.append(f"  .betterleaks.toml: {d}/ is not in the path allow-list (CODING.md L2)")
+            failures.append(f"  .betterleaks.toml: {d}/ is not in the path allow-list ({why})")
     return failures
 
 

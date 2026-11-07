@@ -15,7 +15,7 @@ regex = '''(?:/Users/|/home/|[A-Za-z]:\\Users\\|/private/tmp/|/private/var/folde
 keywords = ["/users/", "/home/", ":\\users\\", "/private/", "/var/folders/"]
 
 [[allowlists]]
-description = "Build and run output, git internals, and git-ignored per-machine settings"
+description = "Build and run output, the fuzzer's inputs and findings, git internals, and git-ignored per-machine settings"
 # Each where .gitignore ignores it, and nowhere else: a directory of the same name deeper
 # in the tree can be committed, so it is scanned (brodo ADR-0003).
 paths = [
@@ -23,6 +23,9 @@ paths = [
     '''^out/''',
     '''^spikes/[^/]+/target/''',
     '''^fuzz/target/''',
+    '''^fuzz/corpus/''',
+    '''^fuzz/artifacts/''',
+    '''^fuzz/coverage/''',
     '''^\.git/''',
     '''^\.claude/settings\.local\.json$''',
 ]

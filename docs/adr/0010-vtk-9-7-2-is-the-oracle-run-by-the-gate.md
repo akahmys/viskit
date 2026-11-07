@@ -109,3 +109,15 @@ With `read_vtm`, which the owner approved on 2026-11-08, the script also wrote t
 multiblocks, `tree-default.vtm` and `tree-ascii.vtm`, each with its datasets in the
 directory VTK names after it, by VTK's default settings and in ascii, and their `.oracle`
 files, so that a `.vtm` VTK wrote is read as VTK reads it.
+
+## Amendment (2026-11-08)
+
+The retrospective of stage 1 found `grid-int32-cells.vtu` and `poly-int32-cells.vtp` first
+written with `Int64` cells, the writer's `SetIdTypeToInt32` not reaching them, and the
+golden tests passing on them: VTK 9.7.2 reads `Int32` cells as `Int64`, so their `.oracle`
+files say `Int64` either way, measured on 2026-11-08, and nothing held a file to what its
+name says. The owner chose, when asked on 2026-11-08, that `vtk_golden.py` reads back what
+each file it writes declares, its byte order, header, compressor, arrays' format, appended
+encoding and cells' type, a `.vtm`'s through each of its datasets, and fails unless they
+are what the file's name says. Writing the cells as `Int64`, the big-endian files
+little-endian, and the appended raw files base64 each made it fail.

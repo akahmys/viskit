@@ -18,12 +18,16 @@ an image (`.vti`), each in every way the readers read (docs/formats.md §7):
 
 Beside each it writes `<file>.oracle`: a line naming this script and the VTK version, then
 what `vtk_oracle.py` prints of the file. Every file in the directory is written again, and
-none other is touched.
+none other is touched. Before that it reads back what each file declares, and fails unless
+its byte order, header, compressor, arrays' format, appended encoding and cells' type are
+what its name says: VTK reads `Int32` cells as `Int64`, so the `.oracle` file cannot tell
+them apart (ADR-0010).
 
 `--check` fails unless the running VTK is the version `vtk_oracle.py` names.
 """
 
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -233,14 +237,61 @@ def files(vtk):
                    (mode, header, compressor), {"big_endian": True})
     # The writer's `SetIdTypeToInt32` leaves the cells' arrays `Int64`; cells held in 32-bit
     # storage are written `Int32`, measured with VTK 9.7.2 on 2026-11-07.
-    yield "grid-int32-cells.vtu", vtk.vtkXMLUnstructuredGridWriter, int32_cells(grid(vtk)), ("raw", "u64", "none"), {}
-    yield "poly-int32-cells.vtp", vtk.vtkXMLPolyDataWriter, int32_cells(poly(vtk)), ("raw", "u64", "none"), {}
+    yield ("grid-int32-cells.vtu", vtk.vtkXMLUnstructuredGridWriter, int32_cells(grid(vtk)), ("raw", "u64", "none"),
+           {"int32": True})
+    yield ("poly-int32-cells.vtp", vtk.vtkXMLPolyDataWriter, int32_cells(poly(vtk)), ("raw", "u64", "none"),
+           {"int32": True})
     for mode, header, compressor in (("binary", "u32", "zlib"), ("raw", "u64", "lz4"), ("base64", "u64", "zlib"),
                                      ("binary", "u64", "lz4")):
         yield (f"pieces-{mode}-{header}-{compressor}.vtu", vtk.vtkXMLUnstructuredGridWriter, pieces(vtk),
                (mode, header, compressor), {})
     yield "tree-default.vtm", vtk.vtkXMLMultiBlockDataWriter, tree(vtk), (None, None, None), {}
     yield "tree-ascii.vtm", vtk.vtkXMLMultiBlockDataWriter, tree(vtk), ("ascii", None, None), {}
+
+
+COMPRESSOR_CLASSES = {"zlib": "vtkZLibDataCompressor", "lz4": "vtkLZ4DataCompressor"}
+FORMATS = {"ascii": "ascii", "binary": "binary", "raw": "appended", "base64": "appended"}
+
+
+def declared(path, mode, header, compressor, extra):
+    """What is wrong with what `path` declares, against the settings its name gives: the
+    XML up to the appended data's start, read as text. A `.vtm` is held to it through each
+    dataset in the directory of its name; one written by VTK's default settings, to
+    nothing."""
+    if mode is None:
+        return []
+    if path.suffix == ".vtm":
+        datasets = sorted((path.parent / path.stem).iterdir())
+        if not datasets:
+            return [f"{path.name}: no dataset in {path.stem}/"]
+        return [w for d in datasets for w in declared(d, mode, header, compressor, extra)]
+    data = path.read_bytes()
+    start = data.find(b"<AppendedData")
+    text = (data if start < 0 else data[: data.find(b">", start) + 1]).decode("latin-1")
+    root = re.search(r"<VTKFile[^>]*>", text)
+    if root is None:
+        return [f"{path.name}: no VTKFile element"]
+    def attribute(element, name):
+        found = re.search(rf'\b{name}="([^"]*)"', element)
+        return found and found.group(1)
+    wrong = []
+    def expect(what, got, want):
+        if got != want:
+            wrong.append(f"{path.name}: {what} {got!r}, its name says {want!r}")
+    formats = sorted(set(re.findall(r'<DataArray[^>]*\bformat="([^"]*)"', text)))
+    expect("arrays' formats", formats, [FORMATS[mode]])
+    encoding = re.search(r"<AppendedData[^>]*>", text)
+    expect("appended encoding", encoding and attribute(encoding.group(0), "encoding"),
+           mode if mode in ("raw", "base64") else None)
+    order = "BigEndian" if extra.get("big_endian") else "LittleEndian"
+    expect("byte order", attribute(root.group(0), "byte_order"), order)
+    if mode != "ascii":
+        expect("header", attribute(root.group(0), "header_type"), header.replace("u", "UInt"))
+        expect("compressor", attribute(root.group(0), "compressor"), COMPRESSOR_CLASSES.get(compressor))
+    cells = re.findall(r'<DataArray[^>]*\btype="([^"]*)"[^>]*\bName="(?:connectivity|offsets)"', text)
+    want = "Int32" if extra.get("int32") else "Int64"
+    expect("cells' types", sorted(set(cells)), [want] if cells else [])
+    return wrong
 
 
 def main():
@@ -269,6 +320,10 @@ def main():
             writer.SetByteOrderToBigEndian()
         if not writer.Write() or caught.GetOutput():
             print(f"VTK failed to write {name}: {caught.GetOutput()}", file=sys.stderr)
+            return 1
+        wrong = declared(path, *settings, extra)
+        if wrong:
+            print("\n".join(["a golden file is not what its name says:", *wrong]), file=sys.stderr)
             return 1
         read = subprocess.run([sys.executable, "-I", str(ORACLE), str(path)], capture_output=True, text=True)
         if read.returncode != 0:
