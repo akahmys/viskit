@@ -51,4 +51,7 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-io/src/lib.rs` | nothing else |
 | `crates/viskit-io/src/error.rs` | nothing else |
 | `crates/viskit-io/src/xml.rs` | VTK-FF and VTK's `vtkXMLDataParser.cxx` at v9.7.2, for the appended block; the XML 1.0 specification, for the characters a name may hold and how they are escaped |
-| `crates/viskit-io/src/vtu.rs` | VTK-FF, for the elements of `.vtu`; VTK's `vtkXMLWriter.cxx` and the readers listed above at v9.7.2, and files VTK 9.7.2 wrote, for the file's attributes and layout (docs/formats.md §1) |
+| `crates/viskit-io/src/file.rs` | VTK-FF, for the elements every XML file shares; VTK's `vtkXMLWriter.cxx` and the readers listed above at v9.7.2, and files VTK 9.7.2 wrote, for the file's attributes and layout (docs/formats.md §1) |
+| `crates/viskit-io/src/vtu.rs` | VTK-FF and files VTK 9.7.2 wrote, for the elements of `.vtu` |
+| `crates/viskit-io/src/vtp.rs` | VTK-FF and files VTK 9.7.2 wrote, for the elements of `.vtp` and their order; VTK 9.7.2's Python, run on 2026-11-07, for the order it numbers polygonal cells in |
+| `crates/viskit-io/src/vti.rs` | VTK-FF and files VTK 9.7.2 wrote, for the attributes of `.vti`'s `ImageData` and `Piece` |

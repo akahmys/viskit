@@ -8,21 +8,22 @@ the design is in [ARCHITECTURE.md](ARCHITECTURE.md); versions are in
 
 Overwritten at the end of every unit of work (PLANNING.md §1). History is in git.
 
-- **Done**: `viskit-io` writes `.vtu`, appended raw, `UInt64` headers, uncompressed
-  (docs/formats.md §2), and VTK 9.7.2 reads it back with every value the same, by
-  `scripts/audit/vtk_oracle.py`, which the gate runs on the owner's machine (ADR-0010,
-  accepted); offsets and connectivity are written as `Int64` (ADR-0004, amended); an array
-  is made active only in a role its components fit, as VTK takes it (ADR-0009, amended).
-  The oracle's grids, opened in ParaView 6.2.0 by the owner on 2026-11-07, showed every
-  cell with its shape and colour (TESTING.md T8), after their points, first all on one
-  line, and their active normals, first of extreme values, were made real.
-- **Next**: `.vtp` and `.vti` written the same way.
+- **Done**: `viskit-io` writes `.vtu`, `.vtp` and `.vti`, appended raw, `UInt64` headers,
+  uncompressed (docs/formats.md §2 to §5), and VTK 9.7.2 reads each back with every value
+  the same, by `scripts/audit/vtk_oracle.py`, which now prints polygonal cells and an
+  image's extent, origin, spacing and direction (ADR-0010, amended). An image is written
+  with its extent from 0 and the identity direction; an origin or spacing not finite is
+  refused.
+- **Next**: compression of the appended blocks, zlib and LZ4, which needs a new
+  dependency. `target/tmp/poly.vtp` and `target/tmp/flat.vti`, opened in ParaView 6.2.0
+  by the owner on 2026-11-07, showed every cell and value where the data puts it
+  (TESTING.md T8).
 - **Unresolved**: the gate has not run on GitHub Actions, the repository having no remote,
   and there the oracle is skipped. VTK 9.7.2 reads an empty grid the same whether its
   offsets keep the leading 0 or its appended data claims base64, so the empty grid's
   oracle test holds only its counts and its points' type. `ImageData` holds its
-  dimensions, not an extent: how a `.vti` whose extent does not start at 0 is read and
-  written back is decided with `.vti`.
+  dimensions, not an extent or a direction: how a `.vti` whose extent does not start at 0,
+  or whose direction is not the identity, is read is decided with the reader.
 
 ## 2. Stages
 

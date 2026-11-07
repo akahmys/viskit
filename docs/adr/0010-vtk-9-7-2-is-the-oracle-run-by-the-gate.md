@@ -1,6 +1,6 @@
 # ADR-0010: VTK 9.7.2 is the oracle, run by the gate on the owner's machine
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-07
 
 ## Context
@@ -44,3 +44,11 @@ on GitHub Actions.
 - A writer cannot land on the owner's machine without VTK reading its output back.
 - GitHub Actions does not check the formats; the owner's run before a push does.
 - Raising the VTK version is a change to the script, and so to a rule, recorded here.
+
+## Amendment (2026-11-07)
+
+With the `.vtp` and `.vti` writers, the owner chose, when asked on 2026-11-07, that
+`vtk_oracle.py` also prints, for polygonal data, the connectivity and offsets of its
+vertices, lines, polygons and strips, and, for an image, its extent, origin, spacing and
+direction, the last three as the hexadecimal of their `Float64` bytes, so that a
+decimal number written in the XML is held to the bits it was written from.

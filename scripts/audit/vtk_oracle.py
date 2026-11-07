@@ -7,11 +7,15 @@ reads FILE with VTK and prints what VTK read, one line each, fields separated by
     kind <VTK class of the dataset>
     points <number of points>
     cells <number of cells>
+    image <extent> <origin> <spacing> <direction>
     array <where> <name> <type> <components> <tuples> <values>
     active <where> <attribute> <name>
 
 `where` is `points` (the coordinates), `connectivity`, `offsets` (with their leading 0, as
-VTK holds them), `types`, `point`, `cell` or `field`. A name is the hexadecimal of its
+VTK holds them) and `types` of an unstructured grid, `verts-connectivity`,
+`verts-offsets` and the same of `lines`, `polys` and `strips` of polygonal data, `point`,
+`cell` or `field`. An image's extent is six numbers joined by `,`, its origin, spacing
+and direction the hexadecimal of their `Float64` bytes. A name is the hexadecimal of its
 UTF-8 bytes, `-` for none and for the cell arrays, whose names VTK sets as it pleases;
 `type` is the XML name of the element type; `values` is the hexadecimal of the values'
 little-endian bytes, `-` for none, so that a test compares them by bits. Connectivity and offsets are given as `Int64`, whatever VTK holds them in.
@@ -73,6 +77,18 @@ def describe(path):
              f"points {data.GetNumberOfPoints()}", f"cells {data.GetNumberOfCells()}"]
     if data.IsA("vtkPointSet") and data.GetPoints() is not None:
         lines.append(array_line("points", data.GetPoints().GetData(), numpy_support))
+    if data.IsA("vtkImageData"):
+        floats = lambda values: numpy_support.numpy.array(values, dtype="<f8").tobytes().hex()
+        direction = [data.GetDirectionMatrix().GetElement(i, j) for i in range(3) for j in range(3)]
+        lines.append("image " + " ".join([
+            ",".join(str(n) for n in data.GetExtent()),
+            floats(data.GetOrigin()), floats(data.GetSpacing()), floats(direction),
+        ]))
+    if data.IsA("vtkPolyData"):
+        for kind in ("verts", "lines", "polys", "strips"):
+            cells = getattr(data, "Get" + kind.capitalize())()
+            lines.append(array_line(kind + "-connectivity", cells.GetConnectivityArray(), numpy_support, "int64", False))
+            lines.append(array_line(kind + "-offsets", cells.GetOffsetsArray(), numpy_support, "int64", False))
     if data.IsA("vtkUnstructuredGrid"):
         cells = data.GetCells()
         # VTK names these arrays or not as it read them; their names are not data.

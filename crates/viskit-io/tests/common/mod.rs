@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use viskit_core::{
-    Array, Attribute, Attributes, CellArray, CellType, DataArray, Points, UnstructuredGrid,
+    Array, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points, PolyData,
+    UnstructuredGrid,
 };
 
 /// A name with every character docs/formats.md §2 escapes.
@@ -201,4 +202,81 @@ pub fn every_cell_type() -> UnstructuredGrid {
 pub fn empty() -> UnstructuredGrid {
     let points = Points::new(DataArray::F32(Arc::from([]))).expect("points");
     UnstructuredGrid::new(points, CellArray::empty(), Arc::from([])).expect("grid")
+}
+
+/// Polygonal data over nine `Float32` points of a
+/// 3 × 3 grid in z = 0: a vertex, a poly-line, two quadrilaterals (the left column, so that
+/// polygons and strips differ in number) and a triangle strip (the right column), numbered
+/// in VTK's order, with a scalar on the points and the cells.
+pub fn poly() -> PolyData {
+    let coordinates: Vec<f32> =
+        (0..9).flat_map(|k: u8| [f32::from(k % 3), f32::from(k / 3), 0.0]).collect();
+    let points = Points::new(DataArray::F32(coordinates.into())).expect("points");
+    let cells = |offsets: &[i64], connectivity: &[i64]| {
+        CellArray::new(Arc::from(offsets), Arc::from(connectivity)).expect("cells")
+    };
+    let verts = cells(&[0, 1], &[4]);
+    let lines = cells(&[0, 3], &[0, 1, 2]);
+    let polys = cells(&[0, 4, 8], &[0, 1, 4, 3, 3, 4, 7, 6]);
+    let strips = cells(&[0, 6], &[1, 2, 4, 5, 7, 8]);
+    let mut point_data = Attributes::new();
+    let height: Vec<f64> = (0..9).map(|k| f64::from(k) / 8.0).collect();
+    let s = point_data.push(array("height", 1, DataArray::F64(height.into())));
+    point_data.set_active(Attribute::Scalars, s).expect("active");
+    let mut cell_data = Attributes::new();
+    cell_data.push(array("kind", 1, DataArray::I16(vec![1, 4, 7, 7, 6].into())));
+    PolyData::new(points, verts, lines, polys, strips)
+        .expect("data")
+        .with_point_data(point_data)
+        .expect("point data")
+        .with_cell_data(cell_data)
+        .expect("cell data")
+}
+
+/// Polygonal data of no points and no cells.
+pub fn empty_poly() -> PolyData {
+    let points = Points::new(DataArray::F64(Arc::from([]))).expect("points");
+    let empty = CellArray::empty;
+    PolyData::new(points, empty(), empty(), empty(), empty()).expect("data")
+}
+
+/// A 4 × 3 × 2 image whose origin and spacing are decimals hard to write back exactly,
+/// with a vector on the points, a scalar on the cells, and field data.
+pub fn image() -> ImageData {
+    let origin = [0.1, -0.0, 1e-30];
+    let spacing = [1.0 / 3.0, 2.5e10, 7e-9];
+    let mut point_data = Attributes::new();
+    let flow: Vec<f32> = (0..72).map(|k: u8| f32::from(k) * 0.25 - 4.0).collect();
+    let v = point_data.push(array("flow", 3, DataArray::F32(flow.into())));
+    point_data.set_active(Attribute::Vectors, v).expect("active");
+    let mut cell_data = Attributes::new();
+    let s = cell_data.push(array("cell", 1, DataArray::U32((0..6).collect())));
+    cell_data.set_active(Attribute::Scalars, s).expect("active");
+    let mut field_data = Attributes::new();
+    field_data.push(array("step", 1, DataArray::I64(vec![42].into())));
+    ImageData::new([4, 3, 2], origin, spacing)
+        .expect("image")
+        .with_point_data(point_data)
+        .expect("point data")
+        .with_cell_data(cell_data)
+        .expect("cell data")
+        .with_field_data(field_data)
+}
+
+/// A flat 5 × 4 × 1 image, its cells counted as VTK counts a plane's, with a scalar on the
+/// points to colour by.
+pub fn flat_image() -> ImageData {
+    let mut point_data = Attributes::new();
+    let wave: Vec<f64> = (0..20).map(|k| (f64::from(k) * 0.7).sin()).collect();
+    let s = point_data.push(array("wave", 1, DataArray::F64(wave.into())));
+    point_data.set_active(Attribute::Scalars, s).expect("active");
+    ImageData::new([5, 4, 1], [-1.0, -1.0, 0.0], [0.5, 0.5, 1.0])
+        .expect("image")
+        .with_point_data(point_data)
+        .expect("point data")
+}
+
+/// An image of no points.
+pub fn empty_image() -> ImageData {
+    ImageData::new([0, 0, 0], [0.0; 3], [1.0; 3]).expect("image")
 }

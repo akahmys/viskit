@@ -25,6 +25,15 @@ pub enum Error {
         /// The array's name.
         name: String,
     },
+    /// An image's origin or spacing held a value that is not finite, which no decimal
+    /// number in a file writes.
+    #[error("the image's {what} {values:?} is not finite")]
+    NotFinite {
+        /// `origin` or `spacing`.
+        what: &'static str,
+        /// The values.
+        values: [f64; 3],
+    },
     /// An array held more bytes than a file's header counts.
     #[error("an array of {0} values is too large to write")]
     TooLarge(usize),

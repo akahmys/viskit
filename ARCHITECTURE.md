@@ -231,7 +231,7 @@ design it would follow:
 
 | Format | Read | Write | Status |
 | :--- | :--- | :--- | :--- |
-| XML `.vtu`, `.vtp`, `.vti` | yes | yes | `.vtu` written, appended raw (docs/formats.md §2); the rest next |
+| XML `.vtu`, `.vtp`, `.vti` | yes | yes | written, appended raw and uncompressed (docs/formats.md §2 to §5); compression and reading next |
 | XML `.vtm` (multiblock), `.pvd` (time series) | yes | yes | next |
 | legacy `.vtk` | yes, both cell layouts (before 5.1, and 5.1's offsets and connectivity) | no | held |
 | XML `.pvtu` and other parallel pieces | yes | held | held |
