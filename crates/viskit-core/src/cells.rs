@@ -316,4 +316,13 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn the_cells_given_are_read_back() -> Result<(), Error> {
+        let cells = cells(&[0, 2, 5], &[4, 3, 2, 1, 0])?;
+        assert_eq!(cells.offsets(), &[0, 2, 5]);
+        assert_eq!(cells.connectivity(), &[4, 3, 2, 1, 0]);
+        assert!(!cells.is_empty());
+        Ok(())
+    }
 }

@@ -175,4 +175,18 @@ mod tests {
         ));
         Ok(())
     }
+
+    #[test]
+    fn the_image_given_is_read_back() -> Result<(), Error> {
+        // Each axis a different value, so that axes swapped are seen (TESTING.md T15).
+        let mut field = Attributes::new();
+        field.push(Array::new("f", 1, DataArray::U8(vec![7, 8].into()))?);
+        let image = ImageData::new([4, 3, 2], [0.5, -1.5, 2.5], [0.25, 3.0, -7.0])?
+            .with_field_data(field.clone());
+        assert_eq!(image.dimensions(), [4, 3, 2]);
+        assert_eq!(image.origin().map(f64::to_bits), [0.5, -1.5, 2.5].map(f64::to_bits));
+        assert_eq!(image.spacing().map(f64::to_bits), [0.25, 3.0, -7.0].map(f64::to_bits));
+        assert_eq!(image.field_data(), &field);
+        Ok(())
+    }
 }

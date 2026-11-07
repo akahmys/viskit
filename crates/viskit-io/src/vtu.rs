@@ -99,4 +99,21 @@ mod tests {
         ));
         Ok(())
     }
+
+    #[test]
+    fn field_data_is_written_only_when_there_is_some() -> Result<(), Error> {
+        let mut out = Vec::new();
+        write_vtu(&triangle(), &WriteOptions::default(), &mut out)?;
+        assert!(!String::from_utf8_lossy(&out).contains("<FieldData>"));
+        let mut field = Attributes::new();
+        field.push(scalar("time", 1));
+        let mut out = Vec::new();
+        write_vtu(&triangle().with_field_data(field), &WriteOptions::default(), &mut out)?;
+        let text = String::from_utf8_lossy(&out);
+        assert!(
+            text.contains("<FieldData>\n      <DataArray type=\"Float64\" Name=\"time\""),
+            "{text}"
+        );
+        Ok(())
+    }
 }

@@ -201,4 +201,24 @@ mod tests {
         ));
         Ok(())
     }
+
+    #[test]
+    fn the_grid_given_is_read_back() -> Result<(), Error> {
+        let given = cells(&[0, 3, 7], &[0, 1, 2, 0, 1, 2, 3])?;
+        let grid = UnstructuredGrid::new(
+            points(4)?,
+            given.clone(),
+            Arc::from([CellType::Triangle, CellType::Quad]),
+        )?;
+        let mut on_points = Attributes::new();
+        on_points.push(Array::new("p", 1, DataArray::U16(vec![1, 2, 3, 4].into()))?);
+        let mut field = Attributes::new();
+        field.push(Array::new("f", 1, DataArray::I8(vec![9].into()))?);
+        let grid = grid.with_point_data(on_points.clone())?.with_field_data(field.clone());
+        assert_eq!(grid.cells(), &given);
+        assert_eq!(grid.point_data(), &on_points);
+        assert_eq!(grid.field_data(), &field);
+        assert!(grid.cell_data().is_empty());
+        Ok(())
+    }
 }

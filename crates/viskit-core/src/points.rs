@@ -78,4 +78,11 @@ mod tests {
         let made = Points::new(DataArray::F64(vec![0.0; 4].into()));
         assert_eq!(made, Err(Error::NotWholeTuples { len: 4, components: 3 }));
     }
+
+    #[test]
+    fn points_are_empty_only_when_none_are_given() -> Result<(), Error> {
+        assert!(Points::new(DataArray::F32(vec![].into()))?.is_empty());
+        assert!(!Points::new(DataArray::F32(vec![0.0; 3].into()))?.is_empty());
+        Ok(())
+    }
 }

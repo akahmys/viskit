@@ -20,8 +20,13 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   8, a question to the owner citing what it rests on (ADR-0012); and the oracle's report
   of cells collapsed or inside out, which no test expects (ADR-0010). The XML writers
   share one line helper.
-- **Next**: stage 0 closes with T11's run, the check the owner chose; then 0.1.0 (TESTING.md
-  V2, V4);
+- **Done, closing stage 0**: T11's run, the closing check the owner chose (T6 and T7 had
+  nothing to run: no reader, no `unsafe` path), passed on 2026-11-07: 198 mutants, 167
+  caught, 31 unviable, none missed, in 84 s. Its first run had missed 37 and timed out on
+  1, viskit-core's tests reading back little of what its types were given; each was
+  killed by a test, and the `.vtm` walk's frames became iterators, leaving no index a
+  mutant could stop.
+- **Next**: 0.1.0 (TESTING.md V2, V4);
   then reading, which needs an XML parser and golden files VTK writes (TESTING.md T13).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on

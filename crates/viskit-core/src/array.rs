@@ -222,4 +222,10 @@ mod tests {
             assert!(!array.is_empty());
         }
     }
+
+    #[test]
+    fn an_array_of_no_values_is_empty() {
+        assert!(DataArray::F64(vec![].into()).is_empty());
+        assert_eq!(DataArray::F64(vec![].into()).len(), 0);
+    }
 }

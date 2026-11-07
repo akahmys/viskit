@@ -213,4 +213,16 @@ mod tests {
         assert_eq!(made, Err(refused));
         Ok(())
     }
+
+    #[test]
+    fn the_arrays_given_are_read_back_in_order() -> Result<(), Error> {
+        let mut attributes = Attributes::new();
+        assert!(attributes.is_empty());
+        let (a, b) = (scalar("a", 1)?, scalar("b", 2)?);
+        attributes.push(a.clone());
+        attributes.push(b.clone());
+        assert_eq!(attributes.arrays(), &[a, b]);
+        assert!(!attributes.is_empty());
+        Ok(())
+    }
 }

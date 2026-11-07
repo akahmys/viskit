@@ -152,20 +152,25 @@ mod tests {
         CellArray::new(Arc::from(offsets), Arc::from(connectivity))
     }
 
+    /// A different number of cells of each kind, 1, 2, 3 and 4, so that a count taken
+    /// from the wrong kind, or subtracted, is seen (TESTING.md T15).
     fn square() -> Result<PolyData, Error> {
         let points = Points::new(DataArray::F32(vec![0.0; 12].into()))?;
         let verts = cells(&[0, 1], &[0])?;
         let lines = cells(&[0, 2, 4], &[0, 1, 1, 2])?;
-        let polys = cells(&[0, 4], &[0, 1, 2, 3])?;
-        PolyData::new(points, verts, lines, polys, CellArray::empty())
+        let polys = cells(&[0, 3, 6, 9], &[0, 1, 2, 1, 2, 3, 2, 3, 0])?;
+        let strips = cells(&[0, 3, 6, 9, 12], &[0, 1, 2, 1, 2, 3, 2, 3, 0, 3, 0, 1])?;
+        PolyData::new(points, verts, lines, polys, strips)
     }
 
     #[test]
     fn cells_of_every_kind_are_counted() -> Result<(), Error> {
         let square = square()?;
-        assert_eq!((square.n_points(), square.n_cells()), (4, 4));
+        assert_eq!((square.n_points(), square.n_cells()), (4, 10));
+        let kinds = [square.verts(), square.lines(), square.polys(), square.strips()];
+        assert_eq!(kinds.map(CellArray::len), [1, 2, 3, 4]);
         let mut on_cells = Attributes::new();
-        on_cells.push(Array::new("c", 1, DataArray::U8(vec![0; 4].into()))?);
+        on_cells.push(Array::new("c", 1, DataArray::U8(vec![0; 10].into()))?);
         assert_eq!(square.with_cell_data(on_cells)?.cell_data().len(), 1);
         Ok(())
     }
@@ -183,11 +188,25 @@ mod tests {
     #[test]
     fn cell_data_of_another_tuple_count_is_refused() -> Result<(), Error> {
         let mut on_cells = Attributes::new();
-        on_cells.push(Array::new("c", 1, DataArray::U8(vec![0; 3].into()))?);
+        on_cells.push(Array::new("c", 1, DataArray::U8(vec![0; 9].into()))?);
         assert!(matches!(
             square()?.with_cell_data(on_cells),
-            Err(Error::TupleCount { association: Association::Cell, tuples: 3, expected: 4, .. })
+            Err(Error::TupleCount { association: Association::Cell, tuples: 9, expected: 10, .. })
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn the_data_given_is_read_back() -> Result<(), Error> {
+        let mut on_points = Attributes::new();
+        on_points.push(Array::new("p", 1, DataArray::I8(vec![1, 2, 3, 4].into()))?);
+        let mut field = Attributes::new();
+        field.push(Array::new("f", 2, DataArray::F64(vec![0.5; 6].into()))?);
+        let data = square()?.with_point_data(on_points.clone())?.with_field_data(field.clone());
+        assert_eq!(data.points().len(), 4);
+        assert_eq!(data.point_data(), &on_points);
+        assert_eq!(data.field_data(), &field);
+        assert!(data.cell_data().is_empty());
         Ok(())
     }
 }

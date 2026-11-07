@@ -39,26 +39,23 @@ pub fn write_vtm(
         "<VTKFile type=\"vtkMultiBlockDataSet\" version=\"1.0\" byte_order=\"LittleEndian\">",
     );
     tree.line(1, "<vtkMultiBlockDataSet>");
-    // A walk with an explicit stack (CODING.md Rule 15): each frame a block's children and
-    // the next of them to write.
-    let mut stack: Vec<(&[Block], usize)> = vec![(multiblock.blocks(), 0)];
+    // A walk with an explicit stack (CODING.md Rule 15): each frame the children of a block
+    // not yet written, numbered by their place among their siblings.
+    let mut stack = vec![multiblock.blocks().iter().enumerate()];
     loop {
         let depth = stack.len() + 1;
-        let Some(&(blocks, index)) = stack.last() else {
+        let Some(frame) = stack.last_mut() else {
             break;
         };
-        let Some(block) = blocks.get(index) else {
+        let Some((index, block)) = frame.next() else {
             stack.pop();
             if !stack.is_empty() {
                 tree.line(depth - 1, "</Block>");
             }
             continue;
         };
-        if let Some(top) = stack.last_mut() {
-            top.1 += 1;
-        }
         if let Some(inner) = tree.block(depth, index, block)? {
-            stack.push((inner.blocks(), 0));
+            stack.push(inner.blocks().iter().enumerate());
         }
     }
     tree.line(1, "</vtkMultiBlockDataSet>");

@@ -126,4 +126,13 @@ mod tests {
         fn send_sync<T: Send + Sync>() {}
         send_sync::<DataObject>();
     }
+
+    #[test]
+    fn a_multiblock_is_empty_only_with_no_block() -> Result<(), Error> {
+        let mut blocks = MultiBlock::new();
+        assert!(blocks.is_empty());
+        blocks.push("a", ImageData::new([1, 1, 1], [0.0; 3], [1.0; 3])?);
+        assert!(!blocks.is_empty());
+        Ok(())
+    }
 }
