@@ -1,0 +1,11 @@
+doc viskit-io crates/viskit-io/src/../README.md - #1
+lib viskit_io vtu::tests::a_name_xml_does_not_allow_is_refused
+lib viskit_io vtu::tests::an_active_array_shadowed_by_an_earlier_name_is_refused
+lib viskit_io vtu::tests::offsets_count_each_block_and_its_header
+lib viskit_io xml::tests::a_block_is_its_byte_count_then_its_values
+lib viskit_io xml::tests::a_name_xml_does_not_allow_is_refused
+lib viskit_io xml::tests::names_are_escaped_for_an_attribute
+test format the_same_grid_gives_the_same_bytes
+test oracle oracle_an_empty_grid
+test oracle oracle_every_element_type_and_attribute
+test oracle oracle_every_linear_cell_type

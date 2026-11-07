@@ -1,6 +1,6 @@
 # ADR-0004: Cell offsets and connectivity are `i64` in memory
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-07
 
 ## Context
@@ -23,3 +23,11 @@ The owner chose `i64` in memory and either in files, when asked on 2026-11-07.
 
 - A cell's points are reached without a dispatch on the index type.
 - A dataset read from a file of `Int32` indices holds twice their bytes in memory.
+
+## Amendment (2026-11-07)
+
+With the first writer, the `.vtu` writer of `viskit-io`, the owner chose, when asked on
+2026-11-07, that a writer writes offsets and connectivity as `Int64` always. VTK 9.7.2,
+told to write ids as `Int64`, wrote them so, and read such a file back with the same
+values (docs/formats.md §2). Writing `Int32` where the values fit, to make files smaller,
+waits for a use that asks for it, by a further amendment.

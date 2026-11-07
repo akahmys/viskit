@@ -39,3 +39,4 @@ A record is `Proposed` until the human accepts it.
 | [0007](0007-the-licence-is-mit-or-apache-2-0.md) | The licence is MIT OR Apache-2.0 |
 | [0008](0008-viskit-io-reads-into-viskit-types-only.md) | `viskit-io` reads into viskit's types only |
 | [0009](0009-the-data-model-validates-what-it-holds.md) | The data model's types validate what they hold |
+| [0010](0010-vtk-9-7-2-is-the-oracle-run-by-the-gate.md) | VTK 9.7.2 is the oracle, run by the gate on the owner's machine |

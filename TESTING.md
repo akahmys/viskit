@@ -50,10 +50,11 @@ cargo test --workspace --all-features -- --include-ignored  # also what needs VT
 ```
 
 VTK's Python (T13) is installed in a virtual environment under `out/` (CODING.md L2), at
-the version `scripts/audit/vtk_oracle.py` names, once that script exists:
+the version `scripts/audit/vtk_oracle.py` names, with `uv`, since VTK's wheels need a newer
+Python than a system's may be (ADR-0010):
 
 ```bash
-python3 -m venv out/vtk-venv && out/vtk-venv/bin/pip install vtk==<the version vtk_oracle.py names>
+uv venv --python 3.13 out/vtk-venv && uv pip install --python out/vtk-venv/bin/python vtk==<the version vtk_oracle.py names>
 ```
 
 The fuzzer (T6) needs a nightly toolchain and `cargo install cargo-fuzz`. Its manifest,

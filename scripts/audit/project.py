@@ -7,7 +7,7 @@ Changing this file is changing a rule (AGENTS.md, "Changing the rules").
 # CODING.md Rule 11. A crate may depend only on crates earlier in this list. A crate is
 # added in the commit that creates it, in the order ARCHITECTURE.md §4 draws: viskit-core,
 # viskit-io, viskit-brodo, viskit-filters, viskit-render, viskit-pipeline, viskit.
-LAYERS: list[str] = ["viskit-core"]
+LAYERS: list[str] = ["viskit-core", "viskit-io"]
 
 # Tooling may depend on anything, and nothing may depend on it (Rule 11).
 TOOLS = ["xtask"]

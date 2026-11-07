@@ -8,17 +8,21 @@ the design is in [ARCHITECTURE.md](ARCHITECTURE.md); versions are in
 
 Overwritten at the end of every unit of work (PLANNING.md §1). History is in git.
 
-- **Done**: the open questions Q-001 to Q-006 answered by the owner (ADR-0003 to
-  ADR-0008, accepted); `viskit-core` built, its types validating what they hold
-  (ADR-0009, accepted), the workspace's members `crates/*`, and every step of the gate
-  running on it but V9, which waits for 1.0.
-- **Next**: docs/formats.md's first format, `.vtu`
-  written as appended raw data, and the VTK oracle (stage 1).
-- **Unresolved**: the gate has not run on GitHub Actions, the repository having no remote.
-  VTK's Python is not installed under `out/`: installing it was refused by the agent's
-  permissions on 2026-11-07, so the owner installs it (TESTING.md §3) before the oracle.
-  `ImageData` holds its dimensions, not an extent: how a `.vti` whose extent does not
-  start at 0 is read and written back is decided with `viskit-io`.
+- **Done**: `viskit-io` writes `.vtu`, appended raw, `UInt64` headers, uncompressed
+  (docs/formats.md §2), and VTK 9.7.2 reads it back with every value the same, by
+  `scripts/audit/vtk_oracle.py`, which the gate runs on the owner's machine (ADR-0010,
+  accepted); offsets and connectivity are written as `Int64` (ADR-0004, amended); an array
+  is made active only in a role its components fit, as VTK takes it (ADR-0009, amended).
+  The oracle's grids, opened in ParaView 6.2.0 by the owner on 2026-11-07, showed every
+  cell with its shape and colour (TESTING.md T8), after their points, first all on one
+  line, and their active normals, first of extreme values, were made real.
+- **Next**: `.vtp` and `.vti` written the same way.
+- **Unresolved**: the gate has not run on GitHub Actions, the repository having no remote,
+  and there the oracle is skipped. VTK 9.7.2 reads an empty grid the same whether its
+  offsets keep the leading 0 or its appended data claims base64, so the empty grid's
+  oracle test holds only its counts and its points' type. `ImageData` holds its
+  dimensions, not an extent: how a `.vti` whose extent does not start at 0 is read and
+  written back is decided with `.vti`.
 
 ## 2. Stages
 

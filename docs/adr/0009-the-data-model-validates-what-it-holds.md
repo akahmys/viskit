@@ -1,6 +1,6 @@
 # ADR-0009: The data model's types validate what they hold
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-07
 
 ## Context
@@ -36,3 +36,14 @@ The owner chose each point below, when asked on 2026-11-07.
 - A dataset that exists is consistent: code over it indexes through ids its constructor
   checked (CODING.md Rule 3).
 - Building a dataset is fallible, and a reader maps a constructor's error into its own.
+
+## Amendment (2026-11-07)
+
+The first oracle test, VTK 9.7.2 reading back a `.vtu` viskit wrote (ADR-0010), found an
+active `Normals` of two components dropped: VTK's attributes accept an active array only
+of certain numbers of components. Measured with VTK 9.7.2's Python on 2026-11-07, setting
+each role active on arrays of 1 to 10 components: scalars took any, vectors and normals 3,
+texture coordinates 1 to 3, and tensors 6 or 9. The owner chose, when asked on
+2026-11-07, that `viskit-core` refuses the rest, so that no dataset holds an active array
+VTK would drop: `Attributes::set_active` refuses an array whose components its role does
+not take.

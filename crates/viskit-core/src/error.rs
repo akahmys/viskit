@@ -101,6 +101,15 @@ pub enum Error {
         /// The number of arrays.
         arrays: usize,
     },
+    /// An array was made active in a role its number of components does not fit, as VTK
+    /// refuses it: vectors and normals have 3, texture coordinates 1 to 3, tensors 6 or 9.
+    #[error("an array of {components} components cannot be the active {attribute:?}")]
+    ActiveComponents {
+        /// The role.
+        attribute: Attribute,
+        /// The array's number of components.
+        components: usize,
+    },
     /// An image's dimensions give more points than a `usize` counts.
     #[error("image dimensions {0:?} give more points than can be counted")]
     ImageTooLarge([usize; 3]),

@@ -83,7 +83,7 @@ now.
 | Crate | Contents | Status |
 | :--- | :--- | :--- |
 | `viskit-core` | The data model (§5) | built in part |
-| `viskit-io` | VTK's file formats (§8) | next |
+| `viskit-io` | VTK's file formats (§8) | built in part |
 | `viskit-brodo` | brodo's grids as a dataset (§10) | held |
 | `viskit-filters` | Filters as pure functions (§6) | held |
 | `viskit-render` | Drawing with wgpu (§9) | held |
@@ -144,7 +144,9 @@ pub struct Attributes {
 }
 ```
 
-Names need not be unique, as in VTK; lookup by name returns the first.
+Names need not be unique, as in VTK; lookup by name returns the first. An array is made
+active only in a role its components fit, as VTK accepts it: scalars any, vectors and
+normals 3, texture coordinates 1 to 3, tensors 6 or 9 (ADR-0009).
 
 ### 5.3 Cells
 
@@ -229,7 +231,7 @@ design it would follow:
 
 | Format | Read | Write | Status |
 | :--- | :--- | :--- | :--- |
-| XML `.vtu`, `.vtp`, `.vti` | yes | yes | next |
+| XML `.vtu`, `.vtp`, `.vti` | yes | yes | `.vtu` written, appended raw (docs/formats.md §2); the rest next |
 | XML `.vtm` (multiblock), `.pvd` (time series) | yes | yes | next |
 | legacy `.vtk` | yes, both cell layouts (before 5.1, and 5.1's offsets and connectivity) | no | held |
 | XML `.pvtu` and other parallel pieces | yes | held | held |

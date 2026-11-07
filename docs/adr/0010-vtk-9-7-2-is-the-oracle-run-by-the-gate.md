@@ -1,0 +1,46 @@
+# ADR-0010: VTK 9.7.2 is the oracle, run by the gate on the owner's machine
+
+- **Status**: Accepted
+- **Date**: 2026-11-07
+
+## Context
+
+TESTING.md T13 held every writer to VTK's Python reading its output back, through a
+script to come with the first writer, `scripts/audit/vtk_oracle.py` (ADR-0001). The first
+writer, `.vtu` from `viskit-io`, was planned on 2026-11-07.
+
+TESTING.md §3 installed VTK's Python by `python3 -m venv`. On the owner's machine
+`python3` was 3.9.6, and PyPI's `vtk` 9.7.2, its newest release (uploaded 2026-11-04),
+offered wheels for Python 3.10 and later only, so the install found no distribution.
+`uv venv --python 3.13` with `uv pip install vtk==9.7.2` installed it, VTK reporting
+9.7.2 on Python 3.13.16.
+
+AUDITING.md had said that the gate's tests include the Oracle-tier tests where VTK's
+Python is installed, while TESTING.md §1 marked those tests `#[ignore]`, which a plain
+`cargo test` skips: as written, no gate would have run them.
+
+The owner chose, when asked on 2026-11-07: the oracle's form below, VTK 9.7.2, `uv` in
+TESTING.md §3, and that the gate requires the oracle on the owner's machine and skips it
+on GitHub Actions.
+
+## Decision
+
+- `scripts/audit/vtk_oracle.py` names the VTK version it is run with, 9.7.2, and refuses
+  any other. Given a file, it reads it with VTK and prints what VTK read, one line each: the
+  dataset's kind and counts, and every array, its name, its element type, its components
+  and its values as the hexadecimal of their little-endian bytes, so that a test compares
+  them by bits (PLANNING.md §6, 7). Its output needs no parser beyond splitting lines.
+- An Oracle-tier test is named `oracle_*` and marked `#[ignore = "needs VTK's Python"]`.
+  It writes a file under the test's temporary directory, runs the script on it with
+  `out/vtk-venv/bin/python`, and compares the lines with those its dataset gives.
+- The gate runs them, after the tests, by `cargo test --workspace --all-features --
+  --ignored oracle_`. On the owner's machine a missing `out/vtk-venv`, or a VTK other than
+  the script's, fails the gate; on GitHub Actions the step is skipped, the run on the
+  owner's machine before a push being the one a change lands on.
+- TESTING.md §3 installs VTK's Python with `uv`, at the version the script names.
+
+## Consequences
+
+- A writer cannot land on the owner's machine without VTK reading its output back.
+- GitHub Actions does not check the formats; the owner's run before a push does.
+- Raising the VTK version is a change to the script, and so to a rule, recorded here.

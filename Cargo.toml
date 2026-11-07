@@ -19,6 +19,7 @@ publish = ["crates-io"]
 # path and by the workspace's version (TESTING.md V8).
 [workspace.dependencies]
 viskit-core = { path = "crates/viskit-core", version = "0.0.0" }
+viskit-io = { path = "crates/viskit-io", version = "0.0.0" }
 thiserror = "2.0.21"
 
 # Every member declares `[lints] workspace = true`; the audit fails one that does not.

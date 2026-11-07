@@ -53,7 +53,8 @@ grep -E '^echo "\[' scripts/audit/verify_compliance.sh
 | `cargo deny check` | 13 |
 | `scripts/hooks/provenance_guard.py --check`: the local list of forbidden sources, viskit's or else brodo's, exists and names a project | S1 |
 | hooks installed; betterleaks the version `audit.yml` installs, and over the tree and the history, personal rules, `scripts/audit/paths.py` (also: each of `OUTPUT_DIRS` git-ignored and in betterleaks' allow-list) | 14, L2 |
-| `cargo test --workspace --all-features`, a crate README's code among the doctests, and the Oracle-tier tests where VTK's Python is installed | TESTING.md §4; AGENTS.md, crate READMEs; `docs/formats.md` and TESTING.md T13 |
+| `cargo test --workspace --all-features`, a crate README's code among the doctests | TESTING.md §4; AGENTS.md, crate READMEs |
+| the Oracle-tier tests, `cargo test --workspace --all-features -- --ignored oracle_`, after `scripts/audit/vtk_oracle.py --check` finds `out/vtk-venv` holding the VTK it names; skipped on GitHub Actions (ADR-0010) | `docs/formats.md`, TESTING.md T13 |
 | `scripts/audit/tests.py`: every test, with every feature, of each member's library, binaries, tests and examples, and every doctest by its item, is in its `test-list.txt`, and every listed test exists | T2 |
 
 **Two traps the script guards against.** A path in `clippy.toml` that resolves to nothing

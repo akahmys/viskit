@@ -1,0 +1,204 @@
+//! Grids the format and oracle tests write, built to reach every kind of array and cell
+//! docs/formats.md §2 names.
+
+use std::sync::Arc;
+
+use viskit_core::{
+    Array, Attribute, Attributes, CellArray, CellType, DataArray, Points, UnstructuredGrid,
+};
+
+/// A name with every character docs/formats.md §2 escapes.
+const AWKWARD_NAME: &str = "a&b <c> \"d\" 'e'\tf\ng\rh é";
+
+fn array(name: &str, components: usize, data: DataArray) -> Array {
+    Array::new(name, components, data).expect("array")
+}
+
+/// Ten point arrays, one of each element type, over `n` points, values distinct and some
+/// negative, `Float64` with three components.
+fn every_element_type(n: usize) -> Attributes {
+    let k = |i: usize| i64::try_from(i).expect("small");
+    let mut data = Attributes::new();
+    let f: Vec<f32> = (0..n).map(|i| (k(i) as f32) * -0.5 + 0.25).collect();
+    data.push(array("f32", 1, DataArray::F32(f.into())));
+    let f: Vec<f64> = (0..3 * n).map(|i| (k(i) as f64) / 3.0 - 1.0).collect();
+    let vectors = data.push(array("f64", 3, DataArray::F64(f.into())));
+    data.push(array(
+        "i8",
+        1,
+        DataArray::I8((0..n).map(|i| -(i8::try_from(i).expect("small"))).collect()),
+    ));
+    data.push(array(
+        "i16",
+        1,
+        DataArray::I16((0..n).map(|i| -300 * i16::try_from(i).expect("small")).collect()),
+    ));
+    data.push(array(
+        "i32",
+        1,
+        DataArray::I32((0..n).map(|i| i32::MIN + i32::try_from(i).expect("small")).collect()),
+    ));
+    data.push(array("i64", 1, DataArray::I64((0..n).map(|i| i64::MIN + k(i)).collect())));
+    data.push(array(
+        "u8",
+        1,
+        DataArray::U8((0..n).map(|i| 250 - u8::try_from(i).expect("small")).collect()),
+    ));
+    data.push(array(
+        "u16",
+        1,
+        DataArray::U16((0..n).map(|i| 60_000 + u16::try_from(i).expect("small")).collect()),
+    ));
+    data.push(array(
+        "u32",
+        1,
+        DataArray::U32((0..n).map(|i| u32::MAX - u32::try_from(i).expect("small")).collect()),
+    ));
+    data.push(array(
+        "u64",
+        1,
+        DataArray::U64((0..n).map(|i| u64::MAX - u64::try_from(i).expect("small")).collect()),
+    ));
+    data.set_active(Attribute::Scalars, 0).expect("active");
+    data.set_active(Attribute::Vectors, vectors).expect("active");
+    data
+}
+
+/// Over seven `Float64` points, a regular pentagon in z = 0 (points 2 to 6), a tetrahedron
+/// standing on its centre (points 0, 1, 2, 3, positively oriented as VTK orders a
+/// tetrahedron), and a poly-line from a corner up to the apex; with arrays of every element
+/// type on the points, three on the cells, one named [`AWKWARD_NAME`] holding extreme
+/// values and one of unit normals active as such, and field data of two components.
+pub fn mixed() -> UnstructuredGrid {
+    let mut coordinates = vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    for k in 0..5 {
+        let angle = f64::from(k) * std::f64::consts::TAU / 5.0;
+        coordinates.extend([angle.cos(), angle.sin(), 0.0]);
+    }
+    let points = Points::new(DataArray::F64(coordinates.into())).expect("points");
+    let cells =
+        CellArray::new(Arc::from([0, 4, 9, 12]), Arc::from([0, 1, 2, 3, 2, 3, 4, 5, 6, 6, 0, 1]))
+            .expect("cells");
+    let types = Arc::from([CellType::Tetra, CellType::Polygon, CellType::PolyLine]);
+    let mut cell_data = Attributes::new();
+    cell_data.push(array("id", 1, DataArray::I32(vec![7, 8, 9].into())));
+    cell_data.push(array(
+        AWKWARD_NAME,
+        3,
+        DataArray::F32(
+            vec![1.0, -1.0, f32::MAX, f32::MIN_POSITIVE, 0.0, -0.0, f32::INFINITY, -2.5, 1e-40]
+                .into(),
+        ),
+    ));
+    // Unit normals, active as such: an array of other values made active would be drawn
+    // with broken lighting (TESTING.md T8).
+    let normals = cell_data.push(array(
+        "normals",
+        3,
+        DataArray::F32(vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0].into()),
+    ));
+    cell_data.set_active(Attribute::Normals, normals).expect("active");
+    let mut field_data = Attributes::new();
+    field_data.push(array("time", 2, DataArray::F64(vec![0.25, 0.5, 0.75, 1.0].into())));
+    UnstructuredGrid::new(points, cells, types)
+        .expect("grid")
+        .with_point_data(every_element_type(7))
+        .expect("point data")
+        .with_cell_data(cell_data)
+        .expect("cell data")
+        .with_field_data(field_data)
+}
+
+/// Each cell type's points, in the order VTK 9.7.2 gives its parametric coordinates
+/// (`GetParametricCoords`), for the fixed types; a shape of their own for the rest.
+const SHAPES: [(CellType, &[[f32; 3]]); 14] = [
+    (CellType::Vertex, &[[0.0, 0.0, 0.0]]),
+    (CellType::PolyVertex, &[[0.0, 0.0, 0.0], [0.5, 0.5, 0.0], [1.0, 1.0, 0.0]]),
+    (CellType::Line, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]),
+    (CellType::PolyLine, &[[0.0, 0.0, 0.0], [0.5, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 1.0]]),
+    (CellType::Triangle, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]),
+    (
+        CellType::TriangleStrip,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.5, 0.0], [1.0, 0.5, 0.0], [0.0, 1.0, 0.0]],
+    ),
+    (
+        CellType::Polygon,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.6, 0.0], [0.5, 1.0, 0.0], [0.0, 0.6, 0.0]],
+    ),
+    (CellType::Pixel, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]]),
+    (CellType::Quad, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]]),
+    (CellType::Tetra, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+    (
+        CellType::Voxel,
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [0.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0],
+        ],
+    ),
+    (
+        CellType::Hexahedron,
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0],
+        ],
+    ),
+    (
+        CellType::Wedge,
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [0.0, 1.0, 1.0],
+        ],
+    ),
+    (
+        CellType::Pyramid,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.5, 0.5, 1.0]],
+    ),
+];
+
+/// One cell of each of VTK's linear types, 1 to 14, side by side along x, each a unit cell
+/// of its own `Float32` points, with each cell's type number as cell data to colour by.
+pub fn every_cell_type() -> UnstructuredGrid {
+    let mut coordinates = Vec::new();
+    let mut offsets = vec![0];
+    let mut connectivity = Vec::new();
+    for (slot, (_, shape)) in (0_u8..).zip(SHAPES) {
+        for &[x, y, z] in shape {
+            connectivity.push(i64::try_from(coordinates.len() / 3).expect("small"));
+            coordinates.extend([x + 2.0 * f32::from(slot), y, z]);
+        }
+        offsets.push(i64::try_from(connectivity.len()).expect("small"));
+    }
+    let types: Vec<CellType> = SHAPES.iter().map(|&(cell_type, _)| cell_type).collect();
+    let ids: Vec<u8> = types.iter().map(|t| t.id()).collect();
+    let mut cell_data = Attributes::new();
+    let type_ids = cell_data.push(array("cell type", 1, DataArray::U8(ids.into())));
+    cell_data.set_active(Attribute::Scalars, type_ids).expect("active");
+    let points = Points::new(DataArray::F32(coordinates.into())).expect("points");
+    let cells = CellArray::new(offsets.into(), connectivity.into()).expect("cells");
+    UnstructuredGrid::new(points, cells, types.into())
+        .expect("grid")
+        .with_cell_data(cell_data)
+        .expect("cell data")
+}
+
+/// No points and no cells.
+pub fn empty() -> UnstructuredGrid {
+    let points = Points::new(DataArray::F32(Arc::from([]))).expect("points");
+    UnstructuredGrid::new(points, CellArray::empty(), Arc::from([])).expect("grid")
+}

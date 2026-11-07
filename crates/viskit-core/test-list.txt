@@ -7,6 +7,7 @@ lib viskit_core attributes::tests::a_name_finds_the_first_array_of_that_name
 lib viskit_core attributes::tests::an_active_array_is_found_by_its_role
 lib viskit_core attributes::tests::an_active_index_past_the_arrays_is_refused
 lib viskit_core attributes::tests::an_array_of_another_tuple_count_is_refused
+lib viskit_core attributes::tests::each_role_takes_the_components_vtk_takes
 lib viskit_core cells::tests::a_cell_type_outside_1_to_14_is_refused
 lib viskit_core cells::tests::an_entry_naming_no_point_is_refused
 lib viskit_core cells::tests::cells_are_read_between_their_offsets

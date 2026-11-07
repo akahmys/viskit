@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use crate::Error;
 use crate::array::Array;
 
-/// A role an array can be made active in, as VTK's attributes name them.
+/// A role an array can be made active in, as VTK's attributes name them. Each role takes
+/// the numbers of components VTK 9.7.2 accepts for it: scalars any, vectors and normals 3,
+/// texture coordinates 1 to 3, tensors 6 or 9.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Attribute {
     /// The scalars, coloured by default.
@@ -56,10 +58,21 @@ impl Attributes {
     ///
     /// # Errors
     ///
-    /// [`Error::ActiveIndex`] if `index` names no array.
+    /// [`Error::ActiveIndex`] if `index` names no array, and [`Error::ActiveComponents`]
+    /// if the array's number of components is not one the role takes ([`Attribute`]).
     pub fn set_active(&mut self, attribute: Attribute, index: usize) -> Result<(), Error> {
-        if index >= self.arrays.len() {
+        let Some(array) = self.arrays.get(index) else {
             return Err(Error::ActiveIndex { attribute, index, arrays: self.arrays.len() });
+        };
+        let components = array.components();
+        let fits = match attribute {
+            Attribute::Scalars => true,
+            Attribute::Vectors | Attribute::Normals => components == 3,
+            Attribute::TCoords => (1..=3).contains(&components),
+            Attribute::Tensors => components == 6 || components == 9,
+        };
+        if !fits {
+            return Err(Error::ActiveComponents { attribute, components });
         }
         self.active.insert(attribute, index);
         Ok(())
@@ -157,6 +170,31 @@ mod tests {
         let made = attributes.set_active(Attribute::Normals, 1);
         let refused = Error::ActiveIndex { attribute: Attribute::Normals, index: 1, arrays: 1 };
         assert_eq!(made, Err(refused));
+        Ok(())
+    }
+
+    #[test]
+    fn each_role_takes_the_components_vtk_takes() -> Result<(), Error> {
+        let takes = [
+            (Attribute::Scalars, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10][..]),
+            (Attribute::Vectors, &[3]),
+            (Attribute::Normals, &[3]),
+            (Attribute::TCoords, &[1, 2, 3]),
+            (Attribute::Tensors, &[6, 9]),
+        ];
+        for (attribute, fitting) in takes {
+            for components in 1..=10 {
+                let mut attributes = Attributes::new();
+                let data = DataArray::F32(vec![0.0; components].into());
+                let index = attributes.push(Array::new("a", components, data)?);
+                let made = attributes.set_active(attribute, index);
+                if fitting.contains(&components) {
+                    assert_eq!(made, Ok(()), "{attribute:?} of {components}");
+                } else {
+                    assert_eq!(made, Err(Error::ActiveComponents { attribute, components }));
+                }
+            }
+        }
         Ok(())
     }
 

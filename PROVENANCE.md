@@ -28,6 +28,11 @@ translated; a format is written in docs/formats.md.
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `Common/DataModel/vtkCellType.h` | the numbers of the linear cell types, 1 to 14, and their names |
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `Common/DataModel/vtkStructuredData.h` | how a structured grid's cells are counted from its points, an axis of one point counting one cell |
 | VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `Common/DataModel/vtkStructuredData.cxx` | the same; it holds no count of its own |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLWriter.cxx` | the attributes of `VTKFile` a writer writes: `version`, `byte_order`, `header_type`, `compressor` |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XMLParser/vtkXMLDataParser.cxx` | what `header_type` may be, that its absence means `UInt32`, and the header before an uncompressed block |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLReader.cxx` | which file versions a reader accepts |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLReaderVersion.h` | the newest version a reader accepts, 2.3 |
+| VTK | v9.7.2 | `0558d4d4e4bc86c4b4bf7af2f2488011a4de9e0f` | `IO/XML/vtkXMLUnstructuredDataReader.cxx` | what a version below 2 changes: the name of the ghost array |
 
 ## Source files
 
@@ -37,9 +42,13 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-core/src/error.rs` | nothing else |
 | `crates/viskit-core/src/array.rs` | VTK-FF, for the element types and their names |
 | `crates/viskit-core/src/points.rs` | nothing else |
-| `crates/viskit-core/src/attributes.rs` | nothing else |
+| `crates/viskit-core/src/attributes.rs` | VTK 9.7.2's Python, run on 2026-11-07, for the numbers of components each role takes (ADR-0009) |
 | `crates/viskit-core/src/cells.rs` | VTK's `vtkCellType.h` at v9.7.2, for the cell numbers and names; VTK-FF, for the point counts of the linear cells |
 | `crates/viskit-core/src/image.rs` | VTK's `vtkStructuredData.h` at v9.7.2, for how cells are counted |
 | `crates/viskit-core/src/poly.rs` | nothing else |
 | `crates/viskit-core/src/unstructured.rs` | nothing else |
 | `crates/viskit-core/src/object.rs` | nothing else |
+| `crates/viskit-io/src/lib.rs` | nothing else |
+| `crates/viskit-io/src/error.rs` | nothing else |
+| `crates/viskit-io/src/xml.rs` | VTK-FF and VTK's `vtkXMLDataParser.cxx` at v9.7.2, for the appended block; the XML 1.0 specification, for the characters a name may hold and how they are escaped |
+| `crates/viskit-io/src/vtu.rs` | VTK-FF, for the elements of `.vtu`; VTK's `vtkXMLWriter.cxx` and the readers listed above at v9.7.2, and files VTK 9.7.2 wrote, for the file's attributes and layout (docs/formats.md §1) |
