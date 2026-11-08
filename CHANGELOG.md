@@ -6,6 +6,13 @@ recorded here (V6).
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.2.0 (2026-11-08)
+
+Closes stage 1, the data model and VTK files (ROADMAP.md §2), `.pvd` held for a use and an
+oracle. The minimum Rust version stays 1.98 (ADR-0005).
+
 - `viskit-io`: `read_vtu`, `read_vtp` and `read_vti` read VTK's XML files in every
   encoding, header width, byte order and compression docs/formats.md §7 lists, under the
   limit `ReadOptions` sets (ADR-0013); VTK 9.7.2's versions 0.1 and 1.0 are accepted.

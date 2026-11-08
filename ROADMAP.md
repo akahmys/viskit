@@ -53,7 +53,10 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   unviable, none missed, in 4 min 46 s. T6: each of the four targets ran 900 s, seeded with
   the golden files, with no finding: `read_vtu` 24912716 runs, `read_vtp` 23153959,
   `read_vti` 27294461, `read_vtm` 13804383.
-- **Next**: 0.2.0, closing stage 1.
+- **Done, last**: 0.2.0, closing stage 1 (CHANGELOG.md), its commit to be tagged `v0.2.0`
+  and released on GitHub once the gate there passes on it (TESTING.md V4).
+- **Next**: no stage is open. Stage 2 and those after it are held until a use asks for
+  one (ROADMAP.md §2).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -88,7 +91,7 @@ retrospective (PLANNING.md §7), as the owner asked on 2026-11-07.
       item 8 (ADR-0012), the oracle's report of degenerate cells (ADR-0010)
 - [x] The closing checks the owner chooses, T11's run; the version 0.1.0 (TESTING.md V2)
 
-### Stage 1 — data model and VTK files (next)
+### Stage 1 — data model and VTK files
 
 **Trigger**: writing VTK files from Rust that are smaller and faster than ASCII, and
 reading them back.
@@ -112,6 +115,8 @@ reading them back.
 - [x] The retrospective and refactoring (PLANNING.md §7): each golden file held to what
       its name says (ADR-0010), the fuzzer's directories skipped by the secret scan
       (ADR-0014), a unit's mutants run before its commit (ADR-0015); nothing refactored
+- [x] The closing checks the owner chooses, T6's, T7's and T11's runs; the version 0.2.0
+      (TESTING.md V2)
 
 **Exit**: every format in the list is written by viskit and read back by VTK with the same
 values, and every golden file VTK wrote is read by viskit with the same values.
