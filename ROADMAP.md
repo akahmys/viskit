@@ -47,8 +47,13 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `fuzz/artifacts/` and `fuzz/coverage/`, as the fuzzer's inputs had failed it, and
   `paths.py` holds them to `.gitignore` (ADR-0014); a unit's mutants run before its commit
   (TESTING.md T11, ADR-0015). Every item of stage 1 is done.
-- **Next**: the closing checks the owner chooses for stage 1 (T6's 900 s per fuzz target,
-  T7's Miri run, T11's run), then 0.2.0.
+- **Done, closing stage 1**: the closing checks the owner chose, all three, passed on
+  2026-11-08. T7: `miri_a_file_of_each_encoding_is_parsed_and_read` under Stacked Borrows,
+  on `rustc 1.99.0-nightly (0e29c21d9 2026-07-21)`. T11: 369 mutants, 305 caught, 64
+  unviable, none missed, in 4 min 46 s. T6: each of the four targets ran 900 s, seeded with
+  the golden files, with no finding: `read_vtu` 24912716 runs, `read_vtp` 23153959,
+  `read_vti` 27294461, `read_vtm` 13804383.
+- **Next**: 0.2.0, closing stage 1.
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
