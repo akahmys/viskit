@@ -56,6 +56,10 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
 - **Done, last**: 0.2.0, closing stage 1 (CHANGELOG.md): its commit d807c5c passed the gate
   on the owner's machine and every job on GitHub Actions, and carries the tag `v0.2.0`,
   released on GitHub on 2026-11-08 with its CHANGELOG.md section as notes (TESTING.md V4).
+- **Done, last**: viskit's records brought up to brodo 1.0.0, on crates.io since
+  2026-11-08 (ADR-0016): `viskit-brodo` will depend on `brodo = "1"`, so Stage 2 needs no
+  exception to CODING.md Rule 13, and waits instead on brodo's issue #13 (§2). No
+  dependency on brodo is added.
 - **Next**: no stage is open. Stage 2 and those after it are held until a use asks for
   one (ROADMAP.md §2).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
@@ -127,7 +131,11 @@ values, and every golden file VTK wrote is read by viskit with the same values.
 **Trigger**: looking at brodo's grids in ParaView without expanding every voxel into a
 cell, or reading them into viskit.
 
-- [ ] An exception to CODING.md Rule 13 for brodo, a Git dependency (ARCHITECTURE.md §10)
+**Prerequisite**: brodo's issue #13, or a release of brodo doing the same: `GridView`
+listing its leaves and tiles without thawing. Without it, where the leaves and tiles are is
+learnt only by thawing the grid and copying every value, against ARCHITECTURE.md §10's
+zero-copy design (ADR-0016).
+
 - [ ] `viskit-brodo`: a brodo grid as `DataObject::Sparse` over a `GridView`
 - [ ] A sparse volume to a `.vtm` of `ImageData` leaves and tiles, every field of the
       grid as an array
