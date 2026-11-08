@@ -53,8 +53,9 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   unviable, none missed, in 4 min 46 s. T6: each of the four targets ran 900 s, seeded with
   the golden files, with no finding: `read_vtu` 24912716 runs, `read_vtp` 23153959,
   `read_vti` 27294461, `read_vtm` 13804383.
-- **Done, last**: 0.2.0, closing stage 1 (CHANGELOG.md), its commit to be tagged `v0.2.0`
-  and released on GitHub once the gate there passes on it (TESTING.md V4).
+- **Done, last**: 0.2.0, closing stage 1 (CHANGELOG.md): its commit d807c5c passed the gate
+  on the owner's machine and every job on GitHub Actions, and carries the tag `v0.2.0`,
+  released on GitHub on 2026-11-08 with its CHANGELOG.md section as notes (TESTING.md V4).
 - **Next**: no stage is open. Stage 2 and those after it are held until a use asks for
   one (ROADMAP.md §2).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
