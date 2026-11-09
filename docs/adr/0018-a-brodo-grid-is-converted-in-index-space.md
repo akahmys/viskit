@@ -1,6 +1,6 @@
 # ADR-0018: A brodo grid is converted in index space, a block per leaf and per tile
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-10
 
 ## Context
@@ -37,3 +37,20 @@ that rotates or shears. The owner chose index space.
 A converted grid lies where brodo's `.vtu` puts it, so the two can be compared in ParaView,
 and is shown in voxels, not in the world, whatever its metadata. Placing it in the world is
 a later decision, taken with a use.
+
+## Amendment, 2026-11-10
+
+brodo holds any number of fields on one topology, each frozen as a view of its own, of
+its own value type (brodo's ARCHITECTURE.md, section 4.2, at v1.2.0), and Stage 2 asked
+for every field of a grid as an array of the same blocks. The owner asked for it on
+2026-11-10.
+
+- `Blocks` gathers several views into one set of blocks: the first view sets where the
+  leaves and tiles lie, and each view added is refused, naming its array, unless its
+  `GridView::regions` give the same leaves and tiles, in the same order, at the same
+  levels. Each view is one array of each block, in the order added, and the first array
+  of each role, scalar or vector, is the active one. `to_multiblock` is `Blocks` of one
+  view.
+- The regions are compared rather than `GridView::same_topology`, which would keep the
+  first view borrowed; two trees whose leaves and tiles lie alike convert to the same
+  blocks.

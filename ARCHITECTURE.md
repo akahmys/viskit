@@ -285,8 +285,10 @@ design it would follow:
   `leaves` and `tiles`, each a `MultiBlock` in `GridView::regions`' order: a leaf an
   `ImageData` of 9³ points from its origin, spacing 1, its values cell data x fastest; a
   tile an `ImageData` of 2³ points from its origin, spacing its region's edge, its value
-  one cell's. The values are one array, named by the caller, active as `Scalars`, or as
-  `Vectors` for three components; the background is not written.
+  one cell's. Each view is one array of each block, named by the caller; `Blocks` adds
+  views of other fields whose leaves and tiles lie where the first's do, and refuses
+  another. The first array of each role is active, as `Scalars`, or as `Vectors` for three
+  components; the background is not written.
 - brodo keeps its own ASCII `.vtu` output for checking its results; viskit's I/O is for
   everything else.
 - `viskit-brodo` depends on brodo from crates.io as `brodo = "1.2"`, the least version

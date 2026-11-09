@@ -4,6 +4,6 @@ mod convert;
 mod error;
 mod value;
 
-pub use convert::to_multiblock;
+pub use convert::{Blocks, to_multiblock};
 pub use error::Error;
 pub use value::Value;

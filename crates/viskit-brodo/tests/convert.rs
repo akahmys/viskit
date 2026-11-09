@@ -9,7 +9,7 @@ use brodo::frozen::{FrozenGrid, freeze};
 use brodo::topology::Topology;
 use brodo::tree::{Coord, TileLevel};
 use brodo::view::GridView;
-use viskit_brodo::to_multiblock;
+use viskit_brodo::{Blocks, Error, to_multiblock};
 use viskit_core::{Attribute, DataArray, DataObject, ImageData, MultiBlock};
 use viskit_io::{ReadOptions, WriteOptions, read_vtm, write_vtm};
 
@@ -29,12 +29,21 @@ fn voxel_value(v: Coord) -> f64 {
 /// The grid of `LEAVES` and `TILES`, each voxel's value `value` of `voxel_value`, each
 /// tile's of its origin's.
 fn grid<T: Stored>(value: impl Fn(f64) -> T) -> FrozenGrid {
+    grid_on(&LEAVES, &TILES, value)
+}
+
+/// The grid of `leaves` and `tiles`, its values as `grid` gives them.
+fn grid_on<T: Stored>(
+    leaves: &[Coord],
+    tiles: &[(TileLevel, Coord)],
+    value: impl Fn(f64) -> T,
+) -> FrozenGrid {
     let empty = Topology::new();
     let mut edit = empty.edit();
-    for v in LEAVES {
+    for &v in leaves {
         edit.activate(v).expect("activate");
     }
-    for (level, v) in TILES {
+    for &(level, v) in tiles {
         edit.add_tile(level, v).expect("tile");
     }
     let (t, _) = edit.commit().expect("commit");
@@ -211,4 +220,67 @@ fn the_result_is_written_as_vtm_and_read_back_the_same() {
     write_vtm(&converted, &WriteOptions::default(), &path).expect("write");
     let read = read_vtm(&path, &ReadOptions::new(1 << 24)).expect("read");
     assert_eq!(read, converted);
+}
+
+/// Each block's arrays, by name, in the order their views were added.
+fn names(block: &ImageData) -> Vec<&str> {
+    block.cell_data().arrays().iter().map(|a| a.name()).collect()
+}
+
+/// Every field on one topology is an array of the same blocks, in the order added, each
+/// holding its own view's values; the first of each role is the active one.
+#[test]
+fn several_fields_are_arrays_of_the_same_blocks() {
+    #[expect(clippy::cast_possible_truncation, reason = "the values are exact in f32")]
+    let u = grid(|x| x as f32);
+    let v = grid(|x| [x, -x, x + 0.5]);
+    #[expect(clippy::cast_possible_truncation, reason = "the values are exact in f32")]
+    let w = grid(|x| (x * 2.0 + 1.0) as f32);
+    let (u, v, w) = (
+        u.view::<f32>().expect("u"),
+        v.view::<[f64; 3]>().expect("v"),
+        w.view::<f32>().expect("w"),
+    );
+    let mut blocks = Blocks::new(&u, "u").expect("u");
+    blocks.add(&v, "v").expect("v");
+    blocks.add(&w, "w").expect("w");
+    let converted = blocks.into_multiblock().expect("convert");
+    let (leaves, tiles) = parts(&converted);
+    let all = leaves.blocks().iter().chain(tiles.blocks()).map(|b| image(b.data()));
+    for block in all {
+        assert_eq!(names(block), ["u", "v", "w"]);
+        let data = block.cell_data();
+        assert_eq!(data.active(Attribute::Scalars).expect("scalars").name(), "u");
+        assert_eq!(data.active(Attribute::Vectors).expect("vectors").name(), "v");
+        let DataArray::F32(us) = data.get("u").expect("u").data() else { panic!("u") };
+        let DataArray::F64(vs) = data.get("v").expect("v").data() else { panic!("v") };
+        let DataArray::F32(ws) = data.get("w").expect("w").data() else { panic!("w") };
+        for (c, ((a, b), d)) in us.iter().zip(vs.chunks(3)).zip(ws.iter()).enumerate() {
+            let voxel = voxel_of(block.origin(), c);
+            assert_eq!(a.to_bits(), u.get(voxel).expect("u").to_bits());
+            let expected = v.get(voxel).expect("v").map(f64::to_bits);
+            assert_eq!(b.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), expected);
+            assert_eq!(d.to_bits(), w.get(voxel).expect("w").to_bits());
+        }
+    }
+}
+
+/// A field whose leaves or tiles lie elsewhere, a leaf moved or a tile at another level, is
+/// refused naming its array, and nothing of it is added.
+#[test]
+fn a_field_on_other_leaves_or_tiles_is_refused() {
+    #[expect(clippy::cast_possible_truncation, reason = "the values are exact in f32")]
+    let u = grid(|x| x as f32);
+    let u = u.view::<f32>().expect("u");
+    let before = Blocks::new(&u, "u").expect("u").into_multiblock().expect("convert");
+    let moved = [LEAVES[0], LEAVES[1], [-8, 8, -24]];
+    let level = [TILES[0], (TileLevel::Lower, TILES[1].1)];
+    for (name, other) in
+        [("moved", grid_on(&moved, &TILES, |x| x)), ("level", grid_on(&LEAVES, &level, |x| x))]
+    {
+        let mut blocks = Blocks::new(&u, "u").expect("u");
+        let refused = blocks.add(&other.view::<f64>().expect("other"), name);
+        assert_eq!(refused, Err(Error::Topology(name.to_owned())));
+        assert_eq!(blocks.into_multiblock().expect("convert"), before);
+    }
 }
