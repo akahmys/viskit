@@ -84,7 +84,7 @@ now.
 | :--- | :--- | :--- |
 | `viskit-core` | The data model (§5) | built in part |
 | `viskit-io` | VTK's file formats (§8) | built in part |
-| `viskit-brodo` | brodo's grids as a dataset (§10) | held |
+| `viskit-brodo` | brodo's grids as VTK's kinds (§10) | built in part |
 | `viskit-filters` | Filters as pure functions (§6) | held |
 | `viskit-render` | Drawing with wgpu (§9) | held |
 | `viskit-pipeline` | A cached graph of filters (§7) | held |
@@ -269,7 +269,7 @@ design it would follow:
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the
   renderer.
 
-## 10. brodo (`viskit-brodo`, held)
+## 10. brodo (`viskit-brodo`, built in part)
 
 - A brodo grid's `GridView` is converted straight to VTK's kinds, its leaves and tiles
   found by `GridView::regions` and a leaf's values read by `GridView::leaf`, without
@@ -280,6 +280,13 @@ design it would follow:
 - Conversions to VTK's kinds live here, not in brodo: a sparse volume to a multiblock of
   `ImageData` (a leaf of 8³ each, a tile one block of its region), or to an unstructured
   grid of voxels as brodo's own `.vtu` writer does.
+- A grid is converted in index space, voxel `v` the cell from `v` to `v + 1`, its voxel
+  size and affine map not applied (ADR-0018). `to_multiblock` gives a `MultiBlock` of two,
+  `leaves` and `tiles`, each a `MultiBlock` in `GridView::regions`' order: a leaf an
+  `ImageData` of 9³ points from its origin, spacing 1, its values cell data x fastest; a
+  tile an `ImageData` of 2³ points from its origin, spacing its region's edge, its value
+  one cell's. The values are one array, named by the caller, active as `Scalars`, or as
+  `Vectors` for three components; the background is not written.
 - brodo keeps its own ASCII `.vtu` output for checking its results; viskit's I/O is for
   everything else.
 - `viskit-brodo` depends on brodo from crates.io as `brodo = "1.2"`, the least version

@@ -69,3 +69,7 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-io/src/read/vtp.rs` | VTK-FF and files VTK 9.7.2 wrote, for the elements of `.vtp` |
 | `crates/viskit-io/src/read/vtm.rs` | VTK-FF, and files VTK 9.7.2 wrote, for the elements of `.vtm` and what it writes for a block given no name or holding nothing (docs/formats.md §8) |
 | `crates/viskit-io/src/read/vti.rs` | VTK-FF and files VTK 9.7.2 wrote, for the attributes of `.vti`'s `ImageData` and `Piece`, and what VTK writes for an extent not starting at 0 and a direction not the identity (ADR-0013) |
+| `crates/viskit-brodo/src/lib.rs` | nothing else |
+| `crates/viskit-brodo/src/error.rs` | nothing else |
+| `crates/viskit-brodo/src/value.rs` | brodo's `crates/brodo/src/field.rs` at v1.2.0, for the value types brodo freezes |
+| `crates/viskit-brodo/src/convert.rs` | brodo's ARCHITECTURE.md, sections 4.1, 4.6 and 4.7, and `crates/brodo/src/view.rs`, `crates/brodo/src/tree.rs` and `crates/brodo/src/vtk.rs` at v1.2.0, for a leaf's values in order, a tile's region, and how brodo's own `.vtu` places voxels in index space (ADR-0018) |

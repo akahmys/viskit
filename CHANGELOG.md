@@ -6,7 +6,9 @@ recorded here (V6).
 
 ## Unreleased
 
-Nothing yet.
+- `viskit-brodo`, a new crate on brodo 1.2: `to_multiblock` converts a frozen brodo grid,
+  read without thawing, to a `MultiBlock` of `ImageData` leaves and tiles in index space,
+  its values one array of cell data (ARCHITECTURE.md §10, ADR-0018).
 
 ## 0.2.0 (2026-11-08)
 

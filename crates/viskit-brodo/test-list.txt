@@ -1,0 +1,8 @@
+doc viskit-brodo crates/viskit-brodo/src/../README.md - #1
+lib viskit_brodo convert::tests::a_corner_is_the_voxel_coordinates
+test convert a_vector_field_is_three_components_active_as_vectors
+test convert an_empty_grid_is_two_empty_blocks
+test convert each_leaf_voxel_is_the_cell_vtk_numbers_it_by_with_brodo_s_value
+test convert each_tile_is_one_cell_of_its_region_with_brodo_s_value
+test convert integer_values_keep_their_type
+test convert the_result_is_written_as_vtm_and_read_back_the_same

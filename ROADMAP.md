@@ -56,14 +56,16 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
 - **Done, last**: 0.2.0, closing stage 1 (CHANGELOG.md): its commit d807c5c passed the gate
   on the owner's machine and every job on GitHub Actions, and carries the tag `v0.2.0`,
   released on GitHub on 2026-11-08 with its CHANGELOG.md section as notes (TESTING.md V4).
-- **Done, last**: viskit's records brought up to brodo 1.2.0, on crates.io since
-  2026-11-10, whose `GridView::regions` lists a view's leaves and tiles without thawing
-  (ADR-0016, amended); the owner opened Stage 2 on 2026-11-10.
-- **Done, last**: Q-007 answered by the owner on 2026-11-10 (ADR-0017): `viskit-brodo`
-  converts a `GridView` straight to VTK's kinds, without thawing, and
-  `DataObject::Sparse` stays held until drawing needs it.
-- **Next**: Stage 2's conversion: the crate `viskit-brodo`, depending on `brodo = "1.2"`,
-  a `GridView` to a `MultiBlock` of `ImageData` leaves and tiles.
+- **Done, last**: Stage 2 opened on brodo 1.2.0 (ADR-0016), and Q-007 answered: a grid
+  converted to VTK's kinds, `DataObject::Sparse` held until drawing needs it (ADR-0017).
+- **Done, last**: `viskit-brodo` (ADR-0018): `to_multiblock` turns a `GridView` into a
+  `MultiBlock` of `leaves` and `tiles`, each an `ImageData`, in index space, reading where
+  they lie by `GridView::regions` without thawing. Every leaf voxel and tile is held to
+  brodo's own `GridView::get`, for `f32`, `f64`, `u8`, `u32` and `[f64; 3]`, and the result
+  is written as `.vtm` and read back the same. brodo is a dependency without its default
+  `mmap`.
+- **Next**: Stage 2's next items: every field on one topology as an array of the same
+  blocks, and VTK's reading of the `.vtm` held to brodo's values (T13).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -138,8 +140,9 @@ Opened by the owner on 2026-11-10, its prerequisite met by brodo 1.2.0's
 
 - [x] Q-007 answered: a grid converted to VTK's kinds, `DataObject::Sparse` held until
       drawing needs it (ADR-0017)
-- [ ] `viskit-brodo`: a `GridView` to a `MultiBlock` of `ImageData` leaves and tiles, read
-      without thawing, every field of the grid as an array, written as `.vtm`
+- [x] `viskit-brodo`: a `GridView` to a `MultiBlock` of `ImageData` leaves and tiles, read
+      without thawing, in index space (ADR-0018), written as `.vtm`
+- [ ] Every field on one topology as an array of the same blocks
 - [ ] A check that VTK's reading of the `.vtm` gives the voxel values brodo holds
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 
