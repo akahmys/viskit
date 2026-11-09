@@ -178,7 +178,7 @@ pub enum DataObject {
     Structured(StructuredGrid),     // held
     Poly(PolyData),                 // points, verts, lines, polys, strips
     Unstructured(UnstructuredGrid), // points, cells, types
-    Sparse(SparseVolume),           // held: a sparse tree (§10)
+    Sparse(SparseVolume),           // held until drawing needs it: a sparse tree (§10)
     Multi(MultiBlock),              // named children (VTK: vtkMultiBlockDataSet)
     Table(Table),                   // held
 }
@@ -271,15 +271,17 @@ design it would follow:
 
 ## 10. brodo (`viskit-brodo`, held)
 
-- A brodo grid becomes `DataObject::Sparse`, holding a `brodo::GridView` (memory-mapped,
-  zero-copy) and the names and types of its fields.
-- The leaves and tiles are found through `GridView::regions`, without thawing the grid
-  (ADR-0016).
+- A brodo grid's `GridView` is converted straight to VTK's kinds, its leaves and tiles
+  found by `GridView::regions` and a leaf's values read by `GridView::leaf`, without
+  thawing the grid; only the values of the arrays the result holds are copied (ADR-0016,
+  ADR-0017).
+- `DataObject::Sparse`, a sparse tree held as a dataset, is designed when drawing needs one
+  (§9, ADR-0017).
 - Conversions to VTK's kinds live here, not in brodo: a sparse volume to a multiblock of
   `ImageData` (a leaf of 8³ each, a tile one block of its region), or to an unstructured
   grid of voxels as brodo's own `.vtu` writer does.
 - brodo keeps its own ASCII `.vtu` output for checking its results; viskit's I/O is for
   everything else.
 - `viskit-brodo` depends on brodo from crates.io as `brodo = "1.2"`, the least version
-  giving `GridView::regions`, the exact version the one `Cargo.lock` holds (ADR-0016); the format versions it reads are brodo's (brodo's
-  ARCHITECTURE.md, section 7).
+  giving `GridView::regions`, the exact version the one `Cargo.lock` holds (ADR-0016);
+  the format versions it reads are brodo's (brodo's ARCHITECTURE.md, section 7).

@@ -46,3 +46,4 @@ A record is `Proposed` until the human accepts it.
 | [0014](0014-the-secret-scan-skips-the-fuzzers-inputs.md) | The secret scan skips the fuzzer's inputs and findings |
 | [0015](0015-a-units-mutants-run-before-its-commit.md) | A unit's mutants run before its commit |
 | [0016](0016-viskit-brodo-depends-on-brodo-1-from-crates-io.md) | `viskit-brodo` depends on brodo 1 from crates.io |
+| [0017](0017-a-brodo-grid-is-converted-not-held-until-drawing-needs-it.md) | A brodo grid is converted to VTK's kinds, not held as a dataset, until drawing needs one |

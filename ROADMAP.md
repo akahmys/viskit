@@ -58,10 +58,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   released on GitHub on 2026-11-08 with its CHANGELOG.md section as notes (TESTING.md V4).
 - **Done, last**: viskit's records brought up to brodo 1.2.0, on crates.io since
   2026-11-10, whose `GridView::regions` lists a view's leaves and tiles without thawing
-  (ADR-0016, amended): `viskit-brodo` will depend on `brodo = "1.2"`. The owner opened
-  Stage 2 on 2026-11-10. No dependency on brodo is added yet.
-- **Next**: Stage 2's first item, Q-007 (§3): how a sparse volume is held, a question
-  ARCHITECTURE.md §4, §5.4 and §10 leave open between them, put to the owner.
+  (ADR-0016, amended); the owner opened Stage 2 on 2026-11-10.
+- **Done, last**: Q-007 answered by the owner on 2026-11-10 (ADR-0017): `viskit-brodo`
+  converts a `GridView` straight to VTK's kinds, without thawing, and
+  `DataObject::Sparse` stays held until drawing needs it.
+- **Next**: Stage 2's conversion: the crate `viskit-brodo`, depending on `brodo = "1.2"`,
+  a `GridView` to a `MultiBlock` of `ImageData` leaves and tiles.
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -134,10 +136,10 @@ cell, or reading them into viskit.
 Opened by the owner on 2026-11-10, its prerequisite met by brodo 1.2.0's
 `GridView::regions` (ADR-0016).
 
-- [ ] Q-007 answered (§3)
-- [ ] `viskit-brodo`: a brodo grid as `DataObject::Sparse` over a `GridView`
-- [ ] A sparse volume to a `.vtm` of `ImageData` leaves and tiles, every field of the
-      grid as an array
+- [x] Q-007 answered: a grid converted to VTK's kinds, `DataObject::Sparse` held until
+      drawing needs it (ADR-0017)
+- [ ] `viskit-brodo`: a `GridView` to a `MultiBlock` of `ImageData` leaves and tiles, read
+      without thawing, every field of the grid as an array, written as `.vtm`
 - [ ] A check that VTK's reading of the `.vtm` gives the voxel values brodo holds
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 
@@ -190,15 +192,14 @@ burden; or an interactive viewer needs it.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-| Id | Question | Leaning |
-| :--- | :--- | :--- |
-| Q-007 | How a sparse volume is held. ARCHITECTURE.md §5.4 puts `DataObject::Sparse` in `viskit-core`, while §10 has it hold a `brodo::GridView`, which only `viskit-brodo` may depend on (§4); and `GridView<'a, T>` borrows its bytes and is generic over the value type, while a `DataObject` owns its data. | none yet; put to the owner |
+None.
 
 Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
 `f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
 the minimum Rust version 1.98 (ADR-0005); Q-004, linear cells until a use needs more
 (ADR-0006); Q-005, MIT OR Apache-2.0 (ADR-0007); Q-006, `viskit-io` reading into viskit's
-types only (ADR-0008).
+types only (ADR-0008); Q-007, a brodo grid converted to VTK's kinds, not held as a dataset
+until drawing needs one (ADR-0017).
 
 ## 4. Requests
 
