@@ -1,6 +1,6 @@
 # ADR-0016: `viskit-brodo` depends on brodo 1 from crates.io
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-08
 
 ## Context
@@ -38,3 +38,16 @@ The owner asked, on 2026-11-08, for viskit's records to be brought up to brodo 1
 Stage 2 loses its exception item and gains a prerequisite outside viskit, which the owner
 handles in brodo. A brodo release raising MAJOR is a change to `viskit-brodo`'s dependency,
 made as any other.
+
+## Amendment, 2026-11-10
+
+brodo released 1.2.0 on 2026-11-10, tag `v1.2.0`, commit e27fd49, on crates.io (read in
+brodo's repository and by `cargo search brodo` that day), without breaking a user and with
+no format version changed. It adds `GridView::regions` and `ViewRegions`: a view's leaves'
+origins, by leaf number, and its tiles' levels, origins and values, read without thawing
+and without copying a leaf's values (brodo ADR-0042). brodo's issue #13 was closed on
+2026-11-09. Its `rust-version` stays 1.98, viskit's (ADR-0005).
+
+Stage 2's prerequisite is met: `viskit-brodo` depends on brodo from crates.io as
+`brodo = "1.2"`, the least version giving `GridView::regions`, the exact version the one
+`Cargo.lock` holds. The owner opened Stage 2 on 2026-11-10.

@@ -273,13 +273,13 @@ design it would follow:
 
 - A brodo grid becomes `DataObject::Sparse`, holding a `brodo::GridView` (memory-mapped,
   zero-copy) and the names and types of its fields.
-- The leaves and tiles are found through `GridView` without thawing the grid, which brodo
-  does not yet offer (brodo's issue #13; ADR-0016).
+- The leaves and tiles are found through `GridView::regions`, without thawing the grid
+  (ADR-0016).
 - Conversions to VTK's kinds live here, not in brodo: a sparse volume to a multiblock of
   `ImageData` (a leaf of 8³ each, a tile one block of its region), or to an unstructured
   grid of voxels as brodo's own `.vtu` writer does.
 - brodo keeps its own ASCII `.vtu` output for checking its results; viskit's I/O is for
   everything else.
-- `viskit-brodo` depends on brodo from crates.io as `brodo = "1"`, the exact version the
-  one `Cargo.lock` holds (ADR-0016); the format versions it reads are brodo's (brodo's
+- `viskit-brodo` depends on brodo from crates.io as `brodo = "1.2"`, the least version
+  giving `GridView::regions`, the exact version the one `Cargo.lock` holds (ADR-0016); the format versions it reads are brodo's (brodo's
   ARCHITECTURE.md, section 7).

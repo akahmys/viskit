@@ -56,12 +56,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
 - **Done, last**: 0.2.0, closing stage 1 (CHANGELOG.md): its commit d807c5c passed the gate
   on the owner's machine and every job on GitHub Actions, and carries the tag `v0.2.0`,
   released on GitHub on 2026-11-08 with its CHANGELOG.md section as notes (TESTING.md V4).
-- **Done, last**: viskit's records brought up to brodo 1.0.0, on crates.io since
-  2026-11-08 (ADR-0016): `viskit-brodo` will depend on `brodo = "1"`, so Stage 2 needs no
-  exception to CODING.md Rule 13, and waits instead on brodo's issue #13 (§2). No
-  dependency on brodo is added.
-- **Next**: no stage is open. Stage 2 and those after it are held until a use asks for
-  one (ROADMAP.md §2).
+- **Done, last**: viskit's records brought up to brodo 1.2.0, on crates.io since
+  2026-11-10, whose `GridView::regions` lists a view's leaves and tiles without thawing
+  (ADR-0016, amended): `viskit-brodo` will depend on `brodo = "1.2"`. The owner opened
+  Stage 2 on 2026-11-10. No dependency on brodo is added yet.
+- **Next**: Stage 2's first item, Q-007 (§3): how a sparse volume is held, a question
+  ARCHITECTURE.md §4, §5.4 and §10 leave open between them, put to the owner.
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -126,16 +126,15 @@ reading them back.
 **Exit**: every format in the list is written by viskit and read back by VTK with the same
 values, and every golden file VTK wrote is read by viskit with the same values.
 
-### Stage 2 — brodo's grids (held)
+### Stage 2 — brodo's grids
 
 **Trigger**: looking at brodo's grids in ParaView without expanding every voxel into a
 cell, or reading them into viskit.
 
-**Prerequisite**: brodo's issue #13, or a release of brodo doing the same: `GridView`
-listing its leaves and tiles without thawing. Without it, where the leaves and tiles are is
-learnt only by thawing the grid and copying every value, against ARCHITECTURE.md §10's
-zero-copy design (ADR-0016).
+Opened by the owner on 2026-11-10, its prerequisite met by brodo 1.2.0's
+`GridView::regions` (ADR-0016).
 
+- [ ] Q-007 answered (§3)
 - [ ] `viskit-brodo`: a brodo grid as `DataObject::Sparse` over a `GridView`
 - [ ] A sparse volume to a `.vtm` of `ImageData` leaves and tiles, every field of the
       grid as an array
@@ -191,7 +190,9 @@ burden; or an interactive viewer needs it.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-None.
+| Id | Question | Leaning |
+| :--- | :--- | :--- |
+| Q-007 | How a sparse volume is held. ARCHITECTURE.md §5.4 puts `DataObject::Sparse` in `viskit-core`, while §10 has it hold a `brodo::GridView`, which only `viskit-brodo` may depend on (§4); and `GridView<'a, T>` borrows its bytes and is generic over the value type, while a `DataObject` owns its data. | none yet; put to the owner |
 
 Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
 `f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
