@@ -73,7 +73,16 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   boundary and a tile at each level, are written as one `.vtm` and read by VTK 9.7.2 with
   every leaf voxel's and tile's value `GridView::get` gives, by bits, at the place and size
   in index space ADR-0018 sets. Stage 2's exit is met.
-- **Next**: Stage 2's retrospective and refactoring (PLANNING.md §7).
+- **Done, last**: Stage 2's retrospective (PLANNING.md §7), on 2026-11-10. A unit ends by
+  reading its push's run on GitHub Actions (ADR-0019), as four of Stage 2's had not before
+  the next commit, every run passing when read after; each crate's README has a row in
+  AGENTS.md's table, which `documents.py` checks (ADR-0020); a part of ARCHITECTURE.md
+  resting on an open question names it and states no design for it (ADR-0021), as
+  `DataObject::Sparse` had before Q-007; TESTING.md §3's hand-mutant command covers
+  `tests/` (ADR-0015). Nothing was refactored: the one repetition, the oracle's run in
+  two crates' tests, is a dozen lines.
+- **Next**: closing Stage 2: the closing checks the owner chooses, then its version
+  (TESTING.md V2).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -152,7 +161,11 @@ Opened by the owner on 2026-11-10, its prerequisite met by brodo 1.2.0's
       without thawing, in index space (ADR-0018), written as `.vtm`
 - [x] Every field on one topology as an array of the same blocks (`Blocks`, ADR-0018)
 - [x] A check that VTK's reading of the `.vtm` gives the voxel values brodo holds
-- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [x] The retrospective and refactoring (PLANNING.md §7): a unit ends by reading its push's
+      run (ADR-0019), each crate's README in AGENTS.md's table, checked (ADR-0020), a design
+      resting on an open question names it (ADR-0021), the hand mutant's command for
+      `tests/` (ADR-0015); nothing refactored
+- [ ] The closing checks the owner chooses; the version (TESTING.md V2)
 
 **Exit**: a grid of brodo's golden files written as `.vtm` and read back by VTK with every
 value the same.

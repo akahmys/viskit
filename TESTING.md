@@ -142,6 +142,9 @@ CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER=$PWD/scripts/audit/rss_guard.py RSS_GUA
   RSS_GUARD_LOG=$PWD/target/hand-mutants-guard.log cargo test -p <crate> --lib <test>
 ```
 
+A test outside the library, in `tests/`, runs the same way with `--test <target>` for
+`--lib` (ADR-0015).
+
 The check of a release's API (V9) needs `cargo-semver-checks` at the version `audit.yml`
 installs, which reads the rustdoc JSON of the toolchain `rust-toolchain.toml` pins; a
 toolchain pin raised is measured against it again. The gate runs it from 1.0; by hand:
@@ -161,7 +164,7 @@ listed (brodo ADR-0034).
 | :--- | :--- |
 | `./scripts/audit/verify_compliance.sh` | ends `=== AUDIT PASSED ===`. It runs the tests as its last step. Run it with no edit in flight |
 | ROADMAP.md §1 | updated (PLANNING.md §1) |
-| The last push's run on GitHub Actions | read before the next commit lands, every job; one failed is fixed first, the failure recorded where its cause's rule lives (brodo ADR-0034). Held by **nothing**: the gate needs no GitHub access |
+| The last push's run on GitHub Actions | read before the next commit lands, every job, as a unit's last step (PLANNING.md §1, ADR-0019); one failed is fixed first, the failure recorded where its cause's rule lives (brodo ADR-0034). Held by **nothing**: the gate needs no GitHub access |
 
 The gate also runs on GitHub Actions after each push to `main` (brodo ADR-0034), and its tests
 on macOS (arm64) and Windows (x86-64) as well; the run on the owner's machine before the

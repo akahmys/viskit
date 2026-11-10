@@ -48,3 +48,6 @@ A record is `Proposed` until the human accepts it.
 | [0016](0016-viskit-brodo-depends-on-brodo-1-from-crates-io.md) | `viskit-brodo` depends on brodo 1 from crates.io |
 | [0017](0017-a-brodo-grid-is-converted-not-held-until-drawing-needs-it.md) | A brodo grid is converted to VTK's kinds, not held as a dataset, until drawing needs one |
 | [0018](0018-a-brodo-grid-is-converted-in-index-space.md) | A brodo grid is converted in index space, a block per leaf and per tile |
+| [0019](0019-a-unit-ends-by-reading-its-push-s-run.md) | A unit ends by reading its push's run on GitHub Actions |
+| [0020](0020-each-crate-s-readme-has-a-row-in-agents-md.md) | Each crate's README has a row in AGENTS.md's table of documents, checked |
+| [0021](0021-a-design-resting-on-an-open-question-names-it.md) | A part of the design resting on an open question names it, and states no design for it |

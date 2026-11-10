@@ -48,9 +48,13 @@ If a rule and the design seem to conflict, stop and ask the human.
 | [README.md](README.md) | What is the project, and how is it built? | Rules, design |
 | [SECURITY.md](SECURITY.md) | How is a vulnerability reported, and how is its fix released? | Rules, design |
 | [docs/adr/](docs/adr/README.md) | Why is a rule or the design the way it is? | The present design |
+| [crates/viskit-core/README.md](crates/viskit-core/README.md) | What does `viskit-core` do, and how is it used? | Rules, design |
+| [crates/viskit-io/README.md](crates/viskit-io/README.md) | What does `viskit-io` do, and how is it used? | Rules, design |
+| [crates/viskit-brodo/README.md](crates/viskit-brodo/README.md) | What does `viskit-brodo` do, and how is it used? | Rules, design |
 
 Each crate's README answers what the crate does and how it is used, and is added to this
-table with the crate.
+table with the crate; `scripts/audit/documents.py` fails a crate in its layers without a
+row (ADR-0020).
 
 A promise to a user, what the code may be held to by a test or an excluded mutant
 (TESTING.md T11, T12), has three homes: ARCHITECTURE.md for behaviour, docs/formats.md for

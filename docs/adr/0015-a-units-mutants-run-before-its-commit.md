@@ -1,6 +1,6 @@
 # ADR-0015: A unit's mutants run before its commit
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-08
 
 ## Context
@@ -24,3 +24,11 @@ each stage.
 ## Consequences
 
 A unit takes longer by the run of its files' mutants. The stage's run should find little.
+
+## Amendment, 2026-11-10
+
+TESTING.md §3 showed the command for a mutant applied by hand (T3) with `--lib` only.
+Every hand-applied mutant of Stage 2 was guarded by a test in `tests/`, run with
+`--test <target>` instead; Stage 2's retrospective found the command did not say so. The
+owner chose, when asked in that retrospective, that it should: §3 says a test in `tests/`
+runs the same way with `--test <target>` for `--lib`.

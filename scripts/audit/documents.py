@@ -16,7 +16,8 @@
    nothing checks.
 8. Crate READMEs (AGENTS.md): every crate in `LAYERS` has a README.md, read in as its
    documentation's front page by `#![doc = include_str!("../README.md")]` in its `lib.rs`,
-   so that its code runs as a doctest. What it says, nothing checks.
+   so that its code runs as a doctest, and a row of AGENTS.md's table of documents links it
+   (ADR-0020). What it says, nothing checks.
 9. Hidden items (AGENTS.md): an item under `#[doc(hidden)]` promises nothing, so no other
    file's doc comment under `crates/*/src/`, no crate README, ARCHITECTURE.md and
    docs/formats.md name it in backquotes, alone or at the end of a path. A hidden module is
@@ -191,6 +192,7 @@ READ_IN = '#![doc = include_str!("../README.md")]'
 
 def readmes() -> list[str]:
     out = []
+    agents = (ROOT / "AGENTS.md").read_text()
     for crate in LAYERS:
         directory = ROOT / "crates" / crate
         if not (directory / "README.md").is_file():
@@ -198,6 +200,8 @@ def readmes() -> list[str]:
         lib = directory / "src" / "lib.rs"
         if not lib.is_file() or READ_IN not in lib.read_text():
             out.append(f"  crates/{crate}/src/lib.rs does not read its README in: {READ_IN}")
+        if f"| [crates/{crate}/README.md](crates/{crate}/README.md) |" not in agents:
+            out.append(f"  AGENTS.md's table of documents has no row for crates/{crate}/README.md")
     return out
 
 

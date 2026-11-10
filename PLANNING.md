@@ -15,7 +15,9 @@ A rule here that names no check is held by review alone (brodo ADR-0001).
 3. **End** by overwriting ROADMAP.md §1: what was done, the next step, and every
    unresolved problem. It is a snapshot, not a log; history is in git. A commit that adds
    an ADR or ticks a box in ROADMAP.md changes §1, which `commit_msg_check.py` checks in
-   the hook and the audit; whether §1 is true, nothing.
+   the hook and the audit; whether §1 is true, nothing. Once the unit is pushed, its run on
+   GitHub Actions is read, every job, by `gh run watch`, before the next unit starts
+   (TESTING.md §4, ADR-0019); held by nothing.
 4. **Stop when stuck.** After three attempts that fail to explain a failure or a mismatch,
    stop. Record in ROADMAP.md §1 what fails, where, by how much, what was tried, and the
    hypothesis. Do not loosen the tolerance or the test (TESTING.md T2).
@@ -28,7 +30,9 @@ before any of these:
 1. **A change to the design** ([ARCHITECTURE.md](ARCHITECTURE.md)).
 2. **Answering an open question** (ROADMAP.md §3). A measurement answers one, a spike's or
    another the ADR records, or the human sets it aside for now; an implementation that
-   settles it in passing is a defect.
+   settles it in passing is a defect. Until it is answered, a part of ARCHITECTURE.md that
+   rests on it names it (`Q-NNN`) and states no design for what it leaves open
+   (ADR-0021); held by review alone.
 3. **An exception** that a rule in CODING.md or TESTING.md says needs one.
 4. **A second mechanism for a purpose one already serves.** The ADR removes one of them.
 5. **A change to a rule** (AGENTS.md, "Changing the rules").
