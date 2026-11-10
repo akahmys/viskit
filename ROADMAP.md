@@ -84,9 +84,11 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
 - **Done, closing stage 2**: the closing check the owner chose, T11, passed on 2026-11-10:
   379 mutants, 314 caught, 65 unviable, none missed, in 5 min. The workspace takes 0.3.0
   (TESTING.md V2); every item of Stage 2 is done.
-- **Next**: 0.3.0's tag and GitHub release, once its commit passes on GitHub Actions and
-  the owner approves (TESTING.md V4, AGENTS.md S5); then the next stage, when a use
-  starts it.
+- **Done, last**: 0.3.0, closing stage 2 (CHANGELOG.md): its commit 1f6e304 passed the gate
+  on the owner's machine and every job on GitHub Actions, and carries the tag `v0.3.0`,
+  released on GitHub on 2026-11-10 with its CHANGELOG.md section as notes, as the owner
+  approved (TESTING.md V4).
+- **Next**: the next stage, when a use starts it (§2).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
