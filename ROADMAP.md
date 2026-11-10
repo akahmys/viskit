@@ -81,8 +81,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `DataObject::Sparse` had before Q-007; TESTING.md §3's hand-mutant command covers
   `tests/` (ADR-0015). Nothing was refactored: the one repetition, the oracle's run in
   two crates' tests, is a dozen lines.
-- **Next**: closing Stage 2: the closing checks the owner chooses, then its version
-  (TESTING.md V2).
+- **Done, closing stage 2**: the closing check the owner chose, T11, passed on 2026-11-10:
+  379 mutants, 314 caught, 65 unviable, none missed, in 5 min. The workspace takes 0.3.0
+  (TESTING.md V2); every item of Stage 2 is done.
+- **Next**: 0.3.0's tag and GitHub release, once its commit passes on GitHub Actions and
+  the owner approves (TESTING.md V4, AGENTS.md S5); then the next stage, when a use
+  starts it.
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -165,7 +169,7 @@ Opened by the owner on 2026-11-10, its prerequisite met by brodo 1.2.0's
       run (ADR-0019), each crate's README in AGENTS.md's table, checked (ADR-0020), a design
       resting on an open question names it (ADR-0021), the hand mutant's command for
       `tests/` (ADR-0015); nothing refactored
-- [ ] The closing checks the owner chooses; the version (TESTING.md V2)
+- [x] The closing checks the owner chooses, T11's run; the version 0.3.0 (TESTING.md V2)
 
 **Exit**: a grid of brodo's golden files written as `.vtm` and read back by VTK with every
 value the same.

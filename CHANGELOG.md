@@ -4,7 +4,10 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
-## Unreleased
+## 0.3.0 (2026-11-10)
+
+Closes stage 2, brodo's grids (ROADMAP.md §2). Nothing breaks a user. The minimum Rust
+version stays 1.98 (ADR-0005).
 
 - `viskit-brodo`, a new crate on brodo 1.2: `to_multiblock` converts a frozen brodo grid,
   read without thawing, to a `MultiBlock` of `ImageData` leaves and tiles in index space,
