@@ -18,6 +18,13 @@ The governance and phase documents, the tool configuration and every script unde
 `scripts/audit/` and `scripts/hooks/` were copied from brodo's working tree at commit
 `0d15bca20ba8e050fa7cebe5e6de47feff577e4c` and changed for viskit (ADR-0001, AGENTS.md S2).
 
+## brodo's golden files
+
+`crates/viskit-brodo/tests/data/frozen_v2_f32.bin` and `frozen_v2_f64x3.bin` were copied
+unchanged from brodo's `crates/brodo/tests/data/` at tag v1.2.0, commit
+`e27fd49391aeae715a237ecd97826f23c1b042bd` (AGENTS.md S2), as the grids VTK's reading of
+the `.vtm` is held to.
+
 ## VTK and ParaView, read at a tag
 
 What was read, and for what (AGENTS.md S1, ADR-0002). Their code is neither copied nor

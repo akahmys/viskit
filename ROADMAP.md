@@ -68,7 +68,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   amended): `Blocks` adds views whose `GridView::regions` give the first view's leaves and
   tiles, and refuses another with `Error::Topology`, naming its array; the first array of
   each role is active.
-- **Next**: Stage 2's next item: VTK's reading of the `.vtm` held to brodo's values (T13).
+- **Done, last**: VTK's reading held to brodo's values (T13): brodo's two golden frozen
+  grids of v1.2.0, `f32` and `[f64; 3]` on one topology, leaves either side of a root's
+  boundary and a tile at each level, are written as one `.vtm` and read by VTK 9.7.2 with
+  every leaf voxel's and tile's value `GridView::get` gives, by bits, at the place and size
+  in index space ADR-0018 sets. Stage 2's exit is met.
+- **Next**: Stage 2's retrospective and refactoring (PLANNING.md §7).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -146,7 +151,7 @@ Opened by the owner on 2026-11-10, its prerequisite met by brodo 1.2.0's
 - [x] `viskit-brodo`: a `GridView` to a `MultiBlock` of `ImageData` leaves and tiles, read
       without thawing, in index space (ADR-0018), written as `.vtm`
 - [x] Every field on one topology as an array of the same blocks (`Blocks`, ADR-0018)
-- [ ] A check that VTK's reading of the `.vtm` gives the voxel values brodo holds
+- [x] A check that VTK's reading of the `.vtm` gives the voxel values brodo holds
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 
 **Exit**: a grid of brodo's golden files written as `.vtm` and read back by VTK with every
