@@ -121,3 +121,22 @@ each file it writes declares, its byte order, header, compressor, arrays' format
 encoding and cells' type, a `.vtm`'s through each of its datasets, and fails unless they
 are what the file's name says. Writing the cells as `Int64`, the big-endian files
 little-endian, and the appended raw files base64 each made it fail.
+
+## Amendment (2026-11-10)
+
+The gate on GitHub Actions had skipped the Oracle-tier tests, so the formats were held
+only by the owner's run before a push, an unresolved problem ROADMAP.md §1 carried from
+stage 0. Measured on 2026-11-10 in a headless Linux container: `uv pip install
+vtk==9.7.2` installed VTK 9.7.2 into a `uv venv --python 3.13`, `vtk_oracle.py --check`
+reported it, and the 16 Oracle-tier tests passed in 47 s, after `import vtk` found
+`libGL`, `libXrender` and `libX11`. The owner chose, when asked on 2026-11-10, that the
+gate runs them on GitHub Actions too:
+
+- `audit.yml` installs those three libraries by `apt-get`, `uv` 0.11.32 from its release
+  archive, checked against the SHA-256 its release states, and VTK's Python into
+  `out/vtk-venv` at the version `vtk_oracle.py` names, as TESTING.md §3 does.
+- The gate no longer skips the step on GitHub Actions: a missing `out/vtk-venv`, or a VTK
+  other than the script's, fails it there as on the owner's machine.
+
+The run on the owner's machine before a push is still the one a change lands on; GitHub
+Actions now checks the formats after it.

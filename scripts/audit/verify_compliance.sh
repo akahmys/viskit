@@ -267,13 +267,12 @@ elif out=$(cargo test --workspace --all-features --quiet 2>&1); then
         | awk '{s += $4} END {print s + 0}') tests)"
 else echo "$out" | grep -E "^test .* FAILED|^error|panicked" | head -20; fail "cargo test"; fi
 
-# VTK reads back every file a writer makes (TESTING.md T13): on the owner's machine the
-# oracle must be installed at the version its script names; GitHub Actions has no VTK, and
-# the run before a push is the one a change lands on (ADR-0010).
+# VTK reads back every file a writer makes (TESTING.md T13): the oracle must be installed at
+# the version its script names, on the owner's machine and on GitHub Actions alike, where
+# `audit.yml` installs it (ADR-0010).
 echo "[T13] The Oracle-tier tests, VTK reading back what viskit writes..."
 VTK_PY=out/vtk-venv/bin/python
 if empty; then :
-elif [ $REMOTE -eq 1 ]; then echo "  SKIPPED on GitHub Actions: VTK's Python is on the owner's machine"
 elif [ ! -x "$VTK_PY" ]; then fail "no $VTK_PY: install VTK's Python as TESTING.md §3 says"
 elif ! version=$("$VTK_PY" -I scripts/audit/vtk_oracle.py --check 2>&1); then fail "$version"
 elif out=$(cargo test --workspace --all-features --quiet -- --ignored oracle_ 2>&1); then

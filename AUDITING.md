@@ -54,7 +54,7 @@ grep -E '^echo "\[' scripts/audit/verify_compliance.sh
 | `scripts/hooks/provenance_guard.py --check`: the local list of forbidden sources, viskit's or else brodo's, exists and names a project | S1 |
 | hooks installed; betterleaks the version `audit.yml` installs, and over the tree and the history, personal rules, `scripts/audit/paths.py` (also: each of `OUTPUT_DIRS` and `FUZZ_DIRS` git-ignored and in betterleaks' allow-list) | 14, L2 |
 | `cargo test --workspace --all-features`, a crate README's code among the doctests | TESTING.md §4; AGENTS.md, crate READMEs |
-| the Oracle-tier tests, `cargo test --workspace --all-features -- --ignored oracle_`, after `scripts/audit/vtk_oracle.py --check` finds `out/vtk-venv` holding the VTK it names; skipped on GitHub Actions (ADR-0010) | `docs/formats.md`, TESTING.md T13 |
+| the Oracle-tier tests, `cargo test --workspace --all-features -- --ignored oracle_`, after `scripts/audit/vtk_oracle.py --check` finds `out/vtk-venv` holding the VTK it names, which `audit.yml` installs on GitHub Actions (ADR-0010) | `docs/formats.md`, TESTING.md T13 |
 | `scripts/audit/tests.py`: every test, with every feature, of each member's library, binaries, tests and examples, and every doctest by its item, is in its `test-list.txt`, and every listed test exists | T2 |
 
 **Two traps the script guards against.** A path in `clippy.toml` that resolves to nothing
@@ -77,7 +77,9 @@ break the rule once and watch the step fail (TESTING.md T3).
 
 **On GitHub Actions** (`.github/workflows/audit.yml`, started by each push to `main` and by hand) the gate skips the
 local list of forbidden sources and the personal rules, which stay on the owner's machine,
-and says so; the gate on that machine before every push runs them (brodo ADR-0034). The same
+and says so; the gate on that machine before every push runs them (brodo ADR-0034). It
+installs VTK's Python, at the version `vtk_oracle.py` names, so the Oracle-tier tests run
+there too (ADR-0010). The same
 workflow runs the gate's tests on macOS and Windows, where the rest of the gate, which does
 not depend on the platform, is not run.
 

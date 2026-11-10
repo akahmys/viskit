@@ -96,9 +96,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `.vti` whose extent does not start at 0, or whose direction is not the identity, is
   refused as docs/formats.md §7 states, a limit the owner chose on 2026-11-10 to keep
   until a use asks for more.
+- **Done, last**: the oracle on GitHub Actions (ADR-0010, amended): `audit.yml` installs
+  VTK's Python at the version `vtk_oracle.py` names, and the gate no longer skips the
+  Oracle-tier tests there. The gate's T13 step, run as on GitHub Actions on 2026-11-10,
+  failed without `out/vtk-venv` and passed its 16 tests with VTK 9.7.2 installed.
 - **Next**: the next stage, when a use starts it (§2).
-- **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
-  the owner's run before a push. The gate's first run there, on commit 9a2d12e on
+- **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
   collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
