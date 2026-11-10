@@ -88,16 +88,21 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   on the owner's machine and every job on GitHub Actions, and carries the tag `v0.3.0`,
   released on GitHub on 2026-11-10 with its CHANGELOG.md section as notes, as the owner
   approved (TESTING.md V4).
+- **Done, last**: two of the problems left unresolved, read again on 2026-11-10. An empty
+  grid's offsets written with their leading 0, which VTK 9.7.2 reads without a warning, is
+  caught without VTK: kept by hand for an empty cell array alone, the writer failed
+  `every_grid_written_is_read_back_the_same` and
+  `every_polygonal_data_written_is_read_back_the_same`, the readers adding a second 0. A
+  `.vti` whose extent does not start at 0, or whose direction is not the identity, is
+  refused as docs/formats.md §7 states, a limit the owner chose on 2026-11-10 to keep
+  until a use asks for more.
 - **Next**: the next stage, when a use starts it (§2).
 - **Unresolved**: on GitHub Actions the oracle is skipped, so the formats are held only by
   the owner's run before a push. The gate's first run there, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
   collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
-  sends a report, is on; both set by the owner and read back from the API on 2026-11-07. VTK 9.7.2 reads an empty grid whose offsets keep the
-  leading 0 without a warning, so only the oracle tests of grids with cells hold that.
-  `ImageData` holds its dimensions, not an extent or a direction, so a `.vti` whose extent
-  does not start at 0, or whose direction is not the identity, is refused (ADR-0013). The
+  sends a report, is on; both set by the owner and read back from the API on 2026-11-07. The
   XML tree's count, 4096 bytes plus 32 for each byte of text, is measured on `roxmltree`
   0.21.2, not proven; the fuzzer's memory limit watches it.
 
