@@ -1,6 +1,6 @@
 # ADR-0013: `viskit-io` reads VTK's XML files under a limit the caller sets
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-07
 
 ## Context
@@ -83,3 +83,35 @@ The owner chose each point below, when asked on 2026-11-07.
 - A file VTK reads that viskit refuses, an LZMA one, a shifted or rotated image, a version
   2 file, is refused whole, never read in part.
 - The reader's internals, the XML tree included, stay private (ADR-0008).
+
+## Amendment (2026-11-11)
+
+Measured on 2026-11-10 and 2026-11-11 with `peak_alloc` 0.3.0, a counting allocator, on
+`roxmltree` 0.21.2: the tree's count did not hold every peak. Elements nested in one
+another took about 36 bytes for each byte of text, and nested and left open about 80;
+namespace declarations at every depth took more with each level, a text of 114 KB nested
+5000 deep allocating 59 MB, and one of 225 KB 20 000 deep still parsing after 500 s; and
+one element of 80 000 attributes, 790 KB, took 8.4 s to parse, the time growing with the
+square of their number. Each was in SECURITY.md's scope: a file under any limit could make
+a reader spend memory or time out of all proportion to it. The files VTK 9.7.2 wrote nest
+at most 7 deep, and declare no namespace; a `.vtm` nests as deep as its tree.
+
+With namespaces refused, at most 64 elements nested and 64 attributes to an element, the
+peak over every kind of document measured, from a few bytes to about a megabyte, was at
+most 30.85 bytes for each byte of text beyond 4096, flat elements the most, and at most
+10 184 bytes beside 32 for each, 64 elements nested and left open the most.
+
+The owner chose, when asked on 2026-11-11, to fix it in private, the repository made
+private while the fix is made (SECURITY.md), and:
+
+- Before parsing, a reader walks the text and refuses, by `Error::Xml` naming it, a start
+  tag holding `xmlns` outside its attributes' values, which declares a namespace;
+  elements nested more than 64 deep, the root counted; and an element of more than 64
+  attributes, counted by the `=` outside their values. Comments, CDATA sections,
+  processing instructions and declarations are skipped; at one left open the walk stops,
+  the parser refusing it.
+- The tree is counted as 16384 bytes plus 32 for each byte of its text.
+- A test, alone in its binary with `peak_alloc` as its allocator, a dev-dependency of
+  `viskit-io` the owner approved, measures the peak `roxmltree` reaches on every kind of
+  document above and every golden file, and fails if one passes the count, so that a
+  version of `roxmltree` that takes more fails the gate.

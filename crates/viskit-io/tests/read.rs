@@ -319,7 +319,7 @@ fn the_xml_tree_is_counted_against_the_limit() {
     let length = u64::try_from(file.len()).expect("small");
     let read = read_vti(&file[..], &ReadOptions::new(2 * length));
     assert!(matches!(read, Err(Error::Limit { .. })), "{read:?}");
-    assert!(read_vti(&file[..], &ReadOptions::new(4096 + 33 * length + 64)).is_ok());
+    assert!(read_vti(&file[..], &ReadOptions::new(16384 + 33 * length + 64)).is_ok());
 }
 
 #[test]

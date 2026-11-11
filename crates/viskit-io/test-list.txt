@@ -10,7 +10,12 @@ lib viskit_io read::block::tests::base64_decoded_is_counted_as_3_bytes_for_each_
 lib viskit_io read::block::tests::base64_headers_are_padded_apart_from_the_pieces
 lib viskit_io read::block::tests::pieces_of_no_bytes_are_refused_even_for_no_values
 lib viskit_io read::tests::a_file_without_appended_data_is_kept_whole
+lib viskit_io read::tests::a_namespace_declaration_is_refused_and_xmlns_in_a_value_parsed
+lib viskit_io read::tests::a_quoted_close_does_not_end_a_tag
+lib viskit_io read::tests::an_element_of_64_attributes_is_parsed_and_of_65_refused
 lib viskit_io read::tests::appended_data_must_start_with_an_underscore
+lib viskit_io read::tests::comments_cdata_instructions_and_declarations_are_skipped_to_their_close
+lib viskit_io read::tests::elements_nested_64_deep_are_parsed_and_65_refused
 lib viskit_io read::tests::the_appended_data_is_cut_from_the_underscore_to_the_last_close
 lib viskit_io read::tests::the_budget_refuses_what_passes_the_limit
 lib viskit_io read::vti::tests::a_shifted_extent_a_partial_piece_or_a_rotation_is_refused
@@ -76,5 +81,7 @@ test read one_limit_holds_the_vtm_file_and_its_datasets_together
 test read the_input_is_counted_against_the_limit
 test read the_limit_is_what_the_options_were_made_with
 test read the_xml_tree_is_counted_against_the_limit
+test tree the_tree_is_never_more_than_the_bytes_a_reader_counts_it_as
+test tree what_roxmltree_spends_out_of_proportion_on_is_refused_before_parsing
 test vtm datasets_are_numbered_in_a_walk_of_the_tree
 test vtm each_dataset_is_compressed_as_the_options_say

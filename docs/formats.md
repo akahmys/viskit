@@ -194,13 +194,15 @@ of their name active, as VTK does.
   the last piece's, and a piece that decompresses to another size is refused.
 
 **Under the limit.** `ReadOptions::new(limit)` sets the most bytes a read may make from the
-file: the input it reads, the XML tree, counted as 4096 bytes plus 32 for each byte of its
+file: the input it reads, the XML tree, counted as 16384 bytes plus 32 for each byte of its
 text, and each block decoded or decompressed and each array's values, each counted before
 it is made from the size the file declares. A read that would pass it stops with
 `Error::Limit`.
 
 **Refused**, each by an error naming it (CODING.md Rule 21): a file that is not XML or
-not UTF-8; a DTD; a `type`, `version`, `byte_order`, `header_type`, `compressor`
+not UTF-8; a DTD; before parsing, a start tag holding `xmlns` outside its attributes'
+values, a namespace declaration, elements nested more than 64 deep, the root counted, and
+an element of more than 64 attributes (ADR-0013); a `type`, `version`, `byte_order`, `header_type`, `compressor`
 (`vtkLZMADataCompressor` among them), `format` or `encoding` not listed above; an element
 or a `DataArray` attribute not listed above, an `InformationKey` other than the skipped
 one included; an array whose values are too few or too many for its tuples, or that does

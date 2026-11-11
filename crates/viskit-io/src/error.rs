@@ -52,7 +52,9 @@ pub enum Error {
     /// The file, its appended data cut out, is not UTF-8.
     #[error("the file is not UTF-8")]
     NotUtf8,
-    /// The file, its appended data cut out, is not well-formed XML, or holds a DTD.
+    /// The file, its appended data cut out, is not well-formed XML, or holds a DTD, a
+    /// namespace declaration, elements nested too deep or an element of too many
+    /// attributes (docs/formats.md §7).
     #[error("the file is not XML a reader takes: {0}")]
     Xml(String),
     /// The file holds what docs/formats.md §7 does not read: an element, an attribute or an

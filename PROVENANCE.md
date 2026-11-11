@@ -68,7 +68,7 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-io/src/vtu.rs` | VTK-FF and files VTK 9.7.2 wrote, for the elements of `.vtu` |
 | `crates/viskit-io/src/vtp.rs` | VTK-FF and files VTK 9.7.2 wrote, for the elements of `.vtp` and their order; VTK 9.7.2's Python, run on 2026-11-07, for the order it numbers polygonal cells in |
 | `crates/viskit-io/src/vti.rs` | VTK-FF and files VTK 9.7.2 wrote, for the attributes of `.vti`'s `ImageData` and `Piece` |
-| `crates/viskit-io/src/read/mod.rs` | VTK's `vtkXMLReader.cxx` and `vtkXMLDataParser.cxx` at v9.7.2, and files VTK 9.7.2 wrote, for the `VTKFile` attributes a reader accepts and where appended data starts and ends (docs/formats.md §7); `roxmltree` 0.21.2, measured on 2026-11-07, for the memory its tree takes (ADR-0013) |
+| `crates/viskit-io/src/read/mod.rs` | VTK's `vtkXMLReader.cxx` and `vtkXMLDataParser.cxx` at v9.7.2, and files VTK 9.7.2 wrote, for the `VTKFile` attributes a reader accepts and where appended data starts and ends (docs/formats.md §7); `roxmltree` 0.21.2, measured on 2026-11-07 and 2026-11-11, for the memory and time its tree takes and what is refused before parsing (ADR-0013) |
 | `crates/viskit-io/src/read/tree.rs` | nothing else |
 | `crates/viskit-io/src/read/block.rs` | VTK's `vtkXMLDataParser.cxx` and the compressors listed above at v9.7.2, for the headers of a block; files VTK 9.7.2 wrote, for how a binary or base64 block's header and pieces are encoded apart (docs/formats.md §7) |
 | `crates/viskit-io/src/read/array.rs` | VTK-FF, for the `DataArray` attributes and the three formats; files VTK 9.7.2 wrote, for the `InformationKey` elements it adds (docs/formats.md §7) |

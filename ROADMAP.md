@@ -100,14 +100,28 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   VTK's Python at the version `vtk_oracle.py` names, and the gate no longer skips the
   Oracle-tier tests there. The gate's T13 step, run as on GitHub Actions on 2026-11-10,
   failed without `out/vtk-venv` and passed its 16 tests with VTK 9.7.2 installed.
-- **Next**: the next stage, when a use starts it (§2).
+- **Done, last**: what made `roxmltree` 0.21.2 spend memory or time out of all proportion
+  to a file, under any limit, is refused before parsing (ADR-0013, amended), in private as
+  SECURITY.md asks, the repository made private by the owner: a namespace declaration,
+  elements nested more than 64 deep, an element of more than 64 attributes. The tree is
+  counted as 16384 bytes plus 32 for each byte of its text, and
+  `the_tree_is_never_more_than_the_bytes_a_reader_counts_it_as` measures `roxmltree`'s
+  peak by `peak_alloc`, a dev-dependency, against it on every kind of document and golden
+  file, failing with the count at 4096; refused, the inputs that had taken 59 MB from
+  114 KB and 8.4 s from 790 KB fail with `Error::Xml` before parsing.
+- **Next**: 0.3.1, a PATCH of 0.3.0 with the fix (SECURITY.md): its CHANGELOG.md section,
+  the gate on the owner's machine, the release, then the advisory published and the
+  repository public again, as the owner chooses. Then the next stage, when a use starts it
+  (§2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
   collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
   sends a report, is on; both set by the owner and read back from the API on 2026-11-07. The
-  XML tree's count, 4096 bytes plus 32 for each byte of text, is measured on `roxmltree`
-  0.21.2, not proven; the fuzzer's memory limit watches it.
+  XML tree's count is measured on `roxmltree` 0.21.2, not proven; a test measures it again
+  on each run, and the fuzzer's memory limit watches it. The gate's run of this unit is
+  not yet made on the owner's machine: this session has no betterleaks, personal rules or
+  list of forbidden sources, and could not push.
 
 ## 2. Stages
 

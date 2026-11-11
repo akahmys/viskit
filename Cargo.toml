@@ -30,6 +30,8 @@ base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # The least version giving `GridView::regions` (ADR-0016); without `mmap`, which a user
 # who maps cache files turns on in their own dependency on brodo.
 brodo = { version = "1.2", default-features = false }
+# A counting allocator, for the test of the XML tree's bound alone (ADR-0013).
+peak_alloc = "0.3.0"
 
 # Every member declares `[lints] workspace = true`; the audit fails one that does not.
 # Changing a level here is changing a rule (AGENTS.md, "Changing the rules").

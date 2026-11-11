@@ -18,5 +18,8 @@ roxmltree.workspace = true
 base64.workspace = true
 viskit-core.workspace = true
 
+[dev-dependencies]
+peak_alloc.workspace = true
+
 [lints]
 workspace = true
