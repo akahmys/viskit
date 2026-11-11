@@ -4,6 +4,19 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 0.3.1 (2026-11-11)
+
+Fixes 0.3.0's readers, which a file could make spend memory or time out of all
+proportion to it, under any limit (SECURITY.md). The API is unchanged. The minimum Rust
+version stays 1.98 (ADR-0005).
+
+- `viskit-io`: before parsing, a reader refuses by `Error::Xml` a namespace declaration,
+  elements nested more than 64 deep and an element of more than 64 attributes. The XML
+  tree is counted against the limit as 16384 bytes plus 32 for each byte of its text, not
+  4096 plus 32 (docs/formats.md §7, ADR-0013).
+- Breaking, for files alone: a `.vtm` whose blocks nest so deep that its elements pass 64,
+  which 0.3.0 read, is refused. VTK 9.7.2 writes none of the rest.
+
 ## 0.3.0 (2026-11-10)
 
 Closes stage 2, brodo's grids (ROADMAP.md §2). Nothing breaks a user. The minimum Rust

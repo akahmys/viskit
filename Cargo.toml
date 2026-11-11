@@ -6,7 +6,7 @@ exclude = ["spikes", "fuzz"]
 resolver = "3"
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT OR Apache-2.0"
@@ -18,9 +18,9 @@ publish = ["crates-io"]
 # `name.workspace = true` (CODING.md Rule 20). A crate of the workspace is declared by
 # path and by the workspace's version (TESTING.md V8).
 [workspace.dependencies]
-viskit-core = { path = "crates/viskit-core", version = "0.3.0" }
-viskit-io = { path = "crates/viskit-io", version = "0.3.0" }
-viskit-brodo = { path = "crates/viskit-brodo", version = "0.3.0" }
+viskit-core = { path = "crates/viskit-core", version = "0.3.1" }
+viskit-io = { path = "crates/viskit-io", version = "0.3.1" }
+viskit-brodo = { path = "crates/viskit-brodo", version = "0.3.1" }
 thiserror = "2.0.21"
 miniz_oxide = "0.9.1"
 lz4_flex = { version = "0.14.0", default-features = false, features = ["alloc", "safe-encode", "safe-decode"] }
