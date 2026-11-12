@@ -20,8 +20,10 @@ cargo run --release --manifest-path spikes/q008-drawing/Cargo.toml -- out/spike-
 out/vtk-venv/bin/python -I spikes/q008-drawing/vtk_compare.py out/spike-q008/metal
 ```
 
-On Linux, in Docker's `rust:1.98.1-bookworm` image with Debian 12's
-`mesa-vulkan-drivers` 22.3.6, run with `WGPU_BACKEND=vulkan`, twice, in two processes.
+On Linux, run with `WGPU_BACKEND=vulkan`, twice, in two processes: on arm64 in Docker's
+`rust:1.98.1-bookworm` image with Debian 12's `mesa-vulkan-drivers` 22.3.6; on x86_64 on
+GitHub Actions' `ubuntu-24.04` runner with Ubuntu's `mesa-vulkan-drivers`
+25.2.8-0ubuntu0.24.04.4, by a workflow started by hand, run 43311564093, then removed.
 
 What each measurement holds a drawing to is computed in f64, without drawing:
 
@@ -41,20 +43,19 @@ pixels, and VTK's drawing of it with each depth reversed (`1 - z`) differs from 
 
 ## Results, 2026-11-13
 
-| | Metal, Apple M5 (macOS) | lavapipe, llvmpipe Mesa 22.3.6, LLVM 15.0.6 (Linux arm64) | VTK 9.7.2 offscreen, same Mac |
-| :--- | :--- | :--- | :--- |
-| Pixels judged for coverage | 13107200 | 13107200 | 13107200 |
-| Coverage differing from f64 | 66, all within 1/256 px of an edge | 66, all within 1/256 px of an edge | 67, all within 1/256 px of an edge |
-| Colour channels off `round(255 w)` by 1 / by 2 or more | 63 / 0 of 81825 | 2 / 0 of 81825 | not measured |
-| Depth drawn by the farther | 0 of 10746 | 0 of 10746 | not measured |
-| Scene redrawn, bytes differing | 0 of 50 | 0 of 50, and the same bytes in a second process | — |
-| 512x512 scene against Metal's | — | the same bytes | the same bytes |
-| One draw with read-back | 1.38 ms | 9.3 ms | — |
-| Adapter set up | 137 ms | 12 ms | — |
+| | Metal, Apple M5 (macOS) | lavapipe, Mesa 22.3.6, LLVM 15.0.6 (Linux arm64) | lavapipe, Mesa 25.2.8, LLVM 20.1.2 (GitHub Actions, x86_64) | VTK 9.7.2 offscreen, same Mac |
+| :--- | :--- | :--- | :--- | :--- |
+| Pixels judged for coverage | 13107200 | 13107200 | 13107200 | 13107200 |
+| Coverage differing from f64 | 66, all within 1/256 px of an edge | 66, all within 1/256 px of an edge | 65, all within 1/256 px of an edge | 67, all within 1/256 px of an edge |
+| Colour channels off `round(255 w)` by 1 / by 2 or more | 63 / 0 of 81825 | 2 / 0 of 81825 | 2 / 0 of 81825 | not measured |
+| Depth drawn by the farther | 0 of 10746 | 0 of 10746 | 0 of 10746 | not measured |
+| Scene redrawn, bytes differing | 0 of 50 | 0 of 50, and the same bytes in a second process | 0 of 50, and the same bytes in a second process | — |
+| 512x512 scene against Metal's | — | the same bytes | the same bytes (SHA-256) | the same bytes |
+| One draw with read-back | 1.38 ms | 9.3 ms | 68 ms and 65 ms | — |
+| Adapter set up | 137 ms | 12 ms | 4127 ms first, 43 ms second | — |
 
-Not measured: lavapipe on x86_64, the architecture of GitHub Actions' Linux runners. Under
-Docker's QEMU emulation of `linux/amd64` on this Mac, `rustc -vV` died of SIGSEGV before
-the spike was built. Nor the Mesa version an Ubuntu runner installs.
+Under Docker's QEMU emulation of `linux/amd64` on the Mac, `rustc -vV` died of SIGSEGV
+before the spike was built, so x86_64 was measured on GitHub Actions instead.
 
 ## What it shows
 
@@ -67,5 +68,7 @@ the spike was built. Nor the Mesa version an Ubuntu runner installs.
 - VTK on the same GPU drew the scene with the same bytes as wgpu: on this machine it adds
   no information that the f64 computation does not already give, and it needs a GPU and
   VTK where it runs.
-- lavapipe drew every image byte for byte as Metal did, the same on every run and in every
-  process, at about 7 times Metal's time; a test's scene of this size costs about 10 ms.
+- lavapipe drew every image byte for byte as Metal did, on arm64 and on x86_64, with Mesa
+  22.3.6 and 25.2.8, the same on every run and in every process. A draw of this scene took
+  about 9 ms on the Mac's arm64 container and about 65 ms on the GitHub Actions runner; the
+  runner's first adapter took 4.1 s to set up, the second 43 ms.

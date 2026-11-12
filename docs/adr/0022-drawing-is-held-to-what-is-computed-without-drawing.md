@@ -12,19 +12,20 @@ where the Image tier runs without a GPU, as GitHub Actions' runners have none.
 
 The spike, `spikes/q008-drawing/` and its
 [report](../../spikes/q008-drawing/REPORT.md), drew triangles headless with wgpu 30.0.2
-on 2026-11-13: on Metal (Apple M5), on lavapipe (Mesa 22.3.6, Linux arm64, through
-wgpu's Vulkan backend), and with VTK 9.7.2 offscreen on the same Mac. Against coverage,
+on 2026-11-13: on Metal (Apple M5); on lavapipe through wgpu's Vulkan backend, Mesa 22.3.6
+on Linux arm64 and Mesa 25.2.8 on GitHub Actions' x86_64 `ubuntu-24.04` runner; and with
+VTK 9.7.2 offscreen on the same Mac. Against coverage,
 colour and depth computed in f64 at pixel centres:
 
-- coverage differed in 66, 66 and 67 of 13107200 pixels, every one within 1/256 px of an
+- coverage differed in 66, 66, 65 and 67 of 13107200 pixels, every one within 1/256 px of an
   edge, and nowhere beyond;
 - interpolated colour was within 1 of `round(255 w)` on both wgpu adapters; depth was
   exact;
 - a 512x512 scene of 2000 triangles was drawn with the same bytes on every run, in two
-  processes, and by Metal, lavapipe and VTK alike.
+  processes, and by Metal, both lavapipes and VTK alike.
 
-lavapipe drew it in 9.3 ms, Metal in 1.38 ms. lavapipe on x86_64, GitHub Actions' Linux
-runners' architecture, was not measured: emulated on the Mac, `rustc` died before building.
+Metal drew it in 1.38 ms, lavapipe in 9.3 ms on the Mac's arm64 container and about 65 ms
+on the runner.
 
 ## Decision
 
@@ -39,14 +40,13 @@ Proposed, each point to be answered by the owner:
    gave the same bytes as wgpu, adding nothing the f64 computation does not.
 2. **Q-009.** The Image tier runs on lavapipe through wgpu's Vulkan backend where no GPU is,
    GitHub Actions' Linux runner among them, on the Mesa its system installs; it is not
-   skipped. Before this is accepted, the spike is run once on that runner, x86_64, as only
-   arm64 was measured.
+   skipped.
 
 ## Consequences
 
 Accepted, TESTING.md's Image tier is amended to name both the computed values and the
 golden images, with the band and the tolerance above (a change to a rule, AGENTS.md); the
 gate's workflow installs Mesa's Vulkan drivers; `viskit-render` depends on wgpu, approved
-with it (CODING.md Rule 20). Point 2 is measured on GitHub Actions by
-`.github/workflows/spike-q009.yml`, started by hand only, which the owner approved on
-2026-11-13; it is removed once its run is read and recorded here.
+with it (CODING.md Rule 20). Point 2 was measured on GitHub Actions by a workflow
+started by hand, `.github/workflows/spike-q009.yml`, approved by the owner on 2026-11-13,
+whose run 43311564093 passed and was recorded in the report; the workflow was then removed.
