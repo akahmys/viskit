@@ -262,8 +262,9 @@ design it would follow:
 - A **mapper** turns a dataset into GPU buffers, applying a colour map to the active
   scalars; a **scene** holds actors (a mapped dataset, a material, a transform), a camera
   and lights; a **renderer** draws a scene to a surface or an image.
-- Headless drawing to an image is supported from the start, so that drawing is tested by
-  comparing images.
+- Headless drawing to an image is supported from the start, so that drawing can be tested
+  without a window. What shows a drawing right is Q-008, and where it runs without a GPU
+  Q-009 (ROADMAP.md §3).
 - A sparse volume is drawn by ray marching its tree on the GPU, as brodo's held viewer
   `piatto` is designed (brodo's ARCHITECTURE.md, section 6.2), rather than by expanding it.
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the

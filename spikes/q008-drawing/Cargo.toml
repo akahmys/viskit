@@ -1,0 +1,14 @@
+[package]
+name = "q008-drawing"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A throwaway spike (PLANNING.md §3), outside the workspace: what shows a drawing right
+# (Q-008), and whether a software adapter draws the same pixels (Q-009).
+[dependencies]
+wgpu = "30.0.2"
+pollster = "1.0.1"
+
+[workspace]
+members = ["."]

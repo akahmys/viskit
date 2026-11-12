@@ -1,0 +1,33 @@
+# One run of the spike `spikes/q008-drawing/` on GitHub Actions' x86_64 Linux runner, on
+# lavapipe through wgpu's Vulkan backend, for Q-009 (ADR-0022). Started by hand only, never
+# by a push or a pull request. Removed once its run is read and recorded.
+name: spike-q009
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lavapipe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain, and Mesa's Vulkan drivers as the runner's system installs them
+        run: |
+          rustup toolchain install
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libvulkan1
+          uname -m
+          dpkg -l mesa-vulkan-drivers | tail -1
+      - name: The spike, twice, in two processes
+        env:
+          WGPU_BACKEND: vulkan
+        run: |
+          cargo build --release --manifest-path spikes/q008-drawing/Cargo.toml
+          for i in 1 2; do spikes/q008-drawing/target/release/q008-drawing "out/spike-q008/run-$i"; done
+          cmp out/spike-q008/run-1/scene_512.rgba out/spike-q008/run-2/scene_512.rgba && echo "two processes: same bytes"
+          # The 512x512 scene's SHA-256 on Metal (Apple M5) and on lavapipe (Linux arm64),
+          # 2026-11-13 (spikes/q008-drawing/REPORT.md).
+          echo "feb98a8279b575483cb3b57831e17e1db927500c060f001920748b65ca89edd6  out/spike-q008/run-1/scene_512.rgba" | sha256sum -c -

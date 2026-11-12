@@ -115,17 +115,24 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   owner's machine and every job on GitHub Actions, the oracle's 16 tests among them, and
   carries the tag `v0.3.1`, released on GitHub on 2026-11-13 with its CHANGELOG.md
   section as notes, as the owner asked (TESTING.md V4).
-- **Next**: the advisory published and the repository public again, as the owner
-  chooses; then the next stage, when a use starts it (§2).
+- **Done, last**: Stage 3, drawing, opened by the owner on 2026-11-13, the repository
+  staying private until the owner chooses. Its open questions, Q-008 and Q-009 (§3), were
+  measured by the spike `spikes/q008-drawing/` the owner asked for, on wgpu 30.0.2: on
+  Metal, on lavapipe (Linux arm64) and by VTK 9.7.2 offscreen, every pixel placed
+  differently from coverage computed in f64 lay within 1/256 px of an edge, colour was
+  within 1, depth exact, and one 512x512 scene was the same bytes on every run and on all
+  three. ADR-0022, built on it, is proposed.
+- **Next**: the spike run once on GitHub Actions' x86_64 Linux runner by
+  `.github/workflows/spike-q009.yml`, approved by the owner on 2026-11-13, its run read and
+  recorded, the workflow removed; then the owner answers ADR-0022's two points.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
   collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
   sends a report, is on; both set by the owner and read back from the API on 2026-11-07. The
   XML tree's count is measured on `roxmltree` 0.21.2, not proven; a test measures it again
-  on each run, and the fuzzer's memory limit watches it. The gate's run of this unit is
-  not yet made on the owner's machine: this session has no betterleaks, personal rules or
-  list of forbidden sources, and could not push.
+  on each run, and the fuzzer's memory limit watches it. lavapipe on x86_64 is not measured: under
+  Docker's emulation of `linux/amd64` on the owner's Mac, `rustc -vV` died of SIGSEGV.
 
 ## 2. Stages
 
@@ -207,6 +214,9 @@ value the same.
 **Trigger**: a user asks for a viewer or for drawing to embed, or grids too large for
 ParaView must be looked at.
 
+Opened by the owner on 2026-11-13.
+
+- [ ] Q-008 and Q-009 answered (§3), by a spike
 - [ ] `viskit-render`, headless first: `PolyData` drawn to an image, tested against
       golden images (TESTING.md §1, Image tier)
 - [ ] A slice of an `ImageData` or a sparse volume, coloured by a colour map
@@ -248,7 +258,10 @@ burden; or an interactive viewer needs it.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-None.
+| Id | Question | Leaning |
+| :--- | :--- | :--- |
+| Q-008 | What shows that drawing is right. A golden image drawn by viskit shows only that the drawing has not changed (TESTING.md §1, Image tier); the candidates are a golden image looked at once by eye (T8) and then held, VTK's own offscreen drawing of the same scene, and what can be computed without drawing: the pixels a triangle covers, the colour at a known point. | coverage and colours computed, golden images held after T8; measured by `spikes/q008-drawing/` on 2026-11-13; ADR-0022 proposed |
+| Q-009 | Where the Image tier runs without a GPU. GitHub Actions' runners have none; the candidates are a software adapter (Mesa's lavapipe, through wgpu's Vulkan backend) and skipping the tier there, as the oracle once was (ADR-0010). Whether a software adapter draws the same pixels on every run, and how fast, is not measured. | lavapipe, the same bytes as Metal on arm64; x86_64 not measured; ADR-0022 proposed |
 
 Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
 `f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
