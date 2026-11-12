@@ -79,7 +79,8 @@ break the rule once and watch the step fail (TESTING.md T3).
 local list of forbidden sources and the personal rules, which stay on the owner's machine,
 and says so; the gate on that machine before every push runs them (brodo ADR-0034). It
 installs VTK's Python, at the version `vtk_oracle.py` names, so the Oracle-tier tests run
-there too (ADR-0010). The same
+there too (ADR-0010), and Mesa's Vulkan drivers, so the Image-tier tests draw on lavapipe
+there (ADR-0022). The same
 workflow runs the gate's tests on macOS and Windows, where the rest of the gate, which does
 not depend on the platform, is not run.
 

@@ -1,6 +1,6 @@
 # ADR-0022: Drawing is held to what is computed without drawing, on a software adapter where no GPU is
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-13
 
 ## Context
@@ -29,7 +29,7 @@ on the runner.
 
 ## Decision
 
-Proposed, each point to be answered by the owner:
+The owner accepted both points on 2026-11-13.
 
 1. **Q-008.** A drawing is held, in a test, to what is computed in f64 without drawing:
    which pixel centres a primitive covers, the colour its barycentric weights give at the
@@ -44,9 +44,12 @@ Proposed, each point to be answered by the owner:
 
 ## Consequences
 
-Accepted, TESTING.md's Image tier is amended to name both the computed values and the
-golden images, with the band and the tolerance above (a change to a rule, AGENTS.md); the
-gate's workflow installs Mesa's Vulkan drivers; `viskit-render` depends on wgpu, approved
-with it (CODING.md Rule 20). Point 2 was measured on GitHub Actions by a workflow
+TESTING.md's Image tier names both the computed values and the golden images, with the band
+and the tolerance above (a change to a rule, AGENTS.md); `audit.yml` installs Mesa's Vulkan
+drivers on the gate's runner. The owner approved wgpu, at 30, as `viskit-render`'s
+dependency on 2026-11-13 (CODING.md Rule 20); it is added with the crate. No Image-tier
+test exists yet, so the rule is shown to fire with the first one (TESTING.md T3). Whether
+the macOS and Windows runners, which run the gate's tests too, offer wgpu an adapter is not
+measured. Point 2 was measured on GitHub Actions by a workflow
 started by hand, `.github/workflows/spike-q009.yml`, approved by the owner on 2026-11-13,
 whose run 43311564093 passed and was recorded in the report; the workflow was then removed.

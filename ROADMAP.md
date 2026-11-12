@@ -122,15 +122,23 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   by hand, approved by the owner, run 43311564093, then removed) and by VTK 9.7.2
   offscreen, every pixel placed differently from coverage computed in f64 lay within
   1/256 px of an edge, colour was within 1, depth exact, and one 512x512 scene was the
-  same bytes on every run and on all four. ADR-0022, built on it, is proposed.
-- **Next**: the owner answers ADR-0022's two points.
+  same bytes on every run and on all four.
+- **Done, last**: Q-008 and Q-009 answered (ADR-0022, accepted by the owner on 2026-11-13):
+  TESTING.md's Image tier holds a drawing to coverage, colour and depth computed in f64,
+  a pixel within 1/256 px of an edge not judged and a channel 1 off allowed, and to golden
+  images looked at by eye; it runs on lavapipe where no GPU is, `audit.yml` installing
+  Mesa's Vulkan drivers. The owner approved wgpu 30 as `viskit-render`'s dependency.
+- **Next**: `viskit-render`, headless: a `PolyData` drawn to an image, held to the Image
+  tier, its first test shown to fail (TESTING.md T3) on the Mac and on the gate's runner.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
   collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
   sends a report, is on; both set by the owner and read back from the API on 2026-11-07. The
   XML tree's count is measured on `roxmltree` 0.21.2, not proven; a test measures it again
-  on each run, and the fuzzer's memory limit watches it.
+  on each run, and the fuzzer's memory limit watches it. Whether the macOS and Windows
+  runners, which run the gate's tests, offer wgpu an adapter is not measured; the first
+  Image-tier test's run there shows it.
 
 ## 2. Stages
 
@@ -214,7 +222,8 @@ ParaView must be looked at.
 
 Opened by the owner on 2026-11-13.
 
-- [ ] Q-008 and Q-009 answered (§3), by a spike
+- [x] Q-008 and Q-009 answered (§3), by a spike: drawing held to what is computed without
+      drawing, on lavapipe where no GPU is (ADR-0022)
 - [ ] `viskit-render`, headless first: `PolyData` drawn to an image, tested against
       golden images (TESTING.md §1, Image tier)
 - [ ] A slice of an `ImageData` or a sparse volume, coloured by a colour map
@@ -256,17 +265,15 @@ burden; or an interactive viewer needs it.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-| Id | Question | Leaning |
-| :--- | :--- | :--- |
-| Q-008 | What shows that drawing is right. A golden image drawn by viskit shows only that the drawing has not changed (TESTING.md §1, Image tier); the candidates are a golden image looked at once by eye (T8) and then held, VTK's own offscreen drawing of the same scene, and what can be computed without drawing: the pixels a triangle covers, the colour at a known point. | coverage and colours computed, golden images held after T8; measured by `spikes/q008-drawing/` on 2026-11-13; ADR-0022 proposed |
-| Q-009 | Where the Image tier runs without a GPU. GitHub Actions' runners have none; the candidates are a software adapter (Mesa's lavapipe, through wgpu's Vulkan backend) and skipping the tier there, as the oracle once was (ADR-0010). Whether a software adapter draws the same pixels on every run, and how fast, is not measured. | lavapipe, the same bytes as Metal on arm64 and x86_64; ADR-0022 proposed |
+None.
 
 Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
 `f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
 the minimum Rust version 1.98 (ADR-0005); Q-004, linear cells until a use needs more
 (ADR-0006); Q-005, MIT OR Apache-2.0 (ADR-0007); Q-006, `viskit-io` reading into viskit's
 types only (ADR-0008); Q-007, a brodo grid converted to VTK's kinds, not held as a dataset
-until drawing needs one (ADR-0017).
+until drawing needs one (ADR-0017); Q-008 and Q-009, drawing held to what is computed
+without drawing, on lavapipe where no GPU is (ADR-0022).
 
 ## 4. Requests
 
