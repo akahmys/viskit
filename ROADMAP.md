@@ -111,12 +111,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   114 KB and 8.4 s from 790 KB fail with `Error::Xml` before parsing.
 - **Done, last**: 0.3.1, a PATCH of 0.3.0 with the fix (TESTING.md V2, SECURITY.md): the
   workspace takes it, and CHANGELOG.md's section states the fix and the one file it
-  breaks, a `.vtm` nested past 64 elements. Not yet tagged or released.
-- **Next**: the gate on the owner's machine over the four commits not pushed, made in a
-  session that could not push once the repository was private; the push, its run on
-  GitHub Actions read, the oracle's first there among it (ADR-0010, ADR-0019); the tag
-  `v0.3.1` and its release (V4); then the advisory published and the repository public
-  again, as the owner chooses. Then the next stage, when a use starts it (§2).
+  breaks, a `.vtm` nested past 64 elements. Its commit 12e7ce6 passed the gate on the
+  owner's machine and every job on GitHub Actions, the oracle's 16 tests among them, and
+  carries the tag `v0.3.1`, released on GitHub on 2026-11-13 with its CHANGELOG.md
+  section as notes, as the owner asked (TESTING.md V4).
+- **Next**: the advisory published and the repository public again, as the owner
+  chooses; then the next stage, when a use starts it (§2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
