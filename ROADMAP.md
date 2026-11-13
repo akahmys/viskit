@@ -149,9 +149,10 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   collaborators only (AGENTS.md S5), and private vulnerability reporting, where SECURITY.md
   sends a report, is on; both set by the owner and read back from the API on 2026-11-07. The
   XML tree's count is measured on `roxmltree` 0.21.2, not proven; a test measures it again
-  on each run, and the fuzzer's memory limit watches it. Whether the macOS and Windows
-  runners, which run the gate's tests, offer wgpu an adapter, and whether lavapipe on the
-  gate's runner draws the Image-tier test as Metal does, is shown by this unit's run.
+  on each run, and the fuzzer's memory limit watches it. The Image-tier test passed on
+  every job of run 43349351584, on commit ca18caf on 2026-11-13: the gate's Linux runner
+  drawing on Mesa's drivers, the one adapter it has, and the macOS and Windows runners on
+  the adapters wgpu chose there; which adapter each was, the run does not print.
 
 ## 2. Stages
 
