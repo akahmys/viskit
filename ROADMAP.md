@@ -141,12 +141,15 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   missed, on 2026-11-13. VTK
   9.7.2's `WorldToView` gives the camera's projection to within 2.3e-16, and one scene was
   looked at by eye (T8).
-- **Done, last**: golden images (ADR-0024, the owner choosing `png` 0.18 and accepting the
-  rest on 2026-11-13): the computed check's five scenes, drawn 256x256 on Metal, written
+- **Done, last**: golden images (ADR-0024, accepted by the owner on 2026-11-13, PNG files
+  written and read by the test itself on `miniz_oxide`, no dependency added, as the owner
+  chose after first answering `png` 0.18 by mistake): the computed check's five scenes, drawn 256x256 on Metal, written
   by `VISKIT_BLESS_IMAGES=1` and looked at (T8), are committed under
   `crates/viskit-render/tests/data/`, and each is drawn again within 1 a channel, at most
   0.5% of pixels beyond; blue 2 off fails all four scenes holding triangles, and a missing
-  file fails (T3). The Image tier is whole for triangles, and Stage 3's first item done.
+  file fails (T3). The CRC is held to Python's `zlib.crc32`, and VTK 9.7.2's
+  `vtkPNGReader` reads each file to the test's pixels, an Oracle-tier test; a wrong CRC
+  fails both, libpng refusing the file. The Image tier is whole for triangles, and Stage 3's first item done.
 - **Next**: a slice of an `ImageData` or a sparse volume, coloured by a colour map (§2,
   Stage 3); its design is proposed to the owner in an ADR first.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on

@@ -17,7 +17,8 @@ viskit-core.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
-png.workspace = true
+# Golden images' PNG files, written and read by the test itself (ADR-0024).
+miniz_oxide.workspace = true
 
 [lints]
 workspace = true

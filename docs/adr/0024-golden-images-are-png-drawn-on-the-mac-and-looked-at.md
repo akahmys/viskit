@@ -1,7 +1,7 @@
 # ADR-0024: Golden images are PNG files drawn on the owner's Mac and looked at before they are committed
 
 - **Status**: Accepted
-- **Date**: 2026-11-13
+- **Date**: 2026-11-13, amended 2026-11-13
 
 ## Context
 
@@ -21,11 +21,19 @@ What was measured on 2026-11-13:
 
 ## Decision
 
-The owner chose A on 2026-11-13 and accepted points 2 to 4:
+The owner accepted points 2 to 4 on 2026-11-13, and chose B for point 1, having first
+answered A by mistake; the commit that took `png` 0.18 was followed by one replacing it:
 
-1. **The PNG codec** is `png` 0.18, a dev-dependency of `viskit-render`, the owner
-   approving it (CODING.md Rule 20). Writing a reader of the one kind the test makes, on
-   `miniz_oxide` already in the workspace, was proposed and not taken.
+1. **The PNG codec** is the test's own writer and reader of the one kind it makes, RGBA8,
+   not interlaced, every row filter 0, one `IDAT` holding one zlib stream made and read
+   by `miniz_oxide` 0.9, already in the workspace, and a CRC-32 of the reflected
+   polynomial `0xEDB88320`, as the PNG specification (W3C, third edition, 24 June 2025,
+   §5) sets it. No dependency is added. The reader refuses any other kind, and a chunk
+   whose CRC is wrong. That the CRC is the specification's is held to Python's
+   `zlib.crc32`, and that the files are PNG to VTK 9.7.2's `vtkPNGReader`, which reads
+   each golden file to the pixels the test's reader gives, in an Oracle-tier test the
+   gate runs where VTK is (TESTING.md T13). The test runs VTK's Python itself, so that
+   `scripts/audit/vtk_oracle.py` stays VTK's formats' oracle alone.
 2. **Where they come from.** A golden image is drawn by the test itself on the owner's
    Mac (Metal), written only when `VISKIT_BLESS_IMAGES=1` is set, which the gate never
    sets, looked at by the one who made it, and committed under

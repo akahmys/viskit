@@ -1,6 +1,10 @@
 //! The Image tier's computed check (TESTING.md §1, ADR-0022): what is drawn at each pixel
 //! centre, against the triangles' coverage, colour and nearer depth there computed in f64.
 
+mod png;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Arc;
 
 use viskit_core::{CellArray, DataArray, Points, PolyData};
@@ -394,31 +398,12 @@ fn golden_scenes() -> Vec<(&'static str, View, [u8; 3], Vec<Part>)> {
     scenes
 }
 
-fn write_png(path: &std::path::Path, image: &Image) {
-    let file = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
-    let mut encoder = png::Encoder::new(file, image.width(), image.height());
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header().unwrap().write_image_data(image.pixels()).unwrap();
-}
-
-/// A golden image's pixels, RGBA8 rows from the top, and its size.
-fn read_png(path: &std::path::Path) -> (u32, u32, Vec<u8>) {
-    let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let mut reader = png::Decoder::new(std::io::BufReader::new(file)).read_info().unwrap();
-    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
-    let info = reader.next_frame(&mut pixels).unwrap();
-    assert_eq!((info.color_type, info.bit_depth), (png::ColorType::Rgba, png::BitDepth::Eight));
-    pixels.truncate(info.buffer_size());
-    (info.width, info.height, pixels)
-}
-
 /// Each scene is drawn as its golden image, as decoded pixels: every channel within 1, and
 /// at most 0.5% of the pixels beyond that, those an edge's coverage can move (ADR-0024).
 /// `VISKIT_BLESS_IMAGES=1` writes the golden images instead, to be looked at (T8).
 #[test]
 fn scenes_are_drawn_as_their_golden_images() {
-    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
     let bless = std::env::var("VISKIT_BLESS_IMAGES").is_ok_and(|v| v == "1");
     let mut failures = Vec::new();
     for (name, view, background, parts) in golden_scenes() {
@@ -426,9 +411,9 @@ fn scenes_are_drawn_as_their_golden_images() {
         let path = data.join(format!("{name}.png"));
         if bless {
             std::fs::create_dir_all(&data).unwrap();
-            write_png(&path, &image);
+            png::write(&path, image.width(), image.height(), image.pixels());
         }
-        let (width, height, golden) = read_png(&path);
+        let (width, height, golden) = png::read(&path);
         assert_eq!((width, height), (image.width(), image.height()), "{name}");
         let pixels = image.pixels().as_chunks::<4>().0.iter().zip(golden.as_chunks::<4>().0);
         let off: Vec<usize> = pixels
@@ -437,9 +422,8 @@ fn scenes_are_drawn_as_their_golden_images() {
             .map(|(i, _)| i)
             .collect();
         if off.len() * 200 > golden.len() / 4 {
-            let drawn =
-                std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.png"));
-            write_png(&drawn, &image);
+            let drawn = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.png"));
+            png::write(&drawn, image.width(), image.height(), image.pixels());
             let first: Vec<_> = off.iter().take(5).map(|i| (i % 256, i / 256)).collect();
             failures.push(format!(
                 "{name}: {} pixels off, first {first:?}, drawn {}",
@@ -449,4 +433,71 @@ fn scenes_are_drawn_as_their_golden_images() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+fn golden_paths() -> Vec<PathBuf> {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    golden_scenes().iter().map(|(name, ..)| data.join(format!("{name}.png"))).collect()
+}
+
+#[test]
+fn the_png_crc_is_the_specification_s() {
+    // Python's zlib.crc32, the same CRC, gives these (run on 2026-11-13).
+    assert_eq!(png::crc32(b"IEND"), 0xAE42_6082);
+    assert_eq!(png::crc32(b"123456789"), 0xCBF4_3926);
+}
+
+#[test]
+fn a_png_is_read_back_as_written_and_a_wrong_crc_refused() {
+    let pixels: Vec<u8> = (0..5 * 3 * 4).map(|i| u8::try_from(i * 7 % 256).unwrap()).collect();
+    let mut bytes = png::encode(5, 3, &pixels);
+    assert_eq!(png::decode(&bytes), Ok((5, 3, pixels)));
+    let last = bytes.len() - 13; // the IDAT's last byte, before its CRC and IEND
+    bytes[last] ^= 1;
+    assert_eq!(png::decode(&bytes), Err("the CRC of \"IDAT\" is wrong".to_owned()));
+}
+
+/// VTK's PNG reader reads each golden image to the pixels the test's reader gives
+/// (ADR-0024, TESTING.md T13). The gate runs this with `--ignored`.
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_golden_images_are_read_by_vtk_as_written() {
+    const READ: &str = r#"
+import sys, vtk
+failed = []
+def note(caller, event): failed.append(event)
+for path in sys.argv[1:]:
+    reader = vtk.vtkPNGReader()
+    reader.AddObserver("ErrorEvent", note)
+    reader.AddObserver("WarningEvent", note)
+    reader.GetExecutive().AddObserver("ErrorEvent", note)
+    reader.SetFileName(path)
+    reader.Update()
+    image = reader.GetOutput()
+    scalars = image.GetPointData().GetScalars()
+    if failed or scalars is None:
+        sys.exit(f"{path}: {failed}")
+    width, height, _ = image.GetDimensions()
+    data = bytes(scalars.GetValue(i) for i in range(scalars.GetNumberOfValues()))
+    rows = [data[r * 4 * width:(r + 1) * 4 * width] for r in range(height)]
+    print(width, height, scalars.GetNumberOfComponents(), b"".join(reversed(rows)).hex())
+"#;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap().to_path_buf();
+    let paths = golden_paths();
+    let read = Command::new(root.join("out/vtk-venv/bin/python"))
+        .args(["-I", "-c", READ])
+        .args(&paths)
+        .output()
+        .expect("VTK's Python, installed as TESTING.md §3 says");
+    let stdout = String::from_utf8(read.stdout).unwrap();
+    assert!(read.status.success(), "{stdout}{}", String::from_utf8_lossy(&read.stderr));
+    let expected: Vec<String> = paths
+        .iter()
+        .map(|path| {
+            let (width, height, pixels) = png::read(path);
+            let hex: String = pixels.iter().map(|b| format!("{b:02x}")).collect();
+            format!("{width} {height} 4 {hex}")
+        })
+        .collect();
+    assert_eq!(stdout.lines().collect::<Vec<_>>(), expected);
 }
