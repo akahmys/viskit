@@ -86,7 +86,7 @@ now.
 | `viskit-io` | VTK's file formats (§8) | built in part |
 | `viskit-brodo` | brodo's grids as VTK's kinds (§10) | built in part |
 | `viskit-filters` | Filters as pure functions (§6) | held |
-| `viskit-render` | Drawing with wgpu (§9) | held |
+| `viskit-render` | Drawing with wgpu (§9) | built in part |
 | `viskit-pipeline` | A cached graph of filters (§7) | held |
 | `viskit` | A facade re-exporting the others, for users who want one dependency | held |
 
@@ -255,7 +255,7 @@ design it would follow:
 - Testing (P5): each writer's files are read back by VTK's Python with the same values;
   files written by VTK are kept as golden inputs to the readers; readers are fuzzed.
 
-## 9. Drawing (`viskit-render`, held)
+## 9. Drawing (`viskit-render`, built in part)
 
 - wgpu, so that the same code draws natively and in a browser; `winit` for a window,
   only in the windowed program, never in the library.
@@ -265,6 +265,20 @@ design it would follow:
 - Headless drawing to an image is supported from the start, so that drawing is tested
   without a window, on any adapter wgpu offers, a software one (Mesa's lavapipe) included
   where a machine has no GPU (TESTING.md §1, Image tier).
+- Built (ADR-0023): `Renderer::headless` takes the adapter wgpu chooses by default and by
+  its environment (`WGPU_BACKEND`), and `Renderer::draw` draws a `Scene` to an `Image` of
+  RGBA8 pixels, rows from the top, the API blocking. A `Scene` is a `Camera`, a background
+  and `Actor`s; an `Actor` is a `PolyData`'s triangles in one colour, unlit, and a
+  `PolyData` holding vertices, lines, strips or a polygon of other than three points is
+  refused, naming it. The camera projects in parallel, as VTK's does: from its position
+  toward its focal point, its view up made perpendicular up the image, the image's right
+  the direction crossed with the view up, and its parallel scale half the image's height
+  in world units. The image is the background where no triangle covers a pixel's centre,
+  and else the colour of the triangle nearest the camera there, every triangle drawn,
+  behind the camera's position or in front of it, as a parallel projection sees both. Points reach the camera's
+  frame in f64 and only then are rounded to f32, so that `F64` points far from the origin
+  are drawn as near it. What wgpu reports is returned as an error, never left to its
+  handler, which panics. Lights, colour maps, transforms and windows are held.
 - A sparse volume is drawn by ray marching its tree on the GPU, as brodo's held viewer
   `piatto` is designed (brodo's ARCHITECTURE.md, section 6.2), rather than by expanding it.
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the

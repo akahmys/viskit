@@ -1,0 +1,293 @@
+//! The renderer: wgpu's device, and a scene drawn to an image with it.
+
+use std::sync::{Arc, Mutex};
+
+use wgpu::util::DeviceExt as _;
+
+use crate::scene::Vertex;
+use crate::{Error, Image, Scene};
+
+/// The vertex and fragment shaders: positions arrive in normalised device coordinates,
+/// colours as the actor's.
+const SHADER: &str = r"
+struct Out { @builtin(position) position: vec4<f32>, @location(0) colour: vec4<f32> };
+@vertex fn vs(@location(0) position: vec3<f32>, @location(1) colour: vec4<f32>) -> Out {
+    var out: Out;
+    out.position = vec4<f32>(position, 1.0);
+    out.colour = colour;
+    return out;
+}
+@fragment fn fs(input: Out) -> @location(0) vec4<f32> { return input.colour; }
+";
+
+const COLOUR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// A vertex's bytes: three f32 and four u8.
+const STRIDE: u64 = 16;
+
+/// Draws scenes with a device wgpu offers.
+#[derive(Debug)]
+pub struct Renderer {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pipeline: wgpu::RenderPipeline,
+}
+
+impl Renderer {
+    /// A renderer drawing to images, on the adapter wgpu chooses by default and by its
+    /// environment variables, `WGPU_BACKEND` among them.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoAdapter`] if wgpu offers no adapter or the adapter no device, and
+    /// [`Error::Gpu`] if wgpu refuses the pipeline.
+    pub fn headless() -> Result<Self, Error> {
+        let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        let instance = wgpu::Instance::new(descriptor);
+        let options = wgpu::RequestAdapterOptions::default();
+        let adapter = pollster::block_on(instance.request_adapter(&options))
+            .map_err(|e| Error::NoAdapter(e.to_string()))?;
+        let request = adapter.request_device(&wgpu::DeviceDescriptor::default());
+        let (device, queue) =
+            pollster::block_on(request).map_err(|e| Error::NoAdapter(e.to_string()))?;
+        let pipeline = scoped(&device, || Ok(pipeline(&device)))?;
+        Ok(Self { device, queue, pipeline })
+    }
+
+    /// `scene` drawn to an image of `width` by `height` pixels: the background, and over
+    /// it each triangle in its actor's colour, the nearer drawn where two overlap.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Size`] if a side is zero or longer than the device draws,
+    /// [`Error::TooManyCorners`] if one draw call cannot count the scene's corners, and
+    /// [`Error::Gpu`] if wgpu reports an error.
+    pub fn draw(&self, scene: &Scene, width: u32, height: u32) -> Result<Image, Error> {
+        let max = self.device.limits().max_texture_dimension_2d;
+        if width == 0 || height == 0 || width > max || height > max {
+            return Err(Error::Size { width, height, max });
+        }
+        let vertices = scene.vertices(f64::from(width) / f64::from(height));
+        let count =
+            u32::try_from(vertices.len()).map_err(|_| Error::TooManyCorners(vertices.len()))?;
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+        // A row copied to a buffer is a multiple of 256 bytes; the width is at most `max`.
+        let row = width.saturating_mul(4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = scoped(&self.device, || {
+            let target = Target::new(&self.device, size, row);
+            let mut encoder = self.device.create_command_encoder(&Default::default());
+            self.pass(&mut encoder, &target, &vertices, count, scene.background());
+            target.copy(&mut encoder, size, row);
+            self.queue.submit([encoder.finish()]);
+            Ok(target.read)
+        })?;
+        let pixels = scoped(&self.device, || self.read(&buffer, width, row))?;
+        Ok(Image::new(width, height, pixels))
+    }
+
+    /// Records the render pass: the background cleared, then the triangles drawn.
+    fn pass(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &Target,
+        vertices: &[Vertex],
+        count: u32,
+        background: [u8; 3],
+    ) {
+        let [r, g, b] = background.map(|c| f64::from(c) / 255.0);
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &target.colour.create_view(&Default::default()),
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a: 1.0 }),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &target.depth.create_view(&Default::default()),
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Discard,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        if count > 0 {
+            let contents = bytes(vertices);
+            let usage = wgpu::BufferUsages::VERTEX;
+            let descriptor =
+                wgpu::util::BufferInitDescriptor { label: None, contents: &contents, usage };
+            let buffer = self.device.create_buffer_init(&descriptor);
+            pass.set_pipeline(&self.pipeline);
+            pass.set_vertex_buffer(0, buffer.slice(..));
+            pass.draw(0..count, 0..1);
+        }
+    }
+
+    /// The image's pixels from `buffer`, mapped once the GPU is done, without the rows'
+    /// padding.
+    fn read(&self, buffer: &wgpu::Buffer, width: u32, row: u32) -> Result<Vec<u8>, Error> {
+        let mapped: Arc<Mutex<Option<Result<(), wgpu::BufferAsyncError>>>> = Arc::default();
+        let slot = Arc::clone(&mapped);
+        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            if let Ok(mut slot) = slot.lock() {
+                *slot = Some(result);
+            }
+        });
+        let gpu = |e: &dyn std::fmt::Display| Error::Gpu(e.to_string());
+        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| gpu(&e))?;
+        match mapped.lock().map_err(|e| gpu(&e))?.take() {
+            Some(Ok(())) => {}
+            Some(Err(e)) => return Err(gpu(&e)),
+            None => return Err(Error::Gpu("the image was not read back".into())),
+        }
+        let range = buffer.slice(..).get_mapped_range().map_err(|e| gpu(&e))?;
+        let (row, width) = (to_usize(row), 4 * to_usize(width));
+        let pixels = range.chunks_exact(row).flat_map(|r| r.iter().take(width).copied()).collect();
+        drop(range);
+        buffer.unmap();
+        Ok(pixels)
+    }
+}
+
+/// The textures drawn to and the buffer they are read back through.
+struct Target {
+    colour: wgpu::Texture,
+    depth: wgpu::Texture,
+    read: wgpu::Buffer,
+}
+
+impl Target {
+    fn new(device: &wgpu::Device, size: wgpu::Extent3d, row: u32) -> Self {
+        let texture = |format, usage| {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: None,
+                size,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage,
+                view_formats: &[],
+            })
+        };
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
+        Self {
+            colour: texture(COLOUR, usage),
+            depth: texture(DEPTH, wgpu::TextureUsages::RENDER_ATTACHMENT),
+            read: device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: u64::from(row) * u64::from(size.height),
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            }),
+        }
+    }
+
+    /// Records the copy of the colour texture to the buffer.
+    fn copy(&self, encoder: &mut wgpu::CommandEncoder, size: wgpu::Extent3d, row: u32) {
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.colour,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &self.read,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(size.height),
+                },
+            },
+            size,
+        );
+    }
+}
+
+/// The pipeline: triangles of both windings, the nearer fragment kept, unblended; depth
+/// 1, the farthest, passes against the cleared 1.
+fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
+    let source = wgpu::ShaderSource::Wgsl(SHADER.into());
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: None,
+        bind_group_layouts: &[],
+        immediate_size: 0,
+    });
+    let attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: None,
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: STRIDE,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &attributes,
+            })],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fs"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: COLOUR,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// The vertices as the buffer holds them, little-endian.
+fn bytes(vertices: &[Vertex]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(vertices.len() * 16);
+    for v in vertices {
+        for f in v.position {
+            bytes.extend_from_slice(&f.to_le_bytes());
+        }
+        bytes.extend_from_slice(&v.colour);
+    }
+    bytes
+}
+
+fn to_usize(value: u32) -> usize {
+    usize::try_from(value).unwrap_or(usize::MAX)
+}
+
+/// `work` run with every error wgpu reports outside a `Result` captured, and the first
+/// returned as [`Error::Gpu`], so that wgpu's handler, which panics, never sees one.
+fn scoped<T>(device: &wgpu::Device, work: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+    let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
+    let value = work();
+    let errors = [internal.pop(), validation.pop(), memory.pop()];
+    for error in errors {
+        if let Some(error) = pollster::block_on(error) {
+            return Err(Error::Gpu(error.to_string()));
+        }
+    }
+    value
+}

@@ -52,3 +52,4 @@ A record is `Proposed` until the human accepts it.
 | [0020](0020-each-crate-s-readme-has-a-row-in-agents-md.md) | Each crate's README has a row in AGENTS.md's table of documents, checked |
 | [0021](0021-a-design-resting-on-an-open-question-names-it.md) | A part of the design resting on an open question names it, and states no design for it |
 | [0022](0022-drawing-is-held-to-what-is-computed-without-drawing.md) | Drawing is held to what is computed without drawing, on a software adapter where no GPU is |
+| [0023](0023-viskit-render-starts-with-flat-triangles-drawn-headless.md) | `viskit-render` starts with flat triangles drawn headless |

@@ -128,8 +128,21 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   a pixel within 1/256 px of an edge not judged and a channel 1 off allowed, and to golden
   images looked at by eye; it runs on lavapipe where no GPU is, `audit.yml` installing
   Mesa's Vulkan drivers. The owner approved wgpu 30 as `viskit-render`'s dependency.
-- **Next**: `viskit-render`, headless: a `PolyData` drawn to an image, held to the Image
-  tier, its first test shown to fail (TESTING.md T3) on the Mac and on the gate's runner.
+- **Done, last**: `viskit-render`'s first unit (ADR-0023, its six points accepted by the
+  owner on 2026-11-13, `pollster` 1 approved with it): `Renderer::headless` draws a
+  `Scene` of a parallel `Camera`, a background and `Actor`s, each a `PolyData`'s triangles
+  in one colour, to an RGBA8 `Image`, refusing other cells by name and returning wgpu's
+  errors from error scopes. Its Image-tier test holds three seeded scenes of 75 triangles,
+  one actor's points `F32` and one camera among the triangles, and one scene at 1e8 from
+  the origin, to coverage, colour and the nearer depth computed in f64 at every pixel
+  centre, on Metal; six breaks (points rounded to f32 before the camera, the farther kept,
+  the image flipped, blue 3 off, the rows' padding kept, depth reversed) each fail it at
+  the assertion that guards them (T3). Its 146 mutants: 140 caught, 6 unviable, none
+  missed, on 2026-11-13. VTK
+  9.7.2's `WorldToView` gives the camera's projection to within 2.3e-16, and one scene was
+  looked at by eye (T8).
+- **Next**: golden images for the Image tier (ADR-0022), with a PNG decoder for the
+  owner to approve, then a colour map of the active scalars (§2, Stage 3).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -137,8 +150,8 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   sends a report, is on; both set by the owner and read back from the API on 2026-11-07. The
   XML tree's count is measured on `roxmltree` 0.21.2, not proven; a test measures it again
   on each run, and the fuzzer's memory limit watches it. Whether the macOS and Windows
-  runners, which run the gate's tests, offer wgpu an adapter is not measured; the first
-  Image-tier test's run there shows it.
+  runners, which run the gate's tests, offer wgpu an adapter, and whether lavapipe on the
+  gate's runner draws the Image-tier test as Metal does, is shown by this unit's run.
 
 ## 2. Stages
 

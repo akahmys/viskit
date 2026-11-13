@@ -1,0 +1,9 @@
+doc viskit-render crates/viskit-render/src/../README.md - #1
+test image a_camera_without_a_projection_is_refused
+test image a_scene_drawn_again_gives_the_same_bytes
+test image a_scene_of_no_actors_is_its_background
+test image a_size_of_zero_or_over_the_device_s_is_refused
+test image a_triangle_s_point_not_finite_is_refused
+test image kinds_other_than_triangles_are_refused_by_name
+test image points_far_from_the_origin_are_drawn_as_computed
+test image random_triangles_are_drawn_as_computed_at_pixel_centres

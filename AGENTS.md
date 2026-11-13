@@ -51,6 +51,7 @@ If a rule and the design seem to conflict, stop and ask the human.
 | [crates/viskit-core/README.md](crates/viskit-core/README.md) | What does `viskit-core` do, and how is it used? | Rules, design |
 | [crates/viskit-io/README.md](crates/viskit-io/README.md) | What does `viskit-io` do, and how is it used? | Rules, design |
 | [crates/viskit-brodo/README.md](crates/viskit-brodo/README.md) | What does `viskit-brodo` do, and how is it used? | Rules, design |
+| [crates/viskit-render/README.md](crates/viskit-render/README.md) | What does `viskit-render` do, and how is it used? | Rules, design |
 
 Each crate's README answers what the crate does and how it is used, and is added to this
 table with the crate; `scripts/audit/documents.py` fails a crate in its layers without a

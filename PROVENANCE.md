@@ -11,6 +11,7 @@ versions `Cargo.lock` pins; a row names what else it draws on.
 | Key | Reference |
 | :--- | :--- |
 | VTK-FF | VTK's documentation of its file formats, the legacy and the XML pages, as https://docs.vtk.org/en/latest/vtk_file_formats/ served them on 2026-11-07 under VTK 9.7: the element types' names, and the point counts of the linear cells its examples show |
+| VTK-CAM | `vtkCamera`'s documentation as VTK 9.7.2's Python module gives it (`SetParallelScale`, `SetViewUp`, `GetDirectionOfProjection`, `OrthogonalizeViewUp`), read on 2026-11-13: a parallel scale is half the viewport's height in world units, and the direction of projection runs from the position to the focal point. `vtkRenderer.WorldToView`, run on 2026-11-13, gave the projection `crates/viskit-render/src/camera.rs` computes to within 2.3e-16 at 20 points |
 
 ## The rules and the harness, from brodo
 
@@ -79,4 +80,10 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-brodo/src/lib.rs` | nothing else |
 | `crates/viskit-brodo/src/error.rs` | nothing else |
 | `crates/viskit-brodo/src/value.rs` | brodo's `crates/brodo/src/field.rs` at v1.2.0, for the value types brodo freezes |
+| `crates/viskit-render/src/lib.rs` | nothing else |
+| `crates/viskit-render/src/error.rs` | nothing else |
+| `crates/viskit-render/src/image.rs` | nothing else |
+| `crates/viskit-render/src/camera.rs` | VTK-CAM, for what a parallel camera's four values mean |
+| `crates/viskit-render/src/scene.rs` | nothing else |
+| `crates/viskit-render/src/renderer.rs` | the spike `spikes/q008-drawing/` (ADR-0022, ADR-0023), for drawing headless with wgpu and reading the image back |
 | `crates/viskit-brodo/src/convert.rs` | brodo's ARCHITECTURE.md, sections 4.1, 4.6 and 4.7, and `crates/brodo/src/view.rs`, `crates/brodo/src/tree.rs` and `crates/brodo/src/vtk.rs` at v1.2.0, for a leaf's values in order, a tile's region, and how brodo's own `.vtu` places voxels in index space (ADR-0018) |
