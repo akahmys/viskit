@@ -372,3 +372,81 @@ fn a_size_of_zero_or_over_the_device_s_is_refused() {
     assert_eq!(renderer.draw(&scene, max, 1).map(|i| i.width()), Ok(max));
     assert_eq!(renderer.draw(&scene, 1, max).map(|i| i.height()), Ok(max));
 }
+
+/// The scenes held to golden images (ADR-0024): the computed check's, by name.
+fn golden_scenes() -> Vec<(&'static str, View, [u8; 3], Vec<Part>)> {
+    let positions = [[6.0, 4.0, 9.0], [-7.0, 3.0, -8.0], [1.0, 0.5, 1.5]];
+    let mut scenes: Vec<_> = ["seeded-1", "seeded-2", "seeded-3"]
+        .into_iter()
+        .zip(positions)
+        .zip(1..)
+        .map(|((name, position), seed)| {
+            let view = View { focal: [0.5, -0.25, 0.0], position, up: [0.1, 1.0, 0.2], scale: 5.0 };
+            (name, view, [10, 20, 30], parts(seed, [0.0; 3], 4.0))
+        })
+        .collect();
+    let far = [1.0e8, -3.0e8, 2.0e8];
+    let position = [far[0] + 6.0, far[1] + 4.0, far[2] + 9.0];
+    let view = View { focal: far, position, up: [0.0, 1.0, 0.0], scale: 5.0 };
+    let parts = parts(7, far, 4.0).into_iter().map(|p| Part { f32: false, ..p }).collect();
+    scenes.push(("far", view, [0, 0, 0], parts));
+    scenes.push(("empty", view, [200, 100, 50], Vec::new()));
+    scenes
+}
+
+fn write_png(path: &std::path::Path, image: &Image) {
+    let file = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
+    let mut encoder = png::Encoder::new(file, image.width(), image.height());
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(image.pixels()).unwrap();
+}
+
+/// A golden image's pixels, RGBA8 rows from the top, and its size.
+fn read_png(path: &std::path::Path) -> (u32, u32, Vec<u8>) {
+    let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file)).read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!((info.color_type, info.bit_depth), (png::ColorType::Rgba, png::BitDepth::Eight));
+    pixels.truncate(info.buffer_size());
+    (info.width, info.height, pixels)
+}
+
+/// Each scene is drawn as its golden image, as decoded pixels: every channel within 1, and
+/// at most 0.5% of the pixels beyond that, those an edge's coverage can move (ADR-0024).
+/// `VISKIT_BLESS_IMAGES=1` writes the golden images instead, to be looked at (T8).
+#[test]
+fn scenes_are_drawn_as_their_golden_images() {
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let bless = std::env::var("VISKIT_BLESS_IMAGES").is_ok_and(|v| v == "1");
+    let mut failures = Vec::new();
+    for (name, view, background, parts) in golden_scenes() {
+        let image = draw(view, background, &parts, 256, 256);
+        let path = data.join(format!("{name}.png"));
+        if bless {
+            std::fs::create_dir_all(&data).unwrap();
+            write_png(&path, &image);
+        }
+        let (width, height, golden) = read_png(&path);
+        assert_eq!((width, height), (image.width(), image.height()), "{name}");
+        let pixels = image.pixels().as_chunks::<4>().0.iter().zip(golden.as_chunks::<4>().0);
+        let off: Vec<usize> = pixels
+            .enumerate()
+            .filter(|(_, (a, b))| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 1))
+            .map(|(i, _)| i)
+            .collect();
+        if off.len() * 200 > golden.len() / 4 {
+            let drawn =
+                std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.png"));
+            write_png(&drawn, &image);
+            let first: Vec<_> = off.iter().take(5).map(|i| (i % 256, i / 256)).collect();
+            failures.push(format!(
+                "{name}: {} pixels off, first {first:?}, drawn {}",
+                off.len(),
+                drawn.display()
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}

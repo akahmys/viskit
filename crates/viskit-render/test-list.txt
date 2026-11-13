@@ -7,3 +7,4 @@ test image a_triangle_s_point_not_finite_is_refused
 test image kinds_other_than_triangles_are_refused_by_name
 test image points_far_from_the_origin_are_drawn_as_computed
 test image random_triangles_are_drawn_as_computed_at_pixel_centres
+test image scenes_are_drawn_as_their_golden_images

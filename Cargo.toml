@@ -34,6 +34,8 @@ brodo = { version = "1.2", default-features = false }
 # Drawing (ADR-0023): wgpu, and pollster to wait on its futures so that the API blocks.
 wgpu = "30.0.2"
 pollster = "1.0.1"
+# Golden images' PNG files, in viskit-render's tests alone (ADR-0024).
+png = "0.18.1"
 # A counting allocator, for the test of the XML tree's bound alone (ADR-0013).
 peak_alloc = "0.3.0"
 

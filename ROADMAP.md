@@ -141,8 +141,14 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   missed, on 2026-11-13. VTK
   9.7.2's `WorldToView` gives the camera's projection to within 2.3e-16, and one scene was
   looked at by eye (T8).
-- **Next**: golden images for the Image tier (ADR-0022), with a PNG decoder for the
-  owner to approve, then a colour map of the active scalars (§2, Stage 3).
+- **Done, last**: golden images (ADR-0024, the owner choosing `png` 0.18 and accepting the
+  rest on 2026-11-13): the computed check's five scenes, drawn 256x256 on Metal, written
+  by `VISKIT_BLESS_IMAGES=1` and looked at (T8), are committed under
+  `crates/viskit-render/tests/data/`, and each is drawn again within 1 a channel, at most
+  0.5% of pixels beyond; blue 2 off fails all four scenes holding triangles, and a missing
+  file fails (T3). The Image tier is whole for triangles, and Stage 3's first item done.
+- **Next**: a slice of an `ImageData` or a sparse volume, coloured by a colour map (§2,
+  Stage 3); its design is proposed to the owner in an ADR first.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -238,8 +244,8 @@ Opened by the owner on 2026-11-13.
 
 - [x] Q-008 and Q-009 answered (§3), by a spike: drawing held to what is computed without
       drawing, on lavapipe where no GPU is (ADR-0022)
-- [ ] `viskit-render`, headless first: `PolyData` drawn to an image, tested against
-      golden images (TESTING.md §1, Image tier)
+- [x] `viskit-render`, headless first: `PolyData` drawn to an image, tested against
+      golden images (TESTING.md §1, Image tier) (ADR-0023, ADR-0024)
 - [ ] A slice of an `ImageData` or a sparse volume, coloured by a colour map
 - [ ] An isosurface of a sparse volume by ray marching on the GPU
 - [ ] A windowed program, a thin user of the library

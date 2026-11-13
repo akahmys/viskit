@@ -16,5 +16,8 @@ thiserror.workspace = true
 viskit-core.workspace = true
 wgpu.workspace = true
 
+[dev-dependencies]
+png.workspace = true
+
 [lints]
 workspace = true
