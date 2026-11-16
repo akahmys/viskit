@@ -1,0 +1,25 @@
+[package]
+name = "q010-isosurface"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A throwaway spike (PLANNING.md §3), outside the workspace: how a sparse volume is laid out
+# on the GPU for ray marching (Q-010), and how far a march in f32 lies from one in f64
+# (Q-011).
+[dependencies]
+wgpu = "30.0.2"
+pollster = "1.0.1"
+
+[workspace]
+members = ["."]
+
+# The first march, which adds each boundary's step to the last: kept to reproduce the
+# drift the report records.
+[[bin]]
+name = "flat"
+path = "src/flat/main.rs"
+
+[[bin]]
+name = "q010-isosurface"
+path = "src/main.rs"

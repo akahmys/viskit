@@ -163,8 +163,15 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   (T3); a slice of the grid and one of the blocks are golden images, looked at (T8).
   Its 120 mutants in the four files changed: 116 caught, 4 unviable, none missed, on
   2026-11-16.
-- **Next**: an isosurface of a sparse volume by ray marching on the GPU (§2, Stage 3); its
-  design is proposed to the owner in an ADR first.
+- **Done, last**: ADR-0026's points 1, 2, 5, 6 and 7 accepted by the owner on
+  2026-11-16, and the spike `spikes/q010-isosurface/` run on Metal and on lavapipe the same
+  day ([report](spikes/q010-isosurface/REPORT.md)). Points 3 and 4 are amended with its
+  answers, proposed to the owner:
+  - Q-010: a hash of regions of 128 over dense tables of their blocks.
+  - Q-011: a march restarted from indices, coverage the same as f64's, depth within 1e-2
+    voxel and colour within 1.
+- **Next**: the owner's answer to ADR-0026's points 3 and 4; then the isosurface (§2,
+  Stage 3).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -301,7 +308,13 @@ burden; or an interactive viewer needs it.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-None.
+- **Q-010**: how a sparse volume is laid out on the GPU for ray marching, within wgpu's
+  default limits (ADR-0026 point 3): its leaves found through a dense table of slots, or
+  by a search of their sorted origins. Answered by the spike `spikes/q010-isosurface/`,
+  asked for by the owner on 2026-11-16.
+- **Q-011**: how far a march in f32 on the GPU lies from the same march in f64, and so
+  the Image tier's tolerance for an isosurface (ADR-0026 point 4). Answered by the same
+  spike.
 
 Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
 `f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
