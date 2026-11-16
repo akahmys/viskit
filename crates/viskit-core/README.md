@@ -10,6 +10,8 @@ viskit's data model: grids and meshes with named arrays on them, in the style of
   [`CellType`] numbers VTK's linear cells as VTK numbers them.
 - [`ImageData`], [`PolyData`] and [`UnstructuredGrid`] are datasets; [`MultiBlock`] names
   datasets in a tree; [`DataObject`] is any of them.
+- [`SparseVolume`] holds `f32` scalars on integer voxels: leaves of 8³ values, [`Tile`]s
+  of one value over a cube, and a background everywhere else.
 
 Every type is made by a constructor that refuses what would make it inconsistent, with an
 [`Error`] naming what was wrong, so a dataset that exists can be read without checking it

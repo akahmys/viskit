@@ -807,9 +807,16 @@ fn scenes_are_drawn_as_their_golden_images() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
+/// Every golden image, this file's and `isosurface.rs`'s, by name.
 fn golden_paths() -> Vec<PathBuf> {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
-    golden_scenes().iter().map(|(name, ..)| data.join(format!("{name}.png"))).collect()
+    let entries = std::fs::read_dir(&data).unwrap().map(|e| e.unwrap().path());
+    let mut paths: Vec<PathBuf> =
+        entries.filter(|p| p.extension().is_some_and(|e| e == "png")).collect();
+    paths.sort();
+    let names = golden_scenes().len();
+    assert!(paths.len() > names, "{} images for {names} scenes and the isosurfaces'", paths.len());
+    paths
 }
 
 #[test]

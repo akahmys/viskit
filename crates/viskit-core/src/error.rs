@@ -113,4 +113,29 @@ pub enum Error {
     /// An image's dimensions give more points than a `usize` counts.
     #[error("image dimensions {0:?} give more points than can be counted")]
     ImageTooLarge([usize; 3]),
+    /// A sparse volume's leaf whose origin is not a multiple of 8, by that origin.
+    #[error("a leaf at {0:?} does not start at a multiple of 8")]
+    LeafOrigin([i32; 3]),
+    /// A sparse volume's values that are not 512 for each leaf.
+    #[error("{values} values are not 512 for each of {leaves} leaves")]
+    LeafValues {
+        /// The number of leaves.
+        leaves: usize,
+        /// The number of values.
+        values: usize,
+    },
+    /// A tile's edge that is not a power of two of at least 8.
+    #[error("a tile's edge of {0} is not a power of two of at least 8")]
+    TileEdge(u32),
+    /// A tile whose origin is not a multiple of its edge.
+    #[error("a tile of edge {edge} at {origin:?} does not start at a multiple of its edge")]
+    TileOrigin {
+        /// The origin given.
+        origin: [i32; 3],
+        /// The edge given.
+        edge: u32,
+    },
+    /// A sparse volume's leaf or tile sharing a voxel with one before it, by its origin.
+    #[error("the leaf or tile at {0:?} shares voxels with one before it")]
+    Overlap([i32; 3]),
 }

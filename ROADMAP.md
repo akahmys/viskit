@@ -170,7 +170,28 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   - Q-010: a hash of regions of 128 over dense tables of their blocks.
   - Q-011: a march restarted from indices, coverage the same as f64's, depth within 1e-2
     voxel and colour within 1.
-- **Next**: the isosurface (§2, Stage 3), as ADR-0026 has it.
+- **Done, last**: an isosurface of a sparse volume (ADR-0026, accepted by the owner on
+  2026-11-16 and 2026-11-17): `viskit-core`'s `SparseVolume`, `DataObject::Sparse`, of
+  leaves, tiles and a background, refusing cubes misaligned or sharing a voxel;
+  `viskit-brodo`'s `to_sparse`, held to brodo's `GridView::get` at every leaf voxel and
+  at tiles of each level of its golden grid; and `Actor::isosurface`, ray marched in a
+  fragment shader that writes depth, through a hash of regions of 128 over tables of
+  their blocks. Its Image-tier test holds, at every pixel centre on Metal, a sphere's SDF
+  near the origin and 20000 voxels from it (its silhouette within a voxel of the circle),
+  crossings in leaves, tiles and the background seen from outside and from within, a
+  plane through the sphere and triangles before and behind it, and brodo's golden grid
+  converted by `viskit-brodo`, to the same march in f64, to ADR-0026's tolerance. Seven
+  breaks (iso moved by 0.01 on the GPU, no origin near the focal point, a depth bias,
+  the CPU's hash without its last step, the ambient weight, small tiles left out, a large
+  tile's first region alone) each fail it (T3); three scenes are golden images, looked at
+  (T8). `write_vtm` refuses a `SparseVolume`. Mutants over the eight source files
+  changed, on 2026-11-17: 474, of which 406 caught, 21 unviable, 4 timed out and 43
+  missed, in the box's corners, the regions a ray may cross, tiles of edge 16 to 256 and an
+  image wider than high; a judging of jumps by slope, which let 1435 centres of brodo's
+  grid go unjudged, was found by them and changed to the second difference. Tests added
+  for each, the three files again: 319, of which 304 caught, 10 unviable, 4 timed out and 1
+  missed, a table more than half full, then killed by a unit test.
+- **Next**: a windowed program, a thin user of the library (§2, Stage 3).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -269,7 +290,7 @@ Opened by the owner on 2026-11-13.
 - [x] `viskit-render`, headless first: `PolyData` drawn to an image, tested against
       golden images (TESTING.md §1, Image tier) (ADR-0023, ADR-0024)
 - [x] A slice of an `ImageData` or a sparse volume, coloured by a colour map (ADR-0025)
-- [ ] An isosurface of a sparse volume by ray marching on the GPU
+- [x] An isosurface of a sparse volume by ray marching on the GPU (ADR-0026)
 - [ ] A windowed program, a thin user of the library
 - [ ] The same drawing in a browser through WebAssembly
 - [ ] The retrospective and refactoring (PLANNING.md §7)

@@ -80,6 +80,7 @@ fn cut(
             }
             DataObject::Poly(_) => return Err(Error::NotSliced("PolyData")),
             DataObject::Unstructured(_) => return Err(Error::NotSliced("UnstructuredGrid")),
+            DataObject::Sparse(_) => return Err(Error::NotSliced("SparseVolume")),
         }
     }
     Ok(())

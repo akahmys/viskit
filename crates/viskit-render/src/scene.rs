@@ -2,16 +2,25 @@
 
 use viskit_core::{DataArray, PolyData};
 
+use crate::surface::Surface;
 use crate::{Camera, Error};
 
-/// Triangles drawn unlit, each in one colour: a `PolyData`'s in one colour, or a slice's
-/// (ADR-0025).
+/// What is drawn: triangles unlit, each in one colour, a `PolyData`'s in one colour or a
+/// slice's (ADR-0025); or an isosurface of a sparse volume, lit (ADR-0026).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Actor {
-    /// The corners of each triangle in turn, in world coordinates.
-    corners: Vec<[f64; 3]>,
-    /// Each triangle's colour.
-    colours: Vec<[u8; 3]>,
+    kind: Kind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Kind {
+    Triangles {
+        /// The corners of each triangle in turn, in world coordinates.
+        corners: Vec<[f64; 3]>,
+        /// Each triangle's colour.
+        colours: Vec<[u8; 3]>,
+    },
+    Surface(Box<Surface>),
 }
 
 impl Actor {
@@ -52,13 +61,18 @@ impl Actor {
             }
         }
         let colours = vec![colour; corners.len() / 3];
-        Ok(Self { corners, colours })
+        Ok(Self::triangles(corners, colours))
     }
 
     /// An actor of the triangles of `corners`, three each, in `colours`, one each.
     pub(crate) fn triangles(corners: Vec<[f64; 3]>, colours: Vec<[u8; 3]>) -> Self {
         debug_assert_eq!(corners.len(), 3 * colours.len(), "three corners a colour");
-        Self { corners, colours }
+        Self { kind: Kind::Triangles { corners, colours } }
+    }
+
+    /// An actor drawing `surface`.
+    pub(crate) fn surface(surface: Surface) -> Self {
+        Self { kind: Kind::Surface(Box::new(surface)) }
     }
 }
 
@@ -101,26 +115,52 @@ impl Scene {
         self.actors.push(actor);
     }
 
-    /// The vertices of every triangle of the scene for an image of `aspect`, width over
-    /// height: normalised device coordinates rounded to f32, a depth from 0 (nearest) to 1,
-    /// and the triangle's colour.
-    pub(crate) fn vertices(&self, aspect: f64) -> Vec<Vertex> {
-        let projected: Vec<([f64; 3], [u8; 3])> = self
-            .actors
-            .iter()
-            .flat_map(|a| a.corners.as_chunks::<3>().0.iter().zip(&a.colours))
+    /// What the scene draws on an image of `width` by `height` pixels: the vertices of
+    /// every triangle, normalised device coordinates rounded to f32, a depth from 0
+    /// (nearest) to 1, and the triangle's colour; and each surface with the values its
+    /// march is given. The depths span the triangles' corners and the surfaces' boxes.
+    pub(crate) fn prepare(&self, width: u32, height: u32) -> (Vec<Vertex>, Vec<Marched<'_>>) {
+        let aspect = f64::from(width) / f64::from(height);
+        let mut triangles = Vec::new();
+        let mut surfaces = Vec::new();
+        for actor in &self.actors {
+            match &actor.kind {
+                Kind::Triangles { corners, colours } => {
+                    triangles.extend(corners.as_chunks::<3>().0.iter().zip(colours));
+                }
+                Kind::Surface(surface) => surfaces.push(surface.as_ref()),
+            }
+        }
+        let projected: Vec<([f64; 3], [u8; 3])> = triangles
+            .into_iter()
             .flat_map(|(t, &colour)| t.map(|c| (self.camera.project(c, aspect), colour)))
             .collect();
-        let near = projected.iter().map(|(p, _)| p[2]).fold(f64::INFINITY, f64::min);
-        let far = projected.iter().map(|(p, _)| p[2]).fold(f64::NEG_INFINITY, f64::max);
+        let boxes =
+            surfaces.iter().flat_map(|s| s.corners()).map(|c| self.camera.project(c, aspect)[2]);
+        let distances = projected.iter().map(|(p, _)| p[2]).chain(boxes);
+        let near = distances.clone().fold(f64::INFINITY, f64::min);
+        let far = distances.fold(f64::NEG_INFINITY, f64::max);
         let depth = Depth::new(near, far);
-        projected
+        let vertices = projected
             .into_iter()
             .map(|(p, colour)| Vertex {
                 position: [to_f32(p[0]), to_f32(p[1]), to_f32(depth.of(p[2]))],
                 colour: [colour[0], colour[1], colour[2], u8::MAX],
             })
-            .collect()
+            .collect();
+        let frame = self.camera.frame(aspect);
+        // A distance t along a ray from the plane through the focal point is at depth
+        // (t + offset) · scale; a surface's box has depth, so the span is not zero.
+        let focal = self.camera.project(frame.focal_point, aspect)[2];
+        let (offset, scale) = (focal - depth.near, 1.0 / depth.span);
+        let marched = surfaces
+            .into_iter()
+            .map(|surface| Marched {
+                surface,
+                params: surface.params(&frame, [offset, scale], [width, height]),
+            })
+            .collect();
+        (vertices, marched)
     }
 
     /// The background, as wgpu's colour.
@@ -134,6 +174,13 @@ impl Scene {
 pub(crate) struct Vertex {
     pub(crate) position: [f32; 3],
     pub(crate) colour: [u8; 4],
+}
+
+/// A surface to draw, and the bytes of its march's parameters.
+#[derive(Debug)]
+pub(crate) struct Marched<'a> {
+    pub(crate) surface: &'a Surface,
+    pub(crate) params: Vec<u8>,
 }
 
 /// The depth range of the scene, mapped onto 0 to 1 so that nothing is clipped.
@@ -157,6 +204,6 @@ impl Depth {
     clippy::cast_possible_truncation,
     reason = "rounding f64 to f32 is the intent: the GPU draws in f32"
 )]
-fn to_f32(value: f64) -> f32 {
+pub(crate) fn to_f32(value: f64) -> f32 {
     value as f32
 }

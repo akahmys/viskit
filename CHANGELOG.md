@@ -4,6 +4,15 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## Unreleased
+
+- Breaking: `viskit_core::DataObject` has a new variant, `Sparse(SparseVolume)`, a sparse
+  volume of `f32` scalars, and `viskit_core::Error` new variants for what `SparseVolume`
+  and `Tile` refuse (ARCHITECTURE.md §5.4, ADR-0026).
+- Breaking: `viskit_io::Error` has a new variant, `NotWritten`: `write_vtm` refuses a tree
+  holding a `SparseVolume`, which no VTK file holds, before writing anything
+  (docs/formats.md §6).
+
 ## 0.3.1 (2026-11-11)
 
 Fixes 0.3.0's readers, which a file could make spend memory or time out of all

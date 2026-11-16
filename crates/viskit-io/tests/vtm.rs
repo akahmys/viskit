@@ -2,9 +2,10 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
-use viskit_core::{ImageData, MultiBlock};
-use viskit_io::{Compression, WriteOptions, write_vtm};
+use viskit_core::{ImageData, MultiBlock, SparseVolume};
+use viskit_io::{Compression, Error, WriteOptions, write_vtm};
 
 fn image() -> ImageData {
     ImageData::new([2, 1, 1], [0.0; 3], [1.0; 3]).expect("image")
@@ -58,4 +59,25 @@ fn each_dataset_is_compressed_as_the_options_say() {
         let text = String::from_utf8_lossy(&text);
         assert!(text.contains("compressor=\"vtkLZ4DataCompressor\""), "c_{k}.vti");
     }
+}
+
+/// A `SparseVolume`, which no VTK file holds, is refused wherever it lies in the tree, and
+/// nothing is written.
+#[test]
+fn a_sparse_volume_in_the_tree_is_refused_before_anything_is_written() {
+    let sparse = SparseVolume::new(1.0, Vec::new(), Arc::from([]), Vec::new()).expect("volume");
+    let mut deep = MultiBlock::new();
+    deep.push("volume", sparse);
+    let mut inner = MultiBlock::new();
+    inner.push("b", image());
+    inner.push("deep", deep);
+    let mut root = MultiBlock::new();
+    root.push("a", image());
+    root.push("inner", inner);
+    root.push("c", image());
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sparse-tree");
+    fs::create_dir_all(&dir).expect("directory");
+    let refused = write_vtm(&root, &WriteOptions::default(), dir.join("s.vtm"));
+    assert!(matches!(refused, Err(Error::NotWritten("SparseVolume"))), "{refused:?}");
+    assert!(!dir.join("s.vtm").exists() && !dir.join("s").exists());
 }

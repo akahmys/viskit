@@ -8,6 +8,7 @@ mod image;
 mod object;
 mod points;
 mod poly;
+mod sparse;
 mod unstructured;
 
 pub use array::{Array, DataArray, ElementType};
@@ -18,4 +19,5 @@ pub use image::ImageData;
 pub use object::{Block, DataObject, MultiBlock};
 pub use points::Points;
 pub use poly::PolyData;
+pub use sparse::{LEAF_EDGE, LEAF_VALUES, SparseVolume, Tile};
 pub use unstructured::UnstructuredGrid;

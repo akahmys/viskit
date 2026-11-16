@@ -118,3 +118,8 @@ ARCHITECTURE.md §5.4 and §10 describe it. A sparse volume reaches drawing by a
 leaf values, not in place. Volumes of other value types, transforms, more lights and more
 than the default limits each join when a use asks, each by an ADR. The windowed program,
 which opens the cache file, is Stage 3's next item.
+
+Built on 2026-11-17, two more things followed from these points. Besides the two limits
+point 3 names, a volume of more than 2^25 tiles, or 2^22 regions of 128 in all, is
+refused, the rest of what wgpu's default limits hold. `write_vtm` refuses a tree holding
+a `SparseVolume`, which no VTK file holds, before writing anything.

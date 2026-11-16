@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use wgpu::util::DeviceExt as _;
 
-use crate::scene::Vertex;
+use crate::scene::{Marched, Vertex};
 use crate::{Error, Image, Scene};
 
 /// The vertex and fragment shaders: positions arrive in normalised device coordinates,
@@ -25,12 +25,16 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// A vertex's bytes: three f32 and four u8.
 const STRIDE: u64 = 16;
 
+/// The isosurface's march, a fragment shader over the whole image (ADR-0026).
+const MARCH: &str = include_str!("march.wgsl");
+
 /// Draws scenes with a device wgpu offers.
 #[derive(Debug)]
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
+    march: wgpu::RenderPipeline,
 }
 
 impl Renderer {
@@ -51,11 +55,13 @@ impl Renderer {
         let (device, queue) =
             pollster::block_on(request).map_err(|e| Error::NoAdapter(e.to_string()))?;
         let pipeline = scoped(&device, || Ok(pipeline(&device)))?;
-        Ok(Self { device, queue, pipeline })
+        let march = scoped(&device, || Ok(march_pipeline(&device)))?;
+        Ok(Self { device, queue, pipeline, march })
     }
 
     /// `scene` drawn to an image of `width` by `height` pixels: the background, and over
-    /// it each triangle in its actor's colour, the nearer drawn where two overlap.
+    /// it each triangle in its actor's colour and each isosurface lit, the nearer drawn
+    /// where two overlap.
     ///
     /// # Errors
     ///
@@ -67,7 +73,7 @@ impl Renderer {
         if width == 0 || height == 0 || width > max || height > max {
             return Err(Error::Size { width, height, max });
         }
-        let vertices = scene.vertices(f64::from(width) / f64::from(height));
+        let (vertices, marched) = scene.prepare(width, height);
         let count =
             u32::try_from(vertices.len()).map_err(|_| Error::TooManyCorners(vertices.len()))?;
         let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
@@ -75,8 +81,10 @@ impl Renderer {
         let row = width.saturating_mul(4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buffer = scoped(&self.device, || {
             let target = Target::new(&self.device, size, row);
+            let groups: Vec<wgpu::BindGroup> = marched.iter().map(|m| self.bind(m)).collect();
             let mut encoder = self.device.create_command_encoder(&Default::default());
-            self.pass(&mut encoder, &target, &vertices, count, scene.background());
+            let drawn = Drawn { vertices: &vertices, count, surfaces: &groups };
+            self.pass(&mut encoder, &target, &drawn, scene.background());
             target.copy(&mut encoder, size, row);
             self.queue.submit([encoder.finish()]);
             Ok(target.read)
@@ -85,15 +93,50 @@ impl Renderer {
         Ok(Image::new(width, height, pixels))
     }
 
-    /// Records the render pass: the background cleared, then the triangles drawn.
+    /// The bind group of a surface's march: its parameters and its tables.
+    fn bind(&self, marched: &Marched<'_>) -> wgpu::BindGroup {
+        let surface = marched.surface;
+        let words = |w: Vec<u32>| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
+        let floats = |f: &[f32]| words(f.iter().map(|f| f.to_bits()).collect());
+        let contents = [
+            (marched.params.clone(), wgpu::BufferUsages::UNIFORM),
+            (words(surface.hash.clone()), wgpu::BufferUsages::STORAGE),
+            (words(surface.blocks.clone()), wgpu::BufferUsages::STORAGE),
+            (floats(&surface.leaves), wgpu::BufferUsages::STORAGE),
+            (floats(&surface.tiles), wgpu::BufferUsages::STORAGE),
+        ];
+        let buffers: Vec<wgpu::Buffer> = contents
+            .into_iter()
+            .map(|(mut bytes, usage)| {
+                // A binding holds at least one word.
+                if bytes.is_empty() {
+                    bytes.extend([0; 4]);
+                }
+                let descriptor =
+                    wgpu::util::BufferInitDescriptor { label: None, contents: &bytes, usage };
+                self.device.create_buffer_init(&descriptor)
+            })
+            .collect();
+        let entries: Vec<wgpu::BindGroupEntry<'_>> = (0..)
+            .zip(&buffers)
+            .map(|(binding, b)| wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() })
+            .collect();
+        let layout = self.march.get_bind_group_layout(0);
+        let descriptor =
+            wgpu::BindGroupDescriptor { label: None, layout: &layout, entries: &entries };
+        self.device.create_bind_group(&descriptor)
+    }
+
+    /// Records the render pass: the background cleared, then the triangles drawn, then
+    /// each surface marched.
     fn pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &Target,
-        vertices: &[Vertex],
-        count: u32,
+        drawn: &Drawn<'_>,
         background: [u8; 3],
     ) {
+        let (vertices, count) = (drawn.vertices, drawn.count);
         let [r, g, b] = background.map(|c| f64::from(c) / 255.0);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: None,
@@ -128,6 +171,11 @@ impl Renderer {
             pass.set_vertex_buffer(0, buffer.slice(..));
             pass.draw(0..count, 0..1);
         }
+        for group in drawn.surfaces {
+            pass.set_pipeline(&self.march);
+            pass.set_bind_group(0, group, &[]);
+            pass.draw(0..3, 0..1);
+        }
     }
 
     /// The image's pixels from `buffer`, mapped once the GPU is done, without the rows'
@@ -154,6 +202,14 @@ impl Renderer {
         buffer.unmap();
         Ok(pixels)
     }
+}
+
+/// What a pass draws: the triangles' vertices and their count, and each surface's bind
+/// group.
+struct Drawn<'a> {
+    vertices: &'a [Vertex],
+    count: u32,
+    surfaces: &'a [wgpu::BindGroup],
 }
 
 /// The textures drawn to and the buffer they are read back through.
@@ -237,13 +293,7 @@ fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
             })],
         },
         primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
+        depth_stencil: Some(depth_state()),
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &module,
@@ -258,6 +308,50 @@ fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// The march's pipeline: one triangle over the image, each fragment's depth the surface's
+/// where its ray crosses it, tested and written as the triangles' are; a fragment whose ray
+/// crosses nothing is discarded.
+fn march_pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
+    let source = wgpu::ShaderSource::Wgsl(MARCH.into());
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: None,
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(depth_state()),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fs"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: COLOUR,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// The nearer fragment kept, its depth written.
+fn depth_state() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        format: DEPTH,
+        depth_write_enabled: Some(true),
+        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+        stencil: wgpu::StencilState::default(),
+        bias: wgpu::DepthBiasState::default(),
+    }
 }
 
 /// The vertices as the buffer holds them, little-endian.

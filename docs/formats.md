@@ -128,7 +128,8 @@ dataset's file from the `.vtm` file's directory, `NAME/NAME_K.EXT`, its parts jo
 XML declaration and `header_type` it writes itself.
 
 **Refused**, besides §2's: a path with no file name, or one not in UTF-8, which no `file`
-attribute writes.
+attribute writes; and a tree holding a `SparseVolume` anywhere, which no VTK file holds,
+before anything is written.
 
 `.pvd` is not written: VTK 9.7.2 neither reads nor writes it, so VTK cannot be its oracle
 (TESTING.md T13; ROADMAP.md §2).

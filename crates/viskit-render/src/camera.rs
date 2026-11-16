@@ -66,6 +66,29 @@ impl Camera {
     }
 }
 
+/// The camera's frame for an image of `aspect`: the focal point, the direction of
+/// projection, and the image's half width along its right and half height up it, in world
+/// units.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Frame {
+    pub(crate) focal_point: [f64; 3],
+    pub(crate) forward: [f64; 3],
+    pub(crate) right: [f64; 3],
+    pub(crate) up: [f64; 3],
+}
+
+impl Camera {
+    pub(crate) fn frame(&self, aspect: f64) -> Frame {
+        let width = self.parallel_scale * aspect;
+        Frame {
+            focal_point: self.focal_point,
+            forward: self.forward,
+            right: self.right.map(|c| c * width),
+            up: self.up.map(|c| c * self.parallel_scale),
+        }
+    }
+}
+
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }

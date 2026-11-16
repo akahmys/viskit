@@ -77,6 +77,25 @@ pub enum Error {
     /// given.
     #[error("a colour map's fractions {0:?} do not increase from 0 to 1")]
     ColourPoints(Vec<f64>),
+    /// A dataset of a kind no isosurface is drawn of, by its name: only a `SparseVolume`'s
+    /// is (ADR-0026).
+    #[error("no isosurface is drawn of a {0}; only of a SparseVolume")]
+    NotSparse(&'static str),
+    /// An isosurface's value that is not finite.
+    #[error("an isosurface's value must be finite")]
+    IsoNotFinite,
+    /// A sparse volume holding more of something than wgpu's default limits hold, by what
+    /// it is, how many it holds, and the most.
+    #[error("a volume of {count} {what} is not drawn: at most {most} are")]
+    VolumeTooLarge {
+        /// What there are too many of: `leaves`, `tiles`, `regions holding blocks` or
+        /// `regions`.
+        what: &'static str,
+        /// How many the volume holds.
+        count: usize,
+        /// The most drawn.
+        most: usize,
+    },
     /// A colour map's range whose low end is not below its high one, or whose difference
     /// is not finite.
     #[error("a colour map's range from {low} to {high} is not a finite span")]

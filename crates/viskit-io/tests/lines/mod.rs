@@ -171,6 +171,7 @@ pub fn tree_lines(tree: &MultiBlock) -> Vec<String> {
             DataObject::Image(image) => ("vtkImageData", image_lines(image)),
             DataObject::Poly(poly) => ("vtkPolyData", poly_lines(poly)),
             DataObject::Unstructured(grid) => ("vtkUnstructuredGrid", grid_lines(grid)),
+            DataObject::Sparse(_) => panic!("write_vtm refuses a SparseVolume"),
         };
         lines.push(format!("block {place} {} {kind}", hex(name.as_bytes())));
         lines.extend(own);

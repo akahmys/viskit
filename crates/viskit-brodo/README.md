@@ -6,8 +6,9 @@ brodo's sparse grids as viskit's datasets. [`to_multiblock`] reads a frozen grid
 tile, sized as its region. The grid is in index space, voxel `v` the cell from `v` to
 `v + 1`; its values are one array of cell data, named by the caller. [`Blocks`] gathers
 the views of several fields on one topology into the same blocks, an array each, and
-refuses a view whose leaves and tiles lie elsewhere. viskit's ARCHITECTURE.md §10 has the
-rest.
+refuses a view whose leaves and tiles lie elsewhere. [`to_sparse`] reads a grid of `f32`
+into a `SparseVolume`, its leaves' values copied once, for drawing. viskit's
+ARCHITECTURE.md §10 has the rest.
 
 ```rust
 use brodo::field::Field;

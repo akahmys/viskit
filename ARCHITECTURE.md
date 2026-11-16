@@ -178,19 +178,26 @@ pub enum DataObject {
     Structured(StructuredGrid),     // held
     Poly(PolyData),                 // points, verts, lines, polys, strips
     Unstructured(UnstructuredGrid), // points, cells, types
-    Sparse(SparseVolume),           // held until drawing needs it: a sparse tree (§10)
+    Sparse(SparseVolume),           // f32 scalars: leaves of 8³, tiles and a background
     Multi(MultiBlock),              // named children (VTK: vtkMultiBlockDataSet)
     Table(Table),                   // held
 }
 ```
 
-Every dataset but `MultiBlock` has `point_data`, `cell_data` and `field_data`
+Every dataset but `MultiBlock` and `SparseVolume` has `point_data`, `cell_data` and `field_data`
 (`Attributes`), each array of the first two holding one tuple per point or per cell. A dataset's
 points are a `DataArray` of `F32` or `F64`, three components per point, held in the type
 they were read or given in; any other element type is refused (ADR-0003). Behaviour
 common to the geometric kinds (counts, bounds, a cell's points) is to be a trait,
 `DataSet`, implemented by each, written when something calls it, as are the held variants
 (ADR-0009); `DataObject` is what crosses crate boundaries and files.
+
+A `SparseVolume` holds one field of `f32` scalars on integer voxels: leaves of 8³ values,
+x fastest, each at an origin that is a multiple of 8; tiles, each one value over a cube
+whose edge is a power of two of at least 8 and whose origin is a multiple of it; and a
+background at every other voxel. No two leaves or tiles share a voxel, which its
+constructor refuses, naming the origin. It holds no attributes, and no root table, node or
+mask of brodo's; no VTK file holds one, so `write_vtm` refuses it (ADR-0026).
 
 ## 6. Filters (`viskit-filters`, held)
 
@@ -290,8 +297,22 @@ design it would follow:
   colour, as VTK's `vtkColorTransferFunction` does by default, and gives a NaN its own
   colour. Colours are computed on the CPU, once per cell; point scalars, oblique planes
   and preset maps are held.
-- A sparse volume is drawn by ray marching its tree on the GPU, as brodo's held viewer
-  `piatto` is designed (brodo's ARCHITECTURE.md, section 6.2), rather than by expanding it.
+- Built (ADR-0026): `Actor::isosurface` draws the surface where a `SparseVolume`'s field
+  equals a finite value, ray marched on the GPU rather than expanded. The field is the
+  trilinear interpolation between voxel centres, voxel `v` at `v + ½`, leaves, tiles and
+  the background alike, marched within half a voxel of the leaves and tiles. Each pixel
+  centre shows the first crossing along its ray, behind the camera's position or in front
+  of it, lit by a light at the camera: the colour scaled by an ambient part and a diffuse
+  part by the cosine between the direction of projection and the field's gradient, as the
+  rustdoc states. The march is drawn as one triangle over the image whose fragments write
+  their crossing's depth, so triangles, slices and surfaces hide one another by distance,
+  and the scene's depth range takes in each surface's box. On the GPU, regions of 128
+  voxels are found through a hash, open addressed and at most half full, each a tile or a
+  table of its 16³ blocks; the leaves' values sit in one buffer. The march walks regions,
+  blocks and cells, each walk restarted from indices, passes over what is one value other
+  than the surface's, finds a cell's first root by cutting its cubic where the derivative
+  is zero and bisecting, and takes positions from a multiple of 128 near the focal point.
+  A volume beyond wgpu's default limits is refused, naming what it holds too many of.
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the
   renderer.
 
@@ -301,8 +322,12 @@ design it would follow:
   found by `GridView::regions` and a leaf's values read by `GridView::leaf`, without
   thawing the grid; only the values of the arrays the result holds are copied (ADR-0016,
   ADR-0017).
-- `DataObject::Sparse`, a sparse tree held as a dataset, is designed when drawing needs one
-  (§9, ADR-0017).
+- `to_sparse` fills a `SparseVolume` from a `GridView` of `f32`, without thawing it: its
+  background, its leaves in `GridView::regions`' order, their values copied once, and its
+  tiles, each its level's edge, in index space (ADR-0026). `viskit-render` reads only the
+  `SparseVolume`, never brodo's layout; reading the frozen buffer on the GPU in place, as
+  brodo's held viewer `piatto` is designed (brodo's ARCHITECTURE.md, section 6.2), stays
+  brodo's.
 - Conversions to VTK's kinds live here, not in brodo: a sparse volume to a multiblock of
   `ImageData` (a leaf of 8³ each, a tile one block of its region), or to an unstructured
   grid of voxels as brodo's own `.vtu` writer does.

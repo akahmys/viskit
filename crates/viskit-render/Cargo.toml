@@ -17,6 +17,9 @@ viskit-core.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
+# brodo's golden grid, converted and drawn (ADR-0026).
+brodo.workspace = true
+viskit-brodo.workspace = true
 # Golden images' PNG files, written and read by the test itself (ADR-0024).
 miniz_oxide.workspace = true
 

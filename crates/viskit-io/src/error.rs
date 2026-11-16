@@ -34,6 +34,9 @@ pub enum Error {
         /// The values.
         values: [f64; 3],
     },
+    /// A dataset of a kind no VTK file holds, by the kind's name: a `SparseVolume`.
+    #[error("a {0} is not written: no VTK file holds one")]
+    NotWritten(&'static str),
     /// A path had no file name, or one not in UTF-8, which no `.vtm` file can name.
     #[error("the path {0:?} has no file name in UTF-8")]
     PathName(std::path::PathBuf),

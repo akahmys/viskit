@@ -18,7 +18,9 @@ use crate::{Error, write_vti, write_vtp, write_vtu};
 ///
 /// # Errors
 ///
-/// [`Error::PathName`] if `path` has no file name in UTF-8, [`Error::Io`] if making the
+/// [`Error::NotWritten`] if the tree holds a `SparseVolume`, which no VTK file holds, and
+/// then nothing is written; [`Error::PathName`] if `path` has no file name in UTF-8,
+/// [`Error::Io`] if making the
 /// directory or writing a file fails, and the errors of [`write_vtu`], [`write_vtp`] and
 /// [`write_vti`] for a dataset in the tree.
 pub fn write_vtm(
@@ -26,6 +28,7 @@ pub fn write_vtm(
     options: &WriteOptions,
     path: impl AsRef<Path>,
 ) -> Result<(), Error> {
+    sparse_refused(multiblock)?;
     let path = path.as_ref();
     let stem = path
         .file_stem()
@@ -64,6 +67,21 @@ pub fn write_vtm(
     Ok(())
 }
 
+/// Refuses a tree holding a `SparseVolume` anywhere, walked with an explicit stack.
+fn sparse_refused(multiblock: &MultiBlock) -> Result<(), Error> {
+    let mut stack = vec![multiblock];
+    while let Some(tree) = stack.pop() {
+        for block in tree.blocks() {
+            match block.data() {
+                DataObject::Multi(inner) => stack.push(inner),
+                DataObject::Sparse(_) => return Err(Error::NotWritten("SparseVolume")),
+                DataObject::Image(_) | DataObject::Poly(_) | DataObject::Unstructured(_) => {}
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The `.vtm` file being made, and where its datasets go.
 struct Tree<'a> {
     xml: String,
@@ -96,6 +114,8 @@ impl Tree<'_> {
             DataObject::Image(_) => "vti",
             DataObject::Poly(_) => "vtp",
             DataObject::Unstructured(_) => "vtu",
+            // Refused before the walk began, by `sparse_refused`.
+            DataObject::Sparse(_) => return Err(Error::NotWritten("SparseVolume")),
         };
         let file_name = format!("{}_{}.{extension}", self.stem, self.datasets);
         let file = fs::File::create(self.directory.join(&file_name))?;
@@ -103,7 +123,7 @@ impl Tree<'_> {
             DataObject::Image(image) => write_vti(image, self.options, file)?,
             DataObject::Poly(data) => write_vtp(data, self.options, file)?,
             DataObject::Unstructured(grid) => write_vtu(grid, self.options, file)?,
-            DataObject::Multi(_) => {}
+            DataObject::Multi(_) | DataObject::Sparse(_) => {}
         }
         self.datasets += 1;
         let relative = escape(&format!("{}/{file_name}", self.stem))?;

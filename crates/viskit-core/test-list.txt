@@ -35,6 +35,11 @@ lib viskit_core poly::tests::a_cell_naming_no_point_is_refused
 lib viskit_core poly::tests::cell_data_of_another_tuple_count_is_refused
 lib viskit_core poly::tests::cells_of_every_kind_are_counted
 lib viskit_core poly::tests::the_data_given_is_read_back
+lib viskit_core sparse::tests::a_cube_s_origin_is_its_coordinates_rounded_down
+lib viskit_core sparse::tests::a_tile_refuses_an_edge_or_origin_by_value
+lib viskit_core sparse::tests::a_volume_refuses_a_leaf_or_tile_sharing_a_voxel_by_its_origin
+lib viskit_core sparse::tests::a_volume_refuses_a_leaf_s_origin_or_values_by_value
+lib viskit_core sparse::tests::leaves_and_tiles_are_kept_in_order_with_their_values
 lib viskit_core unstructured::tests::a_cell_naming_no_point_is_refused
 lib viskit_core unstructured::tests::a_fixed_cell_of_another_point_count_is_refused
 lib viskit_core unstructured::tests::a_grid_holds_its_cells_and_their_types

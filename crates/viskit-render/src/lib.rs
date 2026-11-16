@@ -7,6 +7,7 @@ mod image;
 mod renderer;
 mod scene;
 mod slice;
+mod surface;
 
 pub use camera::Camera;
 pub use colour::ColourMap;

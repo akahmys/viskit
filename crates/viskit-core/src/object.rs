@@ -2,6 +2,7 @@
 
 use crate::image::ImageData;
 use crate::poly::PolyData;
+use crate::sparse::SparseVolume;
 use crate::unstructured::UnstructuredGrid;
 
 /// Any dataset of the kinds built: what crosses crate boundaries and files.
@@ -13,6 +14,8 @@ pub enum DataObject {
     Poly(PolyData),
     /// An unstructured grid.
     Unstructured(UnstructuredGrid),
+    /// A sparse volume of `f32` scalars, which no VTK file holds.
+    Sparse(SparseVolume),
     /// Named datasets.
     Multi(MultiBlock),
 }
@@ -32,6 +35,12 @@ impl From<PolyData> for DataObject {
 impl From<UnstructuredGrid> for DataObject {
     fn from(data: UnstructuredGrid) -> Self {
         Self::Unstructured(data)
+    }
+}
+
+impl From<SparseVolume> for DataObject {
+    fn from(data: SparseVolume) -> Self {
+        Self::Sparse(data)
     }
 }
 

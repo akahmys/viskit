@@ -2,8 +2,9 @@
 
 Drawing viskit's datasets with wgpu. A [`Renderer`] draws a [`Scene`], [`Actor`]s seen by
 a [`Camera`] on a background, to an [`Image`] of RGBA8 pixels, without a window. An actor
-is a `PolyData`'s triangles in one colour, unlit; the camera projects in parallel, as VTK's
-names it. The renderer runs on the adapter wgpu chooses, a software one where a machine
+is a `PolyData`'s triangles in one colour, unlit; a slice of grids coloured by a
+[`ColourMap`]; or the isosurface of a `SparseVolume`, ray marched and lit by a light at the
+camera. The camera projects in parallel, as VTK's names it. The renderer runs on the adapter wgpu chooses, a software one where a machine
 has no GPU, and returns what wgpu reports as an error rather than panicking. viskit's
 ARCHITECTURE.md §9 has the rest.
 

@@ -270,7 +270,10 @@ fn leaves(tree: &MultiBlock) -> Vec<DataObject> {
     while let Some(data) = stack.pop() {
         match data {
             DataObject::Multi(inner) => stack.extend(inner.blocks().iter().rev().map(|b| b.data())),
-            other @ (DataObject::Image(_) | DataObject::Poly(_) | DataObject::Unstructured(_)) => {
+            other @ (DataObject::Image(_)
+            | DataObject::Poly(_)
+            | DataObject::Unstructured(_)
+            | DataObject::Sparse(_)) => {
                 out.push(other.clone());
             }
         }
@@ -291,7 +294,7 @@ fn every_dataset_of_a_tree_written_is_read_back_from_its_file() -> Result<(), Er
         let read: DataObject = match &expected {
             DataObject::Image(_) => read_vti(&file("vti")?[..], &options())?.into(),
             DataObject::Poly(_) => read_vtp(&file("vtp")?[..], &options())?.into(),
-            DataObject::Unstructured(_) | DataObject::Multi(_) => {
+            DataObject::Unstructured(_) | DataObject::Multi(_) | DataObject::Sparse(_) => {
                 read_vtu(&file("vtu")?[..], &options())?.into()
             }
         };
