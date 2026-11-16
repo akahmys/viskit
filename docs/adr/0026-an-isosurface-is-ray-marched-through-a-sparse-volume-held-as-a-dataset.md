@@ -1,7 +1,7 @@
 # ADR-0026: An isosurface is ray marched through a sparse volume held as a dataset
 
-- **Status**: Accepted in part: points 3 and 4 wait on the spike
-- **Date**: 2026-11-16, amended 2026-11-16
+- **Status**: Accepted
+- **Date**: 2026-11-16, amended 2026-11-16 and 2026-11-17
 
 ## Context
 
@@ -35,7 +35,7 @@ The owner accepted points 1, 2, 5, 6 and 7 on 2026-11-16, and asked for the spik
 which points 3 and 4 rest: two questions, Q-010 and Q-011, answered before any
 implementation (AGENTS.md Principle 3). The spike, `spikes/q010-isosurface/` and its
 [report](../../spikes/q010-isosurface/REPORT.md), ran on 2026-11-16 on Metal and on
-lavapipe. Points 3 and 4 below are its answers, proposed to the owner.
+lavapipe. Points 3 and 4 below are its answers, which the owner accepted on 2026-11-17.
 
 1. **What is drawn.** For a volume of `f32` scalars, the surface where the field equals a
    value `iso`. The field is the trilinear interpolation between voxel centres, voxel `v`
@@ -50,7 +50,7 @@ lavapipe. Points 3 and 4 below are its answers, proposed to the owner.
    or mask of brodo's. `viskit-brodo` fills it from a `GridView` by `regions` and `leaf`,
    copying the leaf values once. `viskit-render` reads only a `SparseVolume`, never brodo's
    frozen layout (S4). `piatto`'s reading of the buffer as it is stays brodo's design.
-3. **Its form on the GPU: Q-010, proposed from the spike.**
+3. **Its form on the GPU: Q-010.**
    - The leaf values sit in one storage buffer.
    - Regions of 128 voxels are found through a hash keyed by origin, with open
      addressing, at most half full, and MurmurHash3's finaliser over the key's mixed
@@ -63,7 +63,7 @@ lavapipe. Points 3 and 4 below are its answers, proposed to the owner.
    two spheres far apart. A hash of blocks was up to 1.9 times slower, and searches of
    sorted origins 4.6 to 15.5 times. A volume of more than 65536 leaves, or more than 8192
    regions holding blocks, is refused, naming its size, until a use asks for more.
-4. **The march and its computed check: Q-011, proposed from the spike.**
+4. **The march and its computed check: Q-011.**
    - **The march**:
      - It walks regions of 128, blocks of 8 and the cells between centres.
      - Each walk restarts where its parent reached, its boundaries computed from
@@ -112,8 +112,7 @@ lavapipe. Points 3 and 4 below are its answers, proposed to the owner.
 
 ## Consequences
 
-Q-010 and Q-011 are answered once the owner accepts points 3 and 4, before
-`SparseVolume` or a shader is written. lavapipe took 27 to 260 ms for the spike's views,
+Q-010 and Q-011 are answered, before `SparseVolume` or a shader is written. lavapipe took 27 to 260 ms for the spike's views,
 so the gate's scenes stay small. `DataObject::Sparse` stops being held, and
 ARCHITECTURE.md §5.4 and §10 describe it. A sparse volume reaches drawing by a copy of its
 leaf values, not in place. Volumes of other value types, transforms, more lights and more
