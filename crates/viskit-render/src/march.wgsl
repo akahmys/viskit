@@ -109,6 +109,11 @@ fn is_constant(e: u32) -> bool {
     return e == 0u || (e & TILE) != 0u;
 }
 
+// Whether two entries are both one value, the same.
+fn alike(a: u32, b: u32) -> bool {
+    return is_constant(a) && is_constant(b) && constant(a) == constant(b);
+}
+
 fn constant(e: u32) -> f32 {
     if e == 0u {
         return p.values.y;
@@ -154,14 +159,38 @@ fn eval(c: vec4<f32>, t: f32) -> f32 {
     return ((c.x * t + c.y) * t + c.z) * t + c.w;
 }
 
-// The cubic's first root in [0, h], or -1.
+// The first root of the cubic in [a, b], over which it is monotone, or -1.
+fn piece(c: vec4<f32>, a0: f32, b0: f32) -> f32 {
+    var a = a0;
+    var b = b0;
+    let fa = eval(c, a);
+    if fa == 0.0 {
+        return a;
+    }
+    let fb = eval(c, b);
+    if (fa < 0.0) == (fb < 0.0) && fb != 0.0 {
+        return -1.0;
+    }
+    let sa = fa < 0.0;
+    for (var j = 0; j < 30; j++) {
+        let m = 0.5 * (a + b);
+        if (eval(c, m) < 0.0) == sa {
+            a = m;
+        } else {
+            b = m;
+        }
+    }
+    return 0.5 * (a + b);
+}
+
+// The cubic's first root in [0, h], or -1: [0, h] cut where the derivative is zero, a
+// root outside it moved to its nearer end, so a piece may be empty. No array is written
+// by an index, which Direct3D's compiler refuses.
 fn first_root(c: vec4<f32>, h: f32) -> f32 {
-    var cuts = array<f32, 4>(0.0, h, h, h);
-    var n = 1u;
     let qa = 3.0 * c.x;
     let qb = 2.0 * c.y;
     let qc = c.z;
-    var r = array<f32, 2>(-1.0, -1.0);
+    var r = vec2<f32>(0.0, 0.0);
     if abs(qa) > 0.0 {
         let disc = qb * qb - 4.0 * qa * qc;
         if disc >= 0.0 {
@@ -172,40 +201,23 @@ fn first_root(c: vec4<f32>, h: f32) -> f32 {
             if q != 0.0 {
                 r2 = qc / q;
             }
-            r = array<f32, 2>(min(r1, r2), max(r1, r2));
+            r = vec2<f32>(min(r1, r2), max(r1, r2));
         }
     } else if abs(qb) > 0.0 {
-        r = array<f32, 2>(-qc / qb, -1.0);
+        r = vec2<f32>(-qc / qb, 0.0);
     }
-    for (var i = 0u; i < 2u; i++) {
-        if r[i] > 0.0 && r[i] < h {
-            cuts[n] = r[i];
-            n++;
-        }
+    let cut = clamp(r, vec2<f32>(0.0), vec2<f32>(h));
+    let lo = min(cut.x, cut.y);
+    let hi = max(cut.x, cut.y);
+    let first = piece(c, 0.0, lo);
+    if first >= 0.0 {
+        return first;
     }
-    cuts[n] = h;
-    for (var i = 0u; i < n; i++) {
-        var a = cuts[i];
-        var b = cuts[i + 1u];
-        let fa = eval(c, a);
-        if fa == 0.0 {
-            return a;
-        }
-        let fb = eval(c, b);
-        if (fa < 0.0) != (fb < 0.0) || fb == 0.0 {
-            let sa = fa < 0.0;
-            for (var j = 0; j < 30; j++) {
-                let m = 0.5 * (a + b);
-                if (eval(c, m) < 0.0) == sa {
-                    a = m;
-                } else {
-                    b = m;
-                }
-            }
-            return 0.5 * (a + b);
-        }
+    let second = piece(c, lo, hi);
+    if second >= 0.0 {
+        return second;
     }
-    return -1.0;
+    return piece(c, hi, h);
 }
 
 var<private> q0: vec3<f32>;
@@ -240,6 +252,11 @@ fn first(l: vec3<f32>) -> vec2<f32> {
         return vec2<f32>(1.0, l.y);
     }
     return vec2<f32>(2.0, l.z);
+}
+
+// Index `i` moved one step along axis `a` in the ray's direction.
+fn advance(i: vec3<i32>, a: i32) -> vec3<i32> {
+    return i + select(vec3<i32>(0), vec3<i32>(sign(d)), vec3<i32>(0, 1, 2) == vec3<i32>(a));
 }
 
 fn corner(i: i32) -> vec3<i32> {
@@ -279,8 +296,7 @@ fn march(at: vec3<f32>) -> vec3<f32> {
             }
         }
         t = rend;
-        let a = i32(rl.x);
-        ri[a] += i32(sign(d[a]));
+        ri = advance(ri, i32(rl.x));
     }
     return vec3<f32>(0.0);
 }
@@ -307,14 +323,13 @@ fn march_region(ri: vec3<i32>, t0: f32, rend: f32) -> vec3<f32> {
     for (var sf = 0; sf < 51 && tf < rend; sf++) {
         let bl = first(leaving(bi, 8.0));
         let bend = min(bl.y, rend);
-        var e: array<u32, 8>;
-        var same = true;
-        for (var i = 0; i < 8; i++) {
-            e[i] = block(bi + corner(i));
-            if !is_constant(e[i]) || constant(e[i]) != constant(e[0]) {
-                same = false;
-            }
-        }
+        let e = array<u32, 8>(
+            block(bi), block(bi + corner(1)), block(bi + corner(2)), block(bi + corner(3)),
+            block(bi + corner(4)), block(bi + corner(5)), block(bi + corner(6)),
+            block(bi + corner(7)),
+        );
+        let same = alike(e[0], e[1]) && alike(e[0], e[2]) && alike(e[0], e[3])
+            && alike(e[0], e[4]) && alike(e[0], e[5]) && alike(e[0], e[6]) && alike(e[0], e[7]);
         if !same || constant(e[0]) == p.values.x {
             let hit = march_block(bi, e, tf, bend);
             if hit.x != 0.0 {
@@ -323,7 +338,7 @@ fn march_region(ri: vec3<i32>, t0: f32, rend: f32) -> vec3<f32> {
         }
         tf = bend;
         let a = i32(bl.x);
-        bi[a] += i32(sign(d[a]));
+        bi = advance(bi, a);
         if bi[a] < ri[a] * 16 || bi[a] > ri[a] * 16 + 15 {
             break;
         }
@@ -338,23 +353,14 @@ fn march_block(bi: vec3<i32>, e: array<u32, 8>, t0: f32, bend: f32) -> vec3<f32>
     for (var sc = 0; sc < 27 && tc < bend; sc++) {
         let cl = first(leaving(ci, 1.0));
         let cend = min(cl.y, bend);
-        var c: array<f32, 8>;
-        var lo = 1e30;
-        var hi = -1e30;
-        for (var i = 0; i < 8; i++) {
-            let v = ci + corner(i);
-            let o = (v >> vec3<u32>(3u)) - bi;
-            let ent = e[o.x + 2 * o.y + 4 * o.z];
-            var x = 0.0;
-            if is_constant(ent) {
-                x = constant(ent);
-            } else {
-                x = leaves[(ent - 1u) * 512u + local(v)];
-            }
-            c[i] = x;
-            lo = min(lo, x);
-            hi = max(hi, x);
-        }
+        let c = array<f32, 8>(
+            voxel(e, bi, ci), voxel(e, bi, ci + corner(1)), voxel(e, bi, ci + corner(2)),
+            voxel(e, bi, ci + corner(3)), voxel(e, bi, ci + corner(4)),
+            voxel(e, bi, ci + corner(5)), voxel(e, bi, ci + corner(6)),
+            voxel(e, bi, ci + corner(7)),
+        );
+        let lo = min(min(min(c[0], c[1]), min(c[2], c[3])), min(min(c[4], c[5]), min(c[6], c[7])));
+        let hi = max(max(max(c[0], c[1]), max(c[2], c[3])), max(max(c[4], c[5]), max(c[6], c[7])));
         if lo <= iso && iso <= hi {
             let k = coefficients(c);
             let w = q0 + tc * d - vec3<f32>(ci);
@@ -365,12 +371,22 @@ fn march_block(bi: vec3<i32>, e: array<u32, 8>, t0: f32, bend: f32) -> vec3<f32>
         }
         tc = cend;
         let a = i32(cl.x);
-        ci[a] += i32(sign(d[a]));
+        ci = advance(ci, a);
         if ci[a] < bi[a] * 8 || ci[a] > bi[a] * 8 + 7 {
             break;
         }
     }
     return vec3<f32>(0.0);
+}
+
+// Voxel v's value, in block `bi`'s neighbourhood, whose eight blocks' entries are `e`.
+fn voxel(e: array<u32, 8>, bi: vec3<i32>, v: vec3<i32>) -> f32 {
+    let o = (v >> vec3<u32>(3u)) - bi;
+    let ent = e[o.x + 2 * o.y + 4 * o.z];
+    if is_constant(ent) {
+        return constant(ent);
+    }
+    return leaves[(ent - 1u) * 512u + local(v)];
 }
 
 // The ambient weight plus the rest by the cosine between the ray and the field's gradient
