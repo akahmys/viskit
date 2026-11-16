@@ -4,12 +4,14 @@ use viskit_core::{DataArray, PolyData};
 
 use crate::{Camera, Error};
 
-/// A `PolyData` drawn in one colour, unlit.
+/// Triangles drawn unlit, each in one colour: a `PolyData`'s in one colour, or a slice's
+/// (ADR-0025).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Actor {
     /// The corners of each triangle in turn, in world coordinates.
     corners: Vec<[f64; 3]>,
-    colour: [u8; 3],
+    /// Each triangle's colour.
+    colours: Vec<[u8; 3]>,
 }
 
 impl Actor {
@@ -49,7 +51,14 @@ impl Actor {
                 corners.push(corner);
             }
         }
-        Ok(Self { corners, colour })
+        let colours = vec![colour; corners.len() / 3];
+        Ok(Self { corners, colours })
+    }
+
+    /// An actor of the triangles of `corners`, three each, in `colours`, one each.
+    pub(crate) fn triangles(corners: Vec<[f64; 3]>, colours: Vec<[u8; 3]>) -> Self {
+        debug_assert_eq!(corners.len(), 3 * colours.len(), "three corners a colour");
+        Self { corners, colours }
     }
 }
 
@@ -94,12 +103,13 @@ impl Scene {
 
     /// The vertices of every triangle of the scene for an image of `aspect`, width over
     /// height: normalised device coordinates rounded to f32, a depth from 0 (nearest) to 1,
-    /// and the actor's colour.
+    /// and the triangle's colour.
     pub(crate) fn vertices(&self, aspect: f64) -> Vec<Vertex> {
         let projected: Vec<([f64; 3], [u8; 3])> = self
             .actors
             .iter()
-            .flat_map(|a| a.corners.iter().map(|&c| (self.camera.project(c, aspect), a.colour)))
+            .flat_map(|a| a.corners.as_chunks::<3>().0.iter().zip(&a.colours))
+            .flat_map(|(t, &colour)| t.map(|c| (self.camera.project(c, aspect), colour)))
             .collect();
         let near = projected.iter().map(|(p, _)| p[2]).fold(f64::INFINITY, f64::min);
         let far = projected.iter().map(|(p, _)| p[2]).fold(f64::NEG_INFINITY, f64::max);

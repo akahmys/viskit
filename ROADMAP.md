@@ -150,8 +150,21 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   file fails (T3). The CRC is held to Python's `zlib.crc32`, and VTK 9.7.2's
   `vtkPNGReader` reads each file to the test's pixels, an Oracle-tier test; a wrong CRC
   fails both, libpng refusing the file. The Image tier is whole for triangles, and Stage 3's first item done.
-- **Next**: a slice of an `ImageData` or a sparse volume, coloured by a colour map (§2,
-  Stage 3); its design is proposed to the owner in an ADR first.
+- **Done, last**: a slice coloured by a colour map (ADR-0025, its seven points accepted
+  by the owner on 2026-11-16): `Actor::slice` cuts an `ImageData` or nested `MultiBlock`s
+  of them by an axis plane, half-open, each cut cell's rectangle in its active cell
+  scalar's colour from a `ColourMap`. Its Image-tier test holds a grid and three blocks
+  of different and negative spacing sharing faces, planes on shared and outer faces among
+  them, seen along each axis and obliquely, and grids of all ten element types, 64-bit values beyond 32 bits among them, to the
+  cut cells and their colours computed in f64 at every pixel centre, on Metal; the
+  colour map is held to values worked by hand, its clamping to VTK 9.7.2's. Seven breaks
+  (the upper face cut, the lower not, the cells' order, negative spacing, a flat axis,
+  rounding down, three components taken) each fail at the assertion that guards them
+  (T3); a slice of the grid and one of the blocks are golden images, looked at (T8).
+  Its 120 mutants in the four files changed: 116 caught, 4 unviable, none missed, on
+  2026-11-16.
+- **Next**: an isosurface of a sparse volume by ray marching on the GPU (§2, Stage 3); its
+  design is proposed to the owner in an ADR first.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -249,7 +262,7 @@ Opened by the owner on 2026-11-13.
       drawing, on lavapipe where no GPU is (ADR-0022)
 - [x] `viskit-render`, headless first: `PolyData` drawn to an image, tested against
       golden images (TESTING.md §1, Image tier) (ADR-0023, ADR-0024)
-- [ ] A slice of an `ImageData` or a sparse volume, coloured by a colour map
+- [x] A slice of an `ImageData` or a sparse volume, coloured by a colour map (ADR-0025)
 - [ ] An isosurface of a sparse volume by ray marching on the GPU
 - [ ] A windowed program, a thin user of the library
 - [ ] The same drawing in a browser through WebAssembly

@@ -57,4 +57,33 @@ pub enum Error {
     /// More triangle corners in a scene, three a triangle, than a draw call counts.
     #[error("{0} triangle corners are more than one draw holds")]
     TooManyCorners(usize),
+    /// A dataset of a kind not sliced, by its name: only `ImageData` and `MultiBlock`s of
+    /// them are (ADR-0025).
+    #[error("a {0} is not sliced; only ImageData and MultiBlocks of them are")]
+    NotSliced(&'static str),
+    /// A grid whose active scalars are on its points only, which are not coloured yet.
+    #[error("the grid's active scalars are on its points, which are not coloured yet")]
+    PointScalars,
+    /// A grid with no active scalars on its cells to colour.
+    #[error("the grid has no active scalars on its cells to colour")]
+    NoScalars,
+    /// Active cell scalars of other than one component, by their number of components.
+    #[error("active scalars of {0} components are not coloured; only one is")]
+    ScalarComponents(usize),
+    /// A grid whose origin, spacing or a corner of a cut cell is not finite.
+    #[error("the grid has an origin, a spacing or a cut cell's corner that is not finite")]
+    GridNotFinite,
+    /// A colour map's fractions that are not at least two, increasing from 0 to 1, as
+    /// given.
+    #[error("a colour map's fractions {0:?} do not increase from 0 to 1")]
+    ColourPoints(Vec<f64>),
+    /// A colour map's range whose low end is not below its high one, or whose difference
+    /// is not finite.
+    #[error("a colour map's range from {low} to {high} is not a finite span")]
+    ColourRange {
+        /// The low end given.
+        low: f64,
+        /// The high end given.
+        high: f64,
+    },
 }

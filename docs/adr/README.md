@@ -54,3 +54,4 @@ A record is `Proposed` until the human accepts it.
 | [0022](0022-drawing-is-held-to-what-is-computed-without-drawing.md) | Drawing is held to what is computed without drawing, on a software adapter where no GPU is |
 | [0023](0023-viskit-render-starts-with-flat-triangles-drawn-headless.md) | `viskit-render` starts with flat triangles drawn headless |
 | [0024](0024-golden-images-are-png-drawn-on-the-mac-and-looked-at.md) | Golden images are PNG files drawn on the owner's Mac and looked at before they are committed |
+| [0025](0025-a-slice-is-cells-cut-by-an-axis-plane-coloured-on-the-cpu.md) | A slice is the cells an axis plane cuts, coloured by a colour map on the CPU |

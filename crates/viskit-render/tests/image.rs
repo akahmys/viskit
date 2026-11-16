@@ -7,8 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use viskit_core::{CellArray, DataArray, Points, PolyData};
-use viskit_render::{Actor, Camera, Error, Image, Renderer, Scene};
+use viskit_core::{
+    Array, Attribute, Attributes, CellArray, DataArray, DataObject, ImageData, MultiBlock, Points,
+    PolyData,
+};
+use viskit_render::{Actor, Axis, Camera, ColourMap, Error, Image, Renderer, Scene};
 
 type Triangle = [[f64; 3]; 3];
 
@@ -72,11 +75,25 @@ fn poly(part: &Part) -> PolyData {
     PolyData::new(Points::new(data).unwrap(), none(), none(), polys, none()).unwrap()
 }
 
+fn actors(parts: &[Part]) -> Vec<Actor> {
+    parts.iter().map(|part| Actor::new(&poly(part), part.colour).unwrap()).collect()
+}
+
 fn draw(view: View, background: [u8; 3], parts: &[Part], width: u32, height: u32) -> Image {
+    draw_actors(view, background, actors(parts), width, height)
+}
+
+fn draw_actors(
+    view: View,
+    background: [u8; 3],
+    actors: Vec<Actor>,
+    width: u32,
+    height: u32,
+) -> Image {
     let camera = Camera::parallel(view.focal, view.position, view.up, view.scale).unwrap();
     let mut scene = Scene::new(camera, background);
-    for part in parts {
-        scene.add(Actor::new(&poly(part), part.colour).unwrap());
+    for actor in actors {
+        scene.add(actor);
     }
     Renderer::headless().unwrap().draw(&scene, width, height).unwrap()
 }
@@ -377,8 +394,363 @@ fn a_size_of_zero_or_over_the_device_s_is_refused() {
     assert_eq!(renderer.draw(&scene, 1, max).map(|i| i.height()), Ok(max));
 }
 
-/// The scenes held to golden images (ADR-0024): the computed check's, by name.
-fn golden_scenes() -> Vec<(&'static str, View, [u8; 3], Vec<Part>)> {
+/// A regular grid as the test holds it: its cells' values, x fastest, in f64.
+struct Grid {
+    dims: [usize; 3],
+    origin: [f64; 3],
+    spacing: [f64; 3],
+    values: Vec<f64>,
+}
+
+impl Grid {
+    /// A grid of values from -0.3 to 1.3, beyond the test map's range at both ends.
+    fn new(dims: [usize; 3], origin: [f64; 3], spacing: [f64; 3], seed: u64) -> Self {
+        let mut rng = Rng(seed);
+        let cells = dims.iter().map(|d| d - 1).product();
+        let values = (0..cells).map(|_| 1.6 * rng.next() - 0.3).collect();
+        Self { dims, origin, spacing, values }
+    }
+
+    fn image(&self, data: DataArray) -> ImageData {
+        let mut cell = Attributes::new();
+        let index = cell.push(Array::new("v", 1, data).unwrap());
+        cell.set_active(Attribute::Scalars, index).unwrap();
+        ImageData::new(self.dims, self.origin, self.spacing).unwrap().with_cell_data(cell).unwrap()
+    }
+
+    fn data(&self) -> DataObject {
+        self.image(DataArray::F64(self.values.iter().copied().collect())).into()
+    }
+}
+
+/// Blue through white to red over 0 to 1, magenta for a NaN.
+fn test_map() -> ColourMap {
+    let points = vec![(0.0, [30, 60, 200]), (0.5, [240, 240, 240]), (1.0, [200, 40, 30])];
+    ColourMap::new(points, [0.0, 1.0], [255, 0, 255]).unwrap()
+}
+
+/// The cells of `grids` the plane cuts, computed cell by cell: each a part of two
+/// triangles, split along the other diagonal from the actor's, in its value's colour.
+fn slice_parts(grids: &[&Grid], axis: usize, at: f64, map: &ColourMap) -> Vec<Part> {
+    let (b, c) = ((axis + 1) % 3, (axis + 2) % 3);
+    let mut parts = Vec::new();
+    for grid in grids {
+        let mut n = 0;
+        let [nx, ny, nz] = grid.dims.map(|d| d - 1);
+        for z in 0..nz {
+            for y in 0..ny {
+                for x in 0..nx {
+                    let cell = [x, y, z];
+                    let bounds: [[f64; 2]; 3] = std::array::from_fn(|i| {
+                        let face = |k: usize| grid.origin[i] + k as f64 * grid.spacing[i];
+                        let (p, q) = (face(cell[i]), face(cell[i] + 1));
+                        [p.min(q), p.max(q)]
+                    });
+                    if bounds[axis][0] <= at && at < bounds[axis][1] {
+                        let point = |u: f64, v: f64| {
+                            let mut p = [0.0; 3];
+                            (p[axis], p[b], p[c]) = (at, u, v);
+                            p
+                        };
+                        let ([b0, b1], [c0, c1]) = (bounds[b], bounds[c]);
+                        let q = [point(b0, c0), point(b1, c0), point(b1, c1), point(b0, c1)];
+                        parts.push(Part {
+                            triangles: vec![[q[1], q[2], q[3]], [q[1], q[3], q[0]]],
+                            colour: map.colour(grid.values[n]),
+                            f32: false,
+                        });
+                    }
+                    n += 1;
+                }
+            }
+        }
+    }
+    parts
+}
+
+const AXES: [Axis; 3] = [Axis::X, Axis::Y, Axis::Z];
+
+/// A view of `focal` along `axis`, and one oblique to it.
+fn views(focal: [f64; 3], axis: usize, scale: f64) -> [View; 2] {
+    let mut along = focal;
+    along[axis] += 6.0;
+    let up = if axis == 2 { [0.0, 1.0, 0.0] } else { [0.0, 0.0, 1.0] };
+    let oblique = [focal[0] + 4.0, focal[1] - 3.0, focal[2] + 5.0];
+    [
+        View { focal, position: along, up, scale },
+        View { focal, position: oblique, up: [0.0, 0.0, 1.0], scale },
+    ]
+}
+
+/// Holds the slice of `data` by each plane, seen along its axis and obliquely, to the
+/// cells of `grids` it cuts, computed, at least 500 centres covered in each view.
+fn check_slices(data: &DataObject, grids: &[&Grid], planes: &[(usize, f64)], focal: [f64; 3]) {
+    let (map, background) = (test_map(), [0, 0, 0]);
+    for &(axis, at) in planes {
+        let parts = slice_parts(grids, axis, at, &map);
+        assert!(!parts.is_empty(), "{axis} at {at} cuts nothing");
+        for view in views(focal, axis, 3.0) {
+            let actor = Actor::slice(data, AXES[axis], at, &map).unwrap();
+            let image = draw_actors(view, background, vec![actor], 160, 120);
+            let expected = expected(view, background, &parts, 160, 120);
+            let (decided, covered) = check(&image, &expected, background);
+            assert!(covered > 500, "{axis} at {at}: {covered} of {decided} covered");
+        }
+    }
+}
+
+fn grid_a() -> Grid {
+    let mut grid = Grid::new([6, 5, 4], [-1.0, -0.5, 0.25], [0.5, 0.75, 1.0], 21);
+    grid.values[17] = f64::NAN;
+    grid
+}
+
+#[test]
+fn a_grid_s_slices_are_drawn_as_computed_at_pixel_centres() {
+    let grid = grid_a();
+    // x = 0 is a face between two cells; z = 0.25 is the grid's lower face.
+    let planes = [(0, 0.0), (0, 1.3), (1, 1.1), (2, 0.25), (2, 2.0)];
+    check_slices(&grid.data(), &[&grid], &planes, [0.25, 1.0, 1.75]);
+}
+
+/// Three grids sharing faces: one of unit cells, one of half cells beside it in x, one of
+/// negative spacing beside it in y, nested as `viskit-brodo` nests a sparse volume's.
+fn blocks() -> (DataObject, [Grid; 3]) {
+    let unit = Grid::new([3, 3, 3], [0.0; 3], [1.0; 3], 31);
+    let half = Grid::new([5, 5, 3], [2.0, 0.0, 0.0], [0.5, 0.5, 1.0], 32);
+    let negative = Grid::new([3, 3, 3], [2.0, 4.0, 2.0], [-1.0; 3], 33);
+    let (mut leaves, mut tiles, mut root) =
+        (MultiBlock::new(), MultiBlock::new(), MultiBlock::new());
+    leaves.push("0", unit.data());
+    leaves.push("1", negative.data());
+    tiles.push("0", half.data());
+    root.push("leaves", leaves);
+    root.push("tiles", tiles);
+    (root.into(), [unit, half, negative])
+}
+
+#[test]
+fn blocks_of_different_spacing_are_sliced_as_computed() {
+    let (data, [unit, half, negative]) = blocks();
+    // x = 2 and y = 2 are faces two grids share; z = 1 is a face within each.
+    let planes = [(0, 2.0), (0, 0.6), (1, 2.0), (1, 0.75), (2, 1.0)];
+    check_slices(&data, &[&unit, &half, &negative], &planes, [2.0, 2.0, 1.0]);
+}
+
+#[test]
+fn a_plane_on_a_grid_s_upper_face_or_beyond_it_cuts_nothing() {
+    let grid = grid_a();
+    let map = test_map();
+    for (axis, at) in [(0, 2.0), (1, 3.25), (2, 3.25), (2, 0.0), (0, f64::NAN), (1, f64::INFINITY)]
+    {
+        assert!(slice_parts(&[&grid], axis, at, &map).is_empty());
+        let actor = Actor::slice(&grid.data(), AXES[axis], at, &map).unwrap();
+        let view = views([0.25, 1.0, 1.75], axis, 3.0)[1];
+        let image = draw_actors(view, [9, 9, 9], vec![actor], 16, 16);
+        assert_eq!(image.pixels(), [9, 9, 9, 255].repeat(256), "{axis} at {at}");
+    }
+}
+
+#[test]
+fn a_flat_grid_s_slice_draws_nothing() {
+    // Along an axis of one point, a cell's lower face is its upper one: it is never cut,
+    // and a plane across the others meets it in a line.
+    let mut cell = Attributes::new();
+    let index = cell.push(Array::new("v", 1, DataArray::F64(Arc::from([0.5; 9]))).unwrap());
+    cell.set_active(Attribute::Scalars, index).unwrap();
+    let image = ImageData::new([4, 4, 1], [0.0; 3], [1.0; 3]).unwrap();
+    let data: DataObject = image.with_cell_data(cell).unwrap().into();
+    for (axis, at) in [(0, 1.5), (1, 0.5), (2, 0.0)] {
+        let actor = Actor::slice(&data, AXES[axis], at, &test_map()).unwrap();
+        let view = views([1.5, 1.5, 0.0], axis, 3.0)[1];
+        let image = draw_actors(view, [9, 9, 9], vec![actor], 16, 16);
+        assert_eq!(image.pixels(), [9, 9, 9, 255].repeat(256), "{axis} at {at}");
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the values are small whole numbers each type holds"
+)]
+#[test]
+fn every_element_type_is_read_as_f64() {
+    let (mut blocks, mut grids) = (MultiBlock::new(), Vec::new());
+    for i in 0..10_u32 {
+        let x = 3.5 * f64::from(i);
+        // 64-bit values beyond 32 bits, of both signs, read exactly as f64 holds them.
+        let values = match i {
+            5 => vec![-4_294_967_293.0, 4_294_967_301.0, 7.0],
+            9 => vec![4_294_967_301.0, 7.0, 12.0],
+            _ => vec![f64::from(i), f64::from(19 - i), 10.0],
+        };
+        let v = values.clone();
+        let data = match i {
+            0 => DataArray::F32(v.iter().map(|&x| x as f32).collect()),
+            1 => DataArray::F64(v.iter().copied().collect()),
+            2 => DataArray::I8(v.iter().map(|&x| x as i8).collect()),
+            3 => DataArray::I16(v.iter().map(|&x| x as i16).collect()),
+            4 => DataArray::I32(v.iter().map(|&x| x as i32).collect()),
+            5 => DataArray::I64(v.iter().map(|&x| x as i64).collect()),
+            6 => DataArray::U8(v.iter().map(|&x| x as u8).collect()),
+            7 => DataArray::U16(v.iter().map(|&x| x as u16).collect()),
+            8 => DataArray::U32(v.iter().map(|&x| x as u32).collect()),
+            _ => DataArray::U64(v.iter().map(|&x| x as u64).collect()),
+        };
+        let grid =
+            Grid { dims: [4, 2, 2], origin: [x, 0.0, 0.0], spacing: [1.0, 8.0, 1.0], values };
+        blocks.push(format!("{i}"), grid.image(data));
+        grids.push(grid);
+    }
+    let points = vec![(0.0, [0, 0, 0]), (1.0, [250, 190, 95])];
+    let map = ColourMap::new(points, [0.0, 19.0], [255, 0, 255]).unwrap();
+    let data = DataObject::from(blocks);
+    let view = View {
+        focal: [17.25, 4.0, 0.0],
+        position: [17.25, 4.0, 6.0],
+        up: [0.0, 1.0, 0.0],
+        scale: 9.5,
+    };
+    let image = draw_actors(
+        view,
+        [255, 255, 255],
+        vec![Actor::slice(&data, Axis::Z, 0.5, &map).unwrap()],
+        200,
+        100,
+    );
+    let grids: Vec<&Grid> = grids.iter().collect();
+    let expected = expected(view, [255, 255, 255], &slice_parts(&grids, 2, 0.5, &map), 200, 100);
+    // Value 0 is coloured black; the background is white.
+    let (decided, covered) = check(&image, &expected, [255, 255, 255]);
+    assert!(covered > decided / 4, "{covered} of {decided} covered");
+}
+
+#[test]
+fn a_slice_refuses_what_it_does_not_colour_by_name() {
+    let map = test_map();
+    let slice = |data: &DataObject| Actor::slice(data, Axis::X, 0.5, &map).map(|_| ());
+    let poly = poly(&Part { triangles: Vec::new(), colour: [0; 3], f32: false });
+    assert_eq!(slice(&poly.clone().into()), Err(Error::NotSliced("PolyData")));
+    let mut inner = MultiBlock::new();
+    inner.push("grid", grid_a().data());
+    inner.push("poly", poly);
+    let mut outer = MultiBlock::new();
+    outer.push("inner", inner);
+    assert_eq!(slice(&outer.into()), Err(Error::NotSliced("PolyData")));
+    assert_eq!(slice(&MultiBlock::new().into()), Ok(()));
+
+    let bare = || ImageData::new([2, 2, 2], [0.0; 3], [1.0; 3]).unwrap();
+    assert_eq!(slice(&bare().into()), Err(Error::NoScalars));
+    let one = |components: usize| {
+        let mut attributes = Attributes::new();
+        let values: Arc<[f64]> = vec![0.5; 8 * components].into();
+        let index = attributes.push(Array::new("v", components, DataArray::F64(values)).unwrap());
+        attributes.set_active(Attribute::Scalars, index).unwrap();
+        attributes
+    };
+    let points = bare().with_point_data(one(1)).unwrap();
+    assert_eq!(slice(&points.into()), Err(Error::PointScalars));
+    // Cell data of one cell, eight values for a point's, so the counts hold.
+    let three = ImageData::new([2, 2, 2], [0.0; 3], [1.0; 3]).unwrap();
+    let mut attributes = Attributes::new();
+    let index = attributes.push(Array::new("v", 3, DataArray::F64(Arc::from([0.5; 3]))).unwrap());
+    attributes.set_active(Attribute::Scalars, index).unwrap();
+    assert_eq!(
+        slice(&three.with_cell_data(attributes).unwrap().into()),
+        Err(Error::ScalarComponents(3))
+    );
+
+    let grid = |origin: [f64; 3], spacing: [f64; 3]| {
+        Grid { dims: [3, 3, 3], origin, spacing, values: vec![0.5; 8] }.data()
+    };
+    let at = |data: &DataObject, at: f64| Actor::slice(data, Axis::X, at, &map).map(|_| ());
+    assert_eq!(at(&grid([f64::NAN, 0.0, 0.0], [1.0; 3]), 99.0), Err(Error::GridNotFinite));
+    assert_eq!(at(&grid([0.0; 3], [1.0, f64::INFINITY, 1.0]), 99.0), Err(Error::GridNotFinite));
+    // Finite origin and spacing whose cut cell's corner overflows.
+    assert_eq!(at(&grid([0.0; 3], [1.0, 1e308, 1.0]), 0.5), Err(Error::GridNotFinite));
+    assert_eq!(at(&grid([0.0; 3], [1.0, 1e308, 1.0]), 99.0), Ok(()));
+}
+
+#[test]
+fn a_colour_map_colours_linearly_between_its_points_and_clamps() {
+    let points = vec![(0.0, [0, 0, 0]), (0.25, [100, 200, 40]), (1.0, [255, 0, 255])];
+    let map = ColourMap::new(points, [10.0, 30.0], [1, 2, 3]).unwrap();
+    assert_eq!(map.colour(10.0), [0, 0, 0]);
+    assert_eq!(map.colour(12.0), [40, 80, 16]); // 0.4 of the first span
+    assert_eq!(map.colour(15.0), [100, 200, 40]);
+    // A third of the second span: 151.67, 133.33, 111.67.
+    assert_eq!(map.colour(20.0), [152, 133, 112]);
+    assert_eq!(map.colour(30.0), [255, 0, 255]);
+    // Outside the range, the nearer end, as vtkColorTransferFunction clamps (ADR-0025).
+    assert_eq!(map.colour(9.0), [0, 0, 0]);
+    assert_eq!(map.colour(f64::NEG_INFINITY), [0, 0, 0]);
+    assert_eq!(map.colour(1e300), [255, 0, 255]);
+    assert_eq!(map.colour(f64::NAN), [1, 2, 3]);
+    // Half of 0 to 1 is rounded up, and of 2 to 1 too.
+    let half = ColourMap::new(vec![(0.0, [0, 2, 9]), (1.0, [1, 1, 9])], [0.0, 1.0], [0; 3]);
+    assert_eq!(half.unwrap().colour(0.5), [1, 2, 9]);
+}
+
+#[test]
+fn a_colour_map_refuses_fractions_and_ranges_by_value() {
+    let c = [0; 3];
+    let map = |fractions: &[f64], range: [f64; 2]| {
+        ColourMap::new(fractions.iter().map(|&f| (f, c)).collect(), range, c).map(|_| ())
+    };
+    for fractions in
+        [&[0.0][..], &[], &[0.1, 1.0], &[0.0, 0.9], &[0.0, 0.5, 0.5, 1.0], &[0.0, 0.6, 0.4, 1.0]]
+    {
+        assert_eq!(map(fractions, [0.0, 1.0]), Err(Error::ColourPoints(fractions.to_vec())));
+    }
+    assert!(matches!(map(&[0.0, f64::NAN, 1.0], [0.0, 1.0]), Err(Error::ColourPoints(_))));
+    for [low, high] in
+        [[1.0, 1.0], [2.0, 1.0], [f64::NAN, 1.0], [-1e308, 1e308], [0.0, f64::INFINITY]]
+    {
+        let refused = map(&[0.0, 1.0], [low, high]).unwrap_err();
+        assert!(matches!(refused, Error::ColourRange { .. }), "{low} {high}: {refused:?}");
+    }
+    assert_eq!(map(&[0.0, 1.0], [-1e307, 1e307]), Ok(()));
+}
+
+/// The scenes held to golden images (ADR-0024, ADR-0025): the computed check's, by name,
+/// and two of slices, a grid's and the blocks', cut on each axis and seen obliquely.
+fn golden_scenes() -> Vec<(&'static str, View, [u8; 3], Vec<Actor>)> {
+    let mut scenes: Vec<_> = triangle_scenes()
+        .into_iter()
+        .map(|(name, view, background, parts)| (name, view, background, actors(&parts)))
+        .collect();
+    let map = test_map();
+    let slices = |data: &DataObject, planes: [f64; 3]| -> Vec<Actor> {
+        AXES.iter()
+            .zip(planes)
+            .map(|(&axis, at)| Actor::slice(data, axis, at, &map).unwrap())
+            .collect()
+    };
+    let view = |focal: [f64; 3]| View {
+        focal,
+        position: [focal[0] + 5.0, focal[1] - 4.0, focal[2] + 3.0],
+        up: [0.0, 0.0, 1.0],
+        scale: 3.0,
+    };
+    let grid = grid_a();
+    scenes.push((
+        "slice-grid",
+        view([0.25, 1.0, 1.75]),
+        [10, 20, 30],
+        slices(&grid.data(), [0.0, 1.1, 2.0]),
+    ));
+    let (blocks, _) = blocks();
+    scenes.push((
+        "slice-blocks",
+        view([2.0, 2.0, 1.0]),
+        [10, 20, 30],
+        slices(&blocks, [2.0, 2.0, 1.0]),
+    ));
+    scenes
+}
+
+/// The computed check's scenes of triangles.
+fn triangle_scenes() -> Vec<(&'static str, View, [u8; 3], Vec<Part>)> {
     let positions = [[6.0, 4.0, 9.0], [-7.0, 3.0, -8.0], [1.0, 0.5, 1.5]];
     let mut scenes: Vec<_> = ["seeded-1", "seeded-2", "seeded-3"]
         .into_iter()
@@ -406,8 +778,8 @@ fn scenes_are_drawn_as_their_golden_images() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
     let bless = std::env::var("VISKIT_BLESS_IMAGES").is_ok_and(|v| v == "1");
     let mut failures = Vec::new();
-    for (name, view, background, parts) in golden_scenes() {
-        let image = draw(view, background, &parts, 256, 256);
+    for (name, view, background, actors) in golden_scenes() {
+        let image = draw_actors(view, background, actors, 256, 256);
         let path = data.join(format!("{name}.png"));
         if bless {
             std::fs::create_dir_all(&data).unwrap();

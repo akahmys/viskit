@@ -278,7 +278,18 @@ design it would follow:
   behind the camera's position or in front of it, as a parallel projection sees both. Points reach the camera's
   frame in f64 and only then are rounded to f32, so that `F64` points far from the origin
   are drawn as near it. What wgpu reports is returned as an error, never left to its
-  handler, which panics. Lights, colour maps, transforms and windows are held.
+  handler, which panics. Lights, transforms and windows are held.
+- Built (ADR-0025): `Actor::slice` cuts an `ImageData`, or a `MultiBlock` of them nested
+  to any depth, by the plane perpendicular to an `Axis` at a world coordinate. A cell is
+  cut when the coordinate lies from its lower face up to, not including, its upper one, so
+  a plane on a face two cells or blocks share cuts one cell and a plane on a grid's upper
+  face none; each cut cell is drawn as the rectangle where the plane meets it, in the
+  colour of the cell's active scalar, one component read as f64. A `ColourMap` places
+  colours at fractions of a range of values, colours a value linearly in RGB between the
+  two around it, rounded to 8 bits, clamps a value outside the range to the nearer end's
+  colour, as VTK's `vtkColorTransferFunction` does by default, and gives a NaN its own
+  colour. Colours are computed on the CPU, once per cell; point scalars, oblique planes
+  and preset maps are held.
 - A sparse volume is drawn by ray marching its tree on the GPU, as brodo's held viewer
   `piatto` is designed (brodo's ARCHITECTURE.md, section 6.2), rather than by expanding it.
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the
