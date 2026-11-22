@@ -4,11 +4,10 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 use viskit_core::{
-    Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
-    UnstructuredGrid,
+    Association, CellArray, CellType, DataArray, ImageData, Points, UnstructuredGrid,
 };
 
-use crate::gather::{from_u64, gather_attributes, gather_points, scalar_as_f64};
+use crate::gather::{from_u64, gather_attributes, gather_points, resolve_scalar, scalar_as_f64};
 use crate::{Error, Filter};
 
 /// Which scalar array [`Threshold`] tests.
@@ -222,45 +221,6 @@ fn check_finite(bound: f64) -> Result<(), Error> {
         return Err(Error::NonFiniteBound(bound));
     }
     Ok(())
-}
-
-fn attrs_for<'a>(
-    point_data: &'a Attributes,
-    cell_data: &'a Attributes,
-    association: Association,
-) -> &'a Attributes {
-    match association {
-        Association::Point => point_data,
-        Association::Cell => cell_data,
-    }
-}
-
-fn resolve_scalar<'a>(
-    point_data: &'a Attributes,
-    cell_data: &'a Attributes,
-    source: &ScalarSource,
-) -> Result<(Association, &'a DataArray), Error> {
-    let (association, array) = match source {
-        ScalarSource::Active(assoc) => {
-            let array = attrs_for(point_data, cell_data, *assoc)
-                .active(Attribute::Scalars)
-                .ok_or(Error::MissingActiveScalars(*assoc))?;
-            (*assoc, array)
-        }
-        ScalarSource::Named(assoc, name) => {
-            let array = attrs_for(point_data, cell_data, *assoc)
-                .get(name)
-                .ok_or_else(|| Error::MissingArray { association: *assoc, name: name.clone() })?;
-            (*assoc, array)
-        }
-    };
-    if array.components() != 1 {
-        return Err(Error::ScalarComponents {
-            name: array.name().to_owned(),
-            components: array.components(),
-        });
-    }
-    Ok((association, array.data()))
 }
 
 fn compact_points(used: &[bool]) -> (Vec<usize>, Vec<i64>) {

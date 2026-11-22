@@ -14,6 +14,9 @@ versions `Cargo.lock` pins; a row names what else it draws on.
 | VTK-CAM | `vtkCamera`'s documentation as VTK 9.7.2's Python module gives it (`SetParallelScale`, `SetViewUp`, `GetDirectionOfProjection`, `OrthogonalizeViewUp`), read on 2026-11-13: a parallel scale is half the viewport's height in world units, and the direction of projection runs from the position to the focal point. `vtkRenderer.WorldToView`, run on 2026-11-13, gave the projection `crates/viskit-render/src/camera.rs` computes to within 2.3e-16 at 20 points |
 | VTK-CTF | `vtkColorTransferFunction` run in VTK 9.7.2's Python on 2026-11-16, its clamping on as by default: a value below the first point is given the first point's colour, and one above the last the last's |
 | VTK-THR | `vtkThreshold` run in VTK 9.7.2's Python on 2026-11-22: inclusive `BETWEEN`, `LOWER` and `UPPER` bounds, `NaN` failing every predicate and kept under `Invert`, `AllScalars` defaulting to true, `Invert` negating the per-cell decision, zero-point cells always dropped, surviving cells and compacted points in ascending original index order, `Int64` compared as `f64`, all five active attributes and `FieldData` preserved, and `vtkImageData` mapped to `Voxel`, `Pixel`, `Line` or `Vertex` cells |
+| MC-LC | Lorensen, W. E. and Cline, H. E. (1987), "Marching Cubes: A High Resolution 3D Surface Construction Algorithm", *ACM SIGGRAPH Computer Graphics* 21(4), 163–169: the 8-corner, 12-edge cube classification and linear edge intersection |
+| MC-MON | Montani, C., Scateni, R. and Scopigno, R. (1994), "A modified look-up table for implicit disambiguation of Marching Cubes", *The Visual Computer* 10, 353–355: implicit separation of `>= iso` corners across ambiguous cube faces for crack-free meshes |
+| VTK-MC | `vtkMarchingCubes`, `vtkContourFilter` and `vtkFlyingEdges3D` run in VTK 9.7.2's Python on 2026-11-22: `v >= iso` classification, `-∇f` triangle winding, exact triangle count and directed face-boundary agreement across all 256 masks, integer interpolation rounding half away from zero, and `cell_data` propagation |
 
 ## The rules and the harness, from brodo
 
@@ -100,3 +103,5 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/error.rs` | nothing else |
 | `crates/viskit-filters/src/gather.rs` | nothing else |
 | `crates/viskit-filters/src/threshold.rs` | VTK-THR, for `Threshold`'s predicate, inversion, zero-point cell, compaction and `ImageData` cell-type behaviour (ADR-0029) |
+| `crates/viskit-filters/src/marching_cubes.rs` | MC-LC and MC-MON, for the 12-edge cube topology, Montani implicit face disambiguation and interior-diagonal ear clipping; VTK-MC, for `-∇f` triangle winding verified across all 256 masks (ADR-0030) |
+| `crates/viskit-filters/src/contour.rs` | VTK-MC, for point classification, integer attribute rounding and `cell_data` propagation (ADR-0030) |

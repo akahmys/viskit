@@ -1,9 +1,12 @@
 #![doc = include_str!("../README.md")]
 
+mod contour;
 mod error;
 mod gather;
+mod marching_cubes;
 mod threshold;
 
+pub use contour::Contour;
 pub use error::Error;
 pub use threshold::{PointMode, ScalarSource, Threshold};
 

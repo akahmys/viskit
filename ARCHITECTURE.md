@@ -223,8 +223,19 @@ pub trait Filter<Input>: Send + Sync + 'static {
   keeps its point type (`F32` or `F64`). Surviving cells stay in ascending cell order,
   surviving points are compacted in ascending point order, all arrays and active roles of
   `point_data` and `cell_data` are gathered onto them, and `field_data` is shared.
-- Other filters join by use; candidates are slice, contour (marching cubes on
-  `ImageData`), clip, glyph and a sparse volume to `ImageData` blocks.
+- Built (ADR-0030): `Contour` extracts triangle isosurfaces as a `PolyData` with `F64`
+  points from a 3D `ImageData` (`dims[a] >= 2` on every axis, refusing others) over a
+  single-component `Point` array selected by `ScalarSource`. `Contour::value` and
+  `Contour::values` (refusing empty or non-finite iso lists) derive all 256 cube cases
+  without external tables using Lorensen–Cline cube topology, Montani implicit face
+  disambiguation and interior-diagonal ear clipping (`-∇f` winding), merge vertices by
+  exact corner or edge keys, skip voxels with `NaN` corners, drop degenerate triangles and
+  unreferenced vertices, linearly interpolate all `point_data` arrays (rounding integers
+  half away from zero), copy `cell_data` from source voxels, preserve all active roles,
+  share `field_data`, and compute slices and vertices deterministically in parallel with
+  `rayon`.
+- Other filters join by use; candidates are slice, clip, glyph and a sparse volume to
+  `ImageData` blocks.
 
 ## 7. Pipeline (`viskit-pipeline`, held)
 

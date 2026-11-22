@@ -36,6 +36,23 @@ pub enum Error {
         /// Its number of components.
         components: usize,
     },
+    /// An image grid did not have at least two points along every axis.
+    #[error("contour requires a 3D ImageData with dimensions >= 2 on every axis, got {0:?}")]
+    NotThreeDimensional([usize; 3]),
+    /// A filter did not support the requested scalar association.
+    #[error("{filter} does not support {association:?} scalars")]
+    UnsupportedAssociation {
+        /// The filter name.
+        filter: &'static str,
+        /// The unsupported association.
+        association: Association,
+    },
+    /// No iso-values were supplied to a contour filter.
+    #[error("contour requires at least one iso-value")]
+    NoIsoValues,
+    /// A contour iso-value was NaN or infinite.
+    #[error("contour iso-value {0} must be finite")]
+    NonFiniteIso(f64),
     /// Constructing an output dataset failed a data-model invariant.
     #[error(transparent)]
     Core(#[from] viskit_core::Error),

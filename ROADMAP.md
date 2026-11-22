@@ -237,8 +237,21 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   against `vtkThreshold`; five hand-applied breaks and the `wasm32` rule check each failed
   at their guarding assertions (T3). Mutants over all 4 files in `crates/viskit-filters/src/`
   on 2026-11-22: 145 tested in 84 s, 124 caught, 21 unviable, none missed.
-- **Next**: Stage 4's next filter candidate (§2: contour / marching cubes, slice, clip,
-  glyph, or sparse volume to `ImageData` blocks).
+- **Done, last**: `viskit-filters` gained `Contour` (ADR-0030): clean-room `const fn`
+  Marching Cubes with Montani implicit face disambiguation, exact topological `VertexKey`
+  merging, degenerate-triangle dropping, `NaN` voxel skipping, all-type `point_data`
+  interpolation and `cell_data` copying over 3D `ImageData` -> triangle `PolyData`.
+  Verified on 2026-11-22 with 4 new unit tests (`contour` + `marching_cubes`) and 10
+  integration/reference/manifold/determinism tests plus 2 VTK 9.7.2 Oracle tests (all 256
+  masks vs `vtkMarchingCubes`, smooth sphere SDF, closed 12³ random noise grid, `t = 0.25`
+  attribute interpolation vs `vtkContourFilter`, and `scripts/audit/vtk_oracle.py`), T8
+  visual inspection of a rendered 16³ sphere contour PNG (456 vertices, 908 triangles, zero
+  holes or red backfaces), and five hand-applied breaks each failing at its guarding
+  assertion (T3). Mutants over all 5 changed files (`lib.rs`, `error.rs`, `gather.rs`,
+  `marching_cubes.rs`, `contour.rs`) on 2026-11-22: 376 tested in 4m, 224 caught, 152
+  unviable, none missed.
+- **Next**: Stage 4's next filter candidate (§2: slice, clip, glyph, or sparse volume to
+  `ImageData` blocks).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -357,8 +370,11 @@ Opened by the owner on 2026-11-22.
 - [x] `viskit-filters`: `Filter<Input>` trait and `Threshold` over `UnstructuredGrid` and
       `ImageData` (ADR-0029), deterministic in parallel via `rayon` and matched bit-for-bit
       against VTK 9.7.2's `vtkThreshold`
-- [ ] Candidates, chosen by use: contour (marching cubes), slice, clip, glyph, sparse volume
-      to `ImageData` blocks
+- [x] `viskit-filters`: `Contour` (clean-room Marching Cubes with Montani face
+      disambiguation) over 3D `ImageData` into triangle `PolyData` (ADR-0030), deterministic
+      in parallel via `rayon`, verified across all 256 masks, sphere SDF, 12³ noise grid,
+      and interpolated attributes against VTK 9.7.2
+- [ ] Candidates, chosen by use: slice, clip, glyph, sparse volume to `ImageData` blocks
 - [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
 - [ ] The retrospective and refactoring (PLANNING.md §7)

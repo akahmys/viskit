@@ -1,6 +1,7 @@
 //! Oracle tier: bit-exact comparison of `Threshold` against VTK 9.7.2's `vtkThreshold`
 //! via `scripts/audit/vtk_oracle.py` (TESTING.md T13, ADR-0029).
 
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -8,10 +9,10 @@ use std::sync::Arc;
 
 use viskit_core::{
     Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
-    UnstructuredGrid,
+    PolyData, UnstructuredGrid,
 };
-use viskit_filters::{Filter, PointMode, ScalarSource, Threshold};
-use viskit_io::{WriteOptions, write_vti, write_vtu};
+use viskit_filters::{Contour, Filter, PointMode, ScalarSource, Threshold};
+use viskit_io::{WriteOptions, write_vti, write_vtp, write_vtu};
 
 struct VtkCase<'a> {
     tag: &'a str,
@@ -364,4 +365,275 @@ fn image_fixture(dims: [usize; 3]) -> ImageData {
         .expect("pd")
         .with_cell_data(build_attrs(nc, "c", &c_vals))
         .expect("cd")
+}
+
+fn poly_boundary_pairs(poly: &PolyData) -> BTreeSet<([u8; 3], [u8; 3])> {
+    let DataArray::F64(flat) = poly.points().data() else { panic!("f64") };
+    let key = |id: i64| -> [u8; 3] {
+        let idx = usize::try_from(id).expect("idx") * 3;
+        [flat[idx], flat[idx + 1], flat[idx + 2]].map(|x| {
+            if x > 0.75 {
+                2
+            } else if x > 0.25 {
+                1
+            } else {
+                0
+            }
+        })
+    };
+    let mut dir = BTreeSet::new();
+    for tri in poly.polys().iter() {
+        let ks = [key(tri[0]), key(tri[1]), key(tri[2])];
+        for (u, v) in [(ks[0], ks[1]), (ks[1], ks[2]), (ks[2], ks[0])] {
+            if !dir.remove(&(v, u)) {
+                dir.insert((u, v));
+            }
+        }
+    }
+    dir
+}
+
+const VTK_MASKS_SCRIPT: &str = r#"
+import vtk, numpy as np
+from vtk.util import numpy_support
+for mask in range(256):
+    img = vtk.vtkImageData(); img.SetDimensions(2, 2, 2)
+    vals = np.array([1.0 if ((mask >> c) & 1) else -1.0 for c in range(8)], dtype=np.float64)
+    sa = numpy_support.numpy_to_vtk(vals); sa.SetName("s"); img.GetPointData().SetScalars(sa)
+    f = vtk.vtkMarchingCubes(); f.SetInputData(img); f.SetComputeNormals(False); f.SetValue(0, 0.0); f.Update()
+    out = f.GetOutput()
+    n = out.GetNumberOfPolys()
+    edges = set()
+    if n:
+        pts = numpy_support.vtk_to_numpy(out.GetPoints().GetData())
+        conn = numpy_support.vtk_to_numpy(out.GetPolys().GetConnectivityArray())
+        key = lambda p: tuple(int(round(c * 2)) for c in p)
+        for t in range(n):
+            ks = [key(pts[conn[3*t + k]]) for k in range(3)]
+            for u, v in ((ks[0], ks[1]), (ks[1], ks[2]), (ks[2], ks[0])):
+                if (v, u) in edges: edges.remove((v, u))
+                else: edges.add((u, v))
+    sig = ";".join(f"{a[0]},{a[1]},{a[2]}->{b[0]},{b[1]},{b[2]}" for a, b in sorted(edges))
+    print(f"{mask} {n} {sig}")
+"#;
+
+const VTK_CONTOUR_COMPARE_SCRIPT: &str = r#"
+import sys, vtk, numpy as np
+from vtk.util import numpy_support
+in_p, vis_p, check_mass = sys.argv[1:]
+r1 = vtk.vtkXMLImageDataReader(); r1.SetFileName(in_p); r1.Update()
+cf = vtk.vtkContourFilter(); cf.SetInputData(r1.GetOutput())
+cf.SetComputeNormals(False); cf.SetComputeGradients(False); cf.SetValue(0, 0.0); cf.Update()
+vtk_out = cf.GetOutput()
+r2 = vtk.vtkXMLPolyDataReader(); r2.SetFileName(vis_p); r2.Update()
+vis_out = r2.GetOutput()
+assert vtk_out.GetNumberOfPoints() == vis_out.GetNumberOfPoints(), (vtk_out.GetNumberOfPoints(), vis_out.GetNumberOfPoints())
+assert vtk_out.GetNumberOfPolys() == vis_out.GetNumberOfPolys(), (vtk_out.GetNumberOfPolys(), vis_out.GetNumberOfPolys())
+for d in (vtk_out, vis_out):
+    fe = vtk.vtkFeatureEdges(); fe.SetInputData(d)
+    fe.BoundaryEdgesOn(); fe.FeatureEdgesOff(); fe.ManifoldEdgesOff(); fe.NonManifoldEdgesOn(); fe.Update()
+    assert fe.GetOutput().GetNumberOfCells() == 0, fe.GetOutput().GetNumberOfCells()
+if check_mass == "1":
+    m1 = vtk.vtkMassProperties(); m1.SetInputData(vtk_out); m1.Update()
+    m2 = vtk.vtkMassProperties(); m2.SetInputData(vis_out); m2.Update()
+    assert abs(m1.GetSurfaceArea() - m2.GetSurfaceArea()) < 1e-3, (m1.GetSurfaceArea(), m2.GetSurfaceArea())
+    assert abs(m1.GetVolume() - m2.GetVolume()) < 1e-3, (m1.GetVolume(), m2.GetVolume())
+vp = np.sort(numpy_support.vtk_to_numpy(vtk_out.GetPoints().GetData()), axis=0)
+wp = np.sort(numpy_support.vtk_to_numpy(vis_out.GetPoints().GetData()), axis=0)
+assert np.max(np.abs(vp - wp)) < 1e-5, np.max(np.abs(vp - wp))
+assert vtk_out.GetPointData().GetNumberOfArrays() == vis_out.GetPointData().GetNumberOfArrays()
+assert vtk_out.GetCellData().GetNumberOfArrays() == vis_out.GetCellData().GetNumberOfArrays()
+assert vtk_out.GetFieldData().GetNumberOfArrays() == vis_out.GetFieldData().GetNumberOfArrays()
+"#;
+
+const VTK_CONTOUR_ATTR_SCRIPT: &str = r#"
+import sys, vtk, numpy as np
+from vtk.util import numpy_support
+in_p, vis_p = sys.argv[1:]
+r1 = vtk.vtkXMLImageDataReader(); r1.SetFileName(in_p); r1.Update()
+cf = vtk.vtkContourFilter(); cf.SetInputData(r1.GetOutput())
+cf.SetComputeNormals(False); cf.SetComputeGradients(False); cf.SetValue(0, 0.0); cf.Update()
+ko = cf.GetOutput()
+r2 = vtk.vtkXMLPolyDataReader(); r2.SetFileName(vis_p); r2.Update()
+vo = r2.GetOutput()
+kp = np.sort(numpy_support.vtk_to_numpy(ko.GetPoints().GetData()), axis=0)
+vp = np.sort(numpy_support.vtk_to_numpy(vo.GetPoints().GetData()), axis=0)
+assert np.max(np.abs(kp - vp)) < 1e-5
+for name in ("i", "i_half"):
+    assert np.array_equal(numpy_support.vtk_to_numpy(ko.GetPointData().GetArray(name)), numpy_support.vtk_to_numpy(vo.GetPointData().GetArray(name)))
+assert np.max(np.abs(numpy_support.vtk_to_numpy(ko.GetPointData().GetArray("v")) - numpy_support.vtk_to_numpy(vo.GetPointData().GetArray("v")))) < 1e-5
+assert np.array_equal(numpy_support.vtk_to_numpy(ko.GetCellData().GetArray("cid")), numpy_support.vtk_to_numpy(vo.GetCellData().GetArray("cid")))
+"#;
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_contour_matches_vtk_all_256_masks() {
+    let run = Command::new(root().join("out/vtk-venv/bin/python"))
+        .args(["-I", "-c", VTK_MASKS_SCRIPT])
+        .output()
+        .expect("vtk");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let stdout = String::from_utf8(run.stdout).expect("utf8");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 256);
+    for line in lines {
+        let mut parts = line.splitn(3, ' ');
+        let mask: u8 = parts.next().expect("m").parse().expect("u8");
+        let vtk_tris: usize = parts.next().expect("n").parse().expect("usize");
+        let vtk_sig = parts.next().unwrap_or("");
+        let vals: Vec<f64> =
+            (0..8).map(|c| if (mask >> c) & 1 != 0 { 1.0 } else { -1.0 }).collect();
+        let mut pd = Attributes::new();
+        let si = pd.push(Array::new("s", 1, DataArray::F64(Arc::from(vals))).expect("s"));
+        pd.set_active(Attribute::Scalars, si).expect("s");
+        let img = ImageData::new([2, 2, 2], [0.0; 3], [1.0; 3])
+            .expect("i")
+            .with_point_data(pd)
+            .expect("pd");
+        let poly = Contour::value(ScalarSource::Active(Association::Point), 0.0)
+            .expect("c")
+            .execute(&img)
+            .expect("r");
+        assert_eq!(poly.n_cells(), vtk_tris, "mask {mask}");
+        let ours_sig = poly_boundary_pairs(&poly)
+            .into_iter()
+            .map(|(a, b)| format!("{},{},{}->{},{},{}", a[0], a[1], a[2], b[0], b[1], b[2]))
+            .collect::<Vec<_>>()
+            .join(";");
+        assert_eq!(ours_sig, vtk_sig, "boundary mismatch on mask {mask}");
+    }
+}
+
+fn contour_sphere_fixture() -> ImageData {
+    let [nx, ny, nz] = [10_usize, 9, 8];
+    let (origin, spacing) = ([1.5, -2.0, 0.5], [0.5, 0.6, 0.7]);
+    let c =
+        [origin[0] + 4.5 * spacing[0], origin[1] + 4.0 * spacing[1], origin[2] + 3.5 * spacing[2]];
+    let mut s_vals = Vec::with_capacity(nx * ny * nz);
+    for k in 0..nz {
+        for j in 0..ny {
+            for i in 0..nx {
+                let p = [
+                    origin[0] + (i as f64) * spacing[0],
+                    origin[1] + (j as f64) * spacing[1],
+                    origin[2] + (k as f64) * spacing[2],
+                ];
+                let d = ((p[0] - c[0]).powi(2) + (p[1] - c[1]).powi(2) + (p[2] - c[2]).powi(2))
+                    .sqrt()
+                    - 1.4;
+                s_vals.push(d);
+            }
+        }
+    }
+    let pd = build_attrs(nx * ny * nz, "p", &s_vals);
+    let cd = build_attrs(9 * 8 * 7, "c", &(0..504).map(f64::from).collect::<Vec<_>>());
+    let mut fd = Attributes::new();
+    fd.push(Array::new("f", 1, DataArray::I32(Arc::from([7, 8]))).expect("f"));
+    ImageData::new([nx, ny, nz], origin, spacing)
+        .expect("s")
+        .with_point_data(pd)
+        .expect("pd")
+        .with_cell_data(cd)
+        .expect("cd")
+        .with_field_data(fd)
+}
+
+fn contour_noise_fixture() -> ImageData {
+    let mut n_vals = vec![1.0_f64; 12 * 12 * 12];
+    let mut st = 0x9E37_79B9_7F4A_7C15_u64;
+    for k in 1..11 {
+        for j in 1..11 {
+            for i in 1..11 {
+                st ^= st << 13;
+                st ^= st >> 7;
+                st ^= st << 17;
+                n_vals[i + 12 * (j + 12 * k)] = 2.0
+                    * (f64::from(u32::try_from(st >> 32).expect("u")) / f64::from(u32::MAX))
+                    - 1.0;
+            }
+        }
+    }
+    let npd = build_attrs(12 * 12 * 12, "p", &n_vals);
+    ImageData::new([12, 12, 12], [0.0; 3], [1.0; 3]).expect("n").with_point_data(npd).expect("pd")
+}
+
+fn check_contour_attr_oracle(dir: &Path) {
+    let mut pd = Attributes::new();
+    let si = pd.push(
+        Array::new("s", 1, DataArray::F64(Arc::from([-1.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0])))
+            .expect("s"),
+    );
+    pd.set_active(Attribute::Scalars, si).expect("s");
+    pd.push(
+        Array::new("i", 1, DataArray::I32(Arc::from([10, 14, 14, 14, 14, 14, 14, 14]))).expect("i"),
+    );
+    pd.push(
+        Array::new("i_half", 1, DataArray::I32(Arc::from([1, 3, 3, 3, 3, 3, 3, 3]))).expect("h"),
+    );
+    let mut v = vec![0.0_f32, 1.0, 2.0];
+    for _ in 1..8 {
+        v.extend_from_slice(&[4.0, 5.0, 6.0]);
+    }
+    let vi = pd.push(Array::new("v", 3, DataArray::F32(Arc::from(v))).expect("v"));
+    pd.set_active(Attribute::Vectors, vi).expect("v");
+    let mut cd = Attributes::new();
+    cd.push(Array::new("cid", 1, DataArray::I32(Arc::from([42]))).expect("c"));
+    let img = ImageData::new([2, 2, 2], [0.0; 3], [1.0; 3])
+        .expect("i")
+        .with_point_data(pd)
+        .expect("pd")
+        .with_cell_data(cd)
+        .expect("cd");
+    let (in_p, vis_p) = (dir.join("attr.vti"), dir.join("attr_viskit.vtp"));
+    write_vti(&img, &WriteOptions::default(), File::create(&in_p).expect("c")).expect("w");
+    let poly = Contour::value(ScalarSource::Active(Association::Point), 0.0)
+        .expect("c")
+        .execute(&img)
+        .expect("r");
+    write_vtp(&poly, &WriteOptions::default(), File::create(&vis_p).expect("c")).expect("w");
+    let run = Command::new(root().join("out/vtk-venv/bin/python"))
+        .args([
+            "-I",
+            "-c",
+            VTK_CONTOUR_ATTR_SCRIPT,
+            in_p.to_str().expect("u"),
+            vis_p.to_str().expect("u"),
+        ])
+        .output()
+        .expect("vtk");
+    assert!(run.status.success(), "attr: {}", String::from_utf8_lossy(&run.stderr));
+}
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_contour_matches_vtk_sphere_and_noise() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_contour");
+    std::fs::create_dir_all(&dir).expect("dir");
+    for (name, img, check_mass) in
+        [("sphere", contour_sphere_fixture(), "1"), ("noise", contour_noise_fixture(), "0")]
+    {
+        let in_p = dir.join(format!("{name}.vti"));
+        let vis_p = dir.join(format!("{name}_viskit.vtp"));
+        write_vti(&img, &WriteOptions::default(), File::create(&in_p).expect("c")).expect("w");
+        let poly = Contour::value(ScalarSource::Active(Association::Point), 0.0)
+            .expect("c")
+            .execute(&img)
+            .expect("r");
+        write_vtp(&poly, &WriteOptions::default(), File::create(&vis_p).expect("c")).expect("w");
+        let lines = oracle_lines(&vis_p);
+        assert!(!lines.iter().any(|l| l.starts_with("degenerate ")), "degenerate cells in {name}");
+        let run = Command::new(root().join("out/vtk-venv/bin/python"))
+            .args([
+                "-I",
+                "-c",
+                VTK_CONTOUR_COMPARE_SCRIPT,
+                in_p.to_str().expect("u"),
+                vis_p.to_str().expect("u"),
+                check_mass,
+            ])
+            .output()
+            .expect("vtk");
+        assert!(run.status.success(), "{name}: {}", String::from_utf8_lossy(&run.stderr));
+    }
+    check_contour_attr_oracle(&dir);
 }

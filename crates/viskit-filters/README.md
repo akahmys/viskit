@@ -4,11 +4,14 @@ Deterministic parallel filters over viskit's datasets. Each filter implements [`
 holding only its parameters and taking an input dataset by shared reference without mutable
 pipeline state.
 
-Currently built (ADR-0029):
+Currently built (ADR-0029, ADR-0030):
 
 - [`Threshold`] extracts cells of an `UnstructuredGrid` or `ImageData` whose values pass a
   scalar predicate (`Threshold::between`, `Threshold::below`, `Threshold::above`),
   compacting surviving points and preserving point, cell and field attributes.
+- [`Contour`] extracts triangle isosurfaces (`PolyData`) from a 3D `ImageData` over a
+  point scalar array using Marching Cubes (`Contour::value`, `Contour::values`), merging
+  shared vertices topologically and interpolating `point_data`.
 
 viskit's ARCHITECTURE.md §6 has the rest.
 
