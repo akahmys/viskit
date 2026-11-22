@@ -212,7 +212,13 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   was shown to fail on a `wasm32`-only `compile_error!` (T3) and then pass; `web.wasm`
   builds cleanly. Its 72 mutants in `renderer.rs` and `screen.rs`: 48 caught, 24 unviable,
   none missed, on 2026-11-22. Verified by the owner in a WebGPU browser on 2026-11-22.
-- **Next**: Stage 3's retrospective and refactoring (§2, Stage 3; PLANNING.md §7).
+- **Done, last**: Stage 3's retrospective and refactoring (PLANNING.md §7), on 2026-11-22:
+  nothing was refactored in library code; `ViewState` stays self-contained in
+  `examples/view.rs` and `examples/web.rs` rather than expanding `viskit-render`'s API;
+  stale status text in `README.md`, `ARCHITECTURE.md` and `ROADMAP.md` is updated; and no
+  rule was changed (the gate already runs full `cargo deny check`). Every item of Stage 3
+  is done.
+- **Next**: Stage 3's closing checks chosen by the owner, then version 0.4.0 (TESTING.md V2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -299,7 +305,7 @@ Opened by the owner on 2026-11-10, its prerequisite met by brodo 1.2.0's
 **Exit**: a grid of brodo's golden files written as `.vtm` and read back by VTK with every
 value the same.
 
-### Stage 3 — drawing (held)
+### Stage 3 — drawing
 
 **Trigger**: a user asks for a viewer or for drawing to embed, or grids too large for
 ParaView must be looked at.
@@ -314,7 +320,9 @@ Opened by the owner on 2026-11-13.
 - [x] An isosurface of a sparse volume by ray marching on the GPU (ADR-0026)
 - [x] A windowed program, a thin user of the library (ADR-0027)
 - [x] The same drawing in a browser through WebAssembly (ADR-0028)
-- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; `ViewState`
+      kept self-contained in each example; stale status text in README.md,
+      ARCHITECTURE.md and ROADMAP.md updated
 
 **Exit**: a brodo cache file opened in the windowed program, its isosurface and a moving
 slice drawn.

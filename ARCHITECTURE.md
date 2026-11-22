@@ -234,7 +234,7 @@ design it would follow:
 - Streaming (pieces, extents) is left room for by a request argument to `update`, not
   built.
 
-## 8. Files (`viskit-io`, next)
+## 8. Files (`viskit-io`, built in part)
 
 | Format | Read | Write | Status |
 | :--- | :--- | :--- | :--- |
@@ -285,7 +285,7 @@ design it would follow:
   behind the camera's position or in front of it, as a parallel projection sees both. Points reach the camera's
   frame in f64 and only then are rounded to f32, so that `F64` points far from the origin
   are drawn as near it. What wgpu reports is returned as an error, never left to its
-  handler, which panics. Lights, transforms and windows are held.
+  handler, which panics. Lights and transforms are held.
 - Built (ADR-0025): `Actor::slice` cuts an `ImageData`, or a `MultiBlock` of them nested
   to any depth, by the plane perpendicular to an `Axis` at a world coordinate. A cell is
   cut when the coordinate lies from its lower face up to, not including, its upper one, so

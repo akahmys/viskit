@@ -3,9 +3,11 @@
 Scientific data in pure Rust, in the style of VTK: grids and meshes with named arrays,
 filters as pure functions, VTK's file formats at the boundary, and drawing with WebGPU.
 
-Nothing is built yet. [ARCHITECTURE.md](ARCHITECTURE.md) is the map of the whole
-structure; [ROADMAP.md](ROADMAP.md) says which part is built next and what use starts
-each of the rest.
+`viskit-core`, `viskit-io`, `viskit-brodo` and `viskit-render` are built in part: the
+data model, VTK XML reading and writing, brodo grid conversions and WebGPU drawing.
+[ARCHITECTURE.md](ARCHITECTURE.md) is the map of the whole structure;
+[ROADMAP.md](ROADMAP.md) says which part is built next and what use starts each of the
+rest.
 
 ## How it is written
 
