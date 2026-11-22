@@ -60,3 +60,4 @@ A record is `Proposed` until the human accepts it.
 | [0028](0028-drawing-in-a-browser-uses-async-screen-and-web-example.md) | Drawing in a browser uses async `Screen` constructors and draws, and an example of `viskit-render` |
 | [0029](0029-viskit-filters-starts-with-threshold.md) | `viskit-filters` starts with `Threshold` over `UnstructuredGrid` and `ImageData` |
 | [0030](0030-contour-extracts-isosurfaces-by-marching-cubes.md) | `Contour` extracts triangle isosurfaces from `ImageData` by Marching Cubes |
+| [0031](0031-slice-cuts-datasets-by-oriented-planes.md) | `Slice` cuts `ImageData`, `UnstructuredGrid` and `PolyData` by oriented planes |

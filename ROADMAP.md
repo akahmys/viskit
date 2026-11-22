@@ -250,7 +250,24 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   assertion (T3). Mutants over all 5 changed files (`lib.rs`, `error.rs`, `gather.rs`,
   `marching_cubes.rs`, `contour.rs`) on 2026-11-22: 376 tested in 4m, 224 caught, 152
   unviable, none missed.
-- **Next**: Stage 4's next filter candidate (§2: slice, clip, glyph, or sparse volume to
+- **Done, last**: `viskit-filters` gained `Plane` and `Slice` (ADR-0031): oriented plane
+  normalization, uniform `d >= offset` cutting across `ImageData` (3D–0D/empty),
+  `UnstructuredGrid` (all 14 linear `CellType`s preserving `F32`/`F64` points) and `PolyData`
+  into `PolyData`, clean-room `const fn` `Tetra` (16), `Pyramid` (32) and `Wedge` (64)
+  tables alongside `Voxel`/`Hexahedron` (`TABLE`, 256), non-monotonic concave polygon
+  sorting, exact corner/point/edge welding, degenerate geometry dropping, all-type
+  `point_data` interpolation and `verts`/`lines`/`polys` `cell_data` ordering. Verified on
+  2026-11-22 with 3 new unit tests (`plane` + `slice`), 4-table verification in
+  `marching_cubes`, 16 integration/reference/manifold/determinism tests in `tests/slice.rs`,
+  the README doctest, and 2 VTK 9.7.2 Oracle tests (35 3D cell sweeps plus `ImageData`, mixed
+  `UnstructuredGrid`, `PolyData`, standalone `Vertex`, `[Quad, Line]` and shared-face
+  `2-Hex`), T8 visual inspection of rendered oblique slices (16³ `ImageData`: 520 points,
+  950 triangles; mixed `UnstructuredGrid`: 17 points, 7 triangles, 1 line, 1 vertex; zero
+  holes or red backfaces), and five hand-applied breaks each failing at its guarding
+  assertion (T3). Mutants over all 8 files in `crates/viskit-filters/src/` (`lib.rs`,
+  `error.rs`, `gather.rs`, `threshold.rs`, `marching_cubes.rs`, `plane.rs`, `slice.rs`,
+  `slice_mesh.rs`) on 2026-11-22: 636 tested in 15m, 454 caught, 182 unviable, none missed.
+- **Next**: Stage 4's next filter candidate (§2: clip, glyph, or sparse volume to
   `ImageData` blocks).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
@@ -374,7 +391,10 @@ Opened by the owner on 2026-11-22.
       disambiguation) over 3D `ImageData` into triangle `PolyData` (ADR-0030), deterministic
       in parallel via `rayon`, verified across all 256 masks, sphere SDF, 12³ noise grid,
       and interpolated attributes against VTK 9.7.2
-- [ ] Candidates, chosen by use: slice, clip, glyph, sparse volume to `ImageData` blocks
+- [x] `viskit-filters`: `Plane` and `Slice` over `ImageData`, `UnstructuredGrid` (all 14
+      linear cell types) and `PolyData` into `PolyData` (ADR-0031), deterministic in
+      parallel via `rayon` and matched against VTK 9.7.2's `vtkCutter`
+- [ ] Candidates, chosen by use: clip, glyph, sparse volume to `ImageData` blocks
 - [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
 - [ ] The retrospective and refactoring (PLANNING.md §7)

@@ -17,6 +17,7 @@ versions `Cargo.lock` pins; a row names what else it draws on.
 | MC-LC | Lorensen, W. E. and Cline, H. E. (1987), "Marching Cubes: A High Resolution 3D Surface Construction Algorithm", *ACM SIGGRAPH Computer Graphics* 21(4), 163–169: the 8-corner, 12-edge cube classification and linear edge intersection |
 | MC-MON | Montani, C., Scateni, R. and Scopigno, R. (1994), "A modified look-up table for implicit disambiguation of Marching Cubes", *The Visual Computer* 10, 353–355: implicit separation of `>= iso` corners across ambiguous cube faces for crack-free meshes |
 | VTK-MC | `vtkMarchingCubes`, `vtkContourFilter` and `vtkFlyingEdges3D` run in VTK 9.7.2's Python on 2026-11-22: `v >= iso` classification, `-∇f` triangle winding, exact triangle count and directed face-boundary agreement across all 256 masks, integer interpolation rounding half away from zero, and `cell_data` propagation |
+| VTK-CUT | `vtkCutter`, `vtkPlaneCutter` and `vtkPlane` run in VTK 9.7.2's Python on 2026-11-22: `d >= offset` classification for single-cell emission on shared faces, `-normal` triangle winding, exact triangle count and boundary agreement across all 624 3D cell masks (`Tetra`, `Pyramid`, `Wedge`, `Hexahedron`, `Voxel`), lower-dimensional line/vertex mapping, and `F32`/`F64` precision preservation on `UnstructuredGrid` |
 
 ## The rules and the harness, from brodo
 
@@ -103,5 +104,8 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/error.rs` | nothing else |
 | `crates/viskit-filters/src/gather.rs` | nothing else |
 | `crates/viskit-filters/src/threshold.rs` | VTK-THR, for `Threshold`'s predicate, inversion, zero-point cell, compaction and `ImageData` cell-type behaviour (ADR-0029) |
-| `crates/viskit-filters/src/marching_cubes.rs` | MC-LC and MC-MON, for the 12-edge cube topology, Montani implicit face disambiguation and interior-diagonal ear clipping; VTK-MC, for `-∇f` triangle winding verified across all 256 masks (ADR-0030) |
+| `crates/viskit-filters/src/marching_cubes.rs` | MC-LC and MC-MON, for 3D cell topology, Montani implicit face disambiguation and interior-diagonal ear clipping; VTK-MC and VTK-CUT, for `-∇f` / `-normal` triangle winding verified across all 256 voxel/hexahedron, 16 tetra, 32 pyramid and 64 wedge masks (ADR-0030, ADR-0031) |
 | `crates/viskit-filters/src/contour.rs` | VTK-MC, for point classification, integer attribute rounding and `cell_data` propagation (ADR-0030) |
+| `crates/viskit-filters/src/plane.rs` | nothing else |
+| `crates/viskit-filters/src/slice.rs` | VTK-CUT, for plane classification, winding and output layout over `ImageData`, `UnstructuredGrid` and `PolyData` (ADR-0031) |
+| `crates/viskit-filters/src/slice_mesh.rs` | VTK-CUT, for 0D–3D linear cell slicing, `F32`/`F64` point preservation and VTK `PolyData` cell ordering (ADR-0031) |

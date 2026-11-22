@@ -272,7 +272,7 @@ fn gather_unstructured_cells(
     Ok((cells, Arc::from(types)))
 }
 
-struct ImageTopology {
+pub(crate) struct ImageTopology {
     nx: usize,
     stride_xy: usize,
     cx: usize,
@@ -283,7 +283,7 @@ struct ImageTopology {
 }
 
 impl ImageTopology {
-    fn from_dimensions(dims: [usize; 3]) -> Self {
+    pub(crate) fn from_dimensions(dims: [usize; 3]) -> Self {
         let [nx, ny, nz] = dims;
         let stride_xy = nx * ny;
         let cx = (nx - 1).max(1);
@@ -305,7 +305,11 @@ impl ImageTopology {
         Self { nx, stride_xy, cx, cy, active_strides, n_corners, cell_type }
     }
 
-    fn corners(&self, cell_index: usize) -> ([usize; 8], usize) {
+    pub(crate) fn cell_type(&self) -> CellType {
+        self.cell_type
+    }
+
+    pub(crate) fn corners(&self, cell_index: usize) -> ([usize; 8], usize) {
         let i = cell_index % self.cx;
         let j = (cell_index / self.cx) % self.cy;
         let k = cell_index / (self.cx * self.cy);
@@ -356,7 +360,7 @@ fn gather_image_cells(
     Ok((cells, types))
 }
 
-fn image_points_f64(image: &ImageData, kept_points: &[usize]) -> Result<Points, Error> {
+pub(crate) fn image_points_f64(image: &ImageData, kept_points: &[usize]) -> Result<Points, Error> {
     let [nx, ny, _] = image.dimensions();
     let origin = image.origin();
     let spacing = image.spacing();

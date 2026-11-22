@@ -53,6 +53,18 @@ pub enum Error {
     /// A contour iso-value was NaN or infinite.
     #[error("contour iso-value {0} must be finite")]
     NonFiniteIso(f64),
+    /// A slice plane origin or normal contained a non-finite component.
+    #[error("plane origin and normal components must be finite")]
+    NonFinitePlane,
+    /// A slice plane normal had zero length.
+    #[error("plane normal must not be zero")]
+    ZeroNormal,
+    /// No offsets were supplied to a slice filter.
+    #[error("slice requires at least one offset")]
+    NoSliceOffsets,
+    /// A slice offset was NaN or infinite.
+    #[error("slice offset {0} must be finite")]
+    NonFiniteOffset(f64),
     /// Constructing an output dataset failed a data-model invariant.
     #[error(transparent)]
     Core(#[from] viskit_core::Error),

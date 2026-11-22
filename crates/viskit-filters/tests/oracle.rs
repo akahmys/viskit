@@ -11,7 +11,7 @@ use viskit_core::{
     Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
     PolyData, UnstructuredGrid,
 };
-use viskit_filters::{Contour, Filter, PointMode, ScalarSource, Threshold};
+use viskit_filters::{Contour, Filter, Plane, PointMode, ScalarSource, Slice, Threshold};
 use viskit_io::{WriteOptions, write_vti, write_vtp, write_vtu};
 
 struct VtkCase<'a> {
@@ -636,4 +636,394 @@ fn oracle_contour_matches_vtk_sphere_and_noise() {
         assert!(run.status.success(), "{name}: {}", String::from_utf8_lossy(&run.stderr));
     }
     check_contour_attr_oracle(&dir);
+}
+
+const VTK_SLICE_COMPARE_SCRIPT: &str = r#"
+import sys, vtk, numpy as np
+from vtk.util import numpy_support
+for spec in sys.argv[1:]:
+    kind, in_p, vis_p, ox, oy, oz, nx, ny, nz = spec.split("|")
+    reader = {
+        "vti": vtk.vtkXMLImageDataReader,
+        "vtu": vtk.vtkXMLUnstructuredGridReader,
+        "vtp": vtk.vtkXMLPolyDataReader,
+    }[kind]()
+    reader.SetFileName(in_p); reader.Update()
+    pl = vtk.vtkPlane()
+    pl.SetOrigin(float(ox), float(oy), float(oz))
+    pl.SetNormal(float(nx), float(ny), float(nz))
+    c = vtk.vtkCutter(); c.SetInputData(reader.GetOutput()); c.SetCutFunction(pl); c.Update()
+    ko = c.GetOutput()
+    r2 = vtk.vtkXMLPolyDataReader(); r2.SetFileName(vis_p); r2.Update()
+    vo = r2.GetOutput()
+    assert ko.GetNumberOfVerts() == vo.GetNumberOfVerts(), (spec, ko.GetNumberOfVerts(), vo.GetNumberOfVerts())
+    assert ko.GetNumberOfLines() == vo.GetNumberOfLines(), (spec, ko.GetNumberOfLines(), vo.GetNumberOfLines())
+    assert ko.GetNumberOfPolys() == vo.GetNumberOfPolys(), (spec, ko.GetNumberOfPolys(), vo.GetNumberOfPolys())
+    assert ko.GetNumberOfPoints() == vo.GetNumberOfPoints(), (spec, ko.GetNumberOfPoints(), vo.GetNumberOfPoints())
+    if ko.GetNumberOfPolys():
+        m1 = vtk.vtkMassProperties(); m1.SetInputData(ko); m1.Update()
+        m2 = vtk.vtkMassProperties(); m2.SetInputData(vo); m2.Update()
+        assert abs(m1.GetSurfaceArea() - m2.GetSurfaceArea()) < 1e-3, (spec, m1.GetSurfaceArea(), m2.GetSurfaceArea())
+    if ko.GetNumberOfPoints():
+        vp = np.sort(numpy_support.vtk_to_numpy(ko.GetPoints().GetData()), axis=0)
+        wp = np.sort(numpy_support.vtk_to_numpy(vo.GetPoints().GetData()), axis=0)
+        assert np.max(np.abs(vp - wp)) < 1e-5, (spec, np.max(np.abs(vp - wp)))
+    assert ko.GetPointData().GetNumberOfArrays() == vo.GetPointData().GetNumberOfArrays(), spec
+    assert ko.GetCellData().GetNumberOfArrays() == vo.GetCellData().GetNumberOfArrays(), spec
+    assert ko.GetFieldData().GetNumberOfArrays() == vo.GetFieldData().GetNumberOfArrays(), spec
+    for i in range(vo.GetCellData().GetNumberOfArrays()):
+        name = vo.GetCellData().GetArray(i).GetName()
+        ka = numpy_support.vtk_to_numpy(ko.GetCellData().GetArray(name))
+        va = numpy_support.vtk_to_numpy(vo.GetCellData().GetArray(name))
+        assert np.array_equal(ka, va), (spec, name, ka, va)
+"#;
+
+fn slice_spec(kind: &str, in_p: &Path, vis_p: &Path, plane: Plane) -> String {
+    let (o, n) = (plane.origin(), plane.normal());
+    format!(
+        "{kind}|{}|{}|{:.17e}|{:.17e}|{:.17e}|{:.17e}|{:.17e}|{:.17e}",
+        in_p.to_str().expect("u"),
+        vis_p.to_str().expect("u"),
+        o[0],
+        o[1],
+        o[2],
+        n[0],
+        n[1],
+        n[2],
+    )
+}
+
+fn run_slice_vtk_batch(checks: &[(&str, &Path, &Path, Plane)]) {
+    let mut args = vec!["-I".to_owned(), "-c".to_owned(), VTK_SLICE_COMPARE_SCRIPT.to_owned()];
+    for &(kind, in_p, vis_p, plane) in checks {
+        let lines = oracle_lines(vis_p);
+        assert!(!lines.iter().any(|l| l.starts_with("degenerate ")), "degenerate cells in {kind}");
+        args.push(slice_spec(kind, in_p, vis_p, plane));
+    }
+    let run =
+        Command::new(root().join("out/vtk-venv/bin/python")).args(&args).output().expect("vtk");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+}
+
+const MIXED_UG_PTS: [[f32; 3]; 27] = [
+    [0.0, 0.0, 0.0],
+    [1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, 0.0, 1.0],
+    [0.0, 4.0, 0.0],
+    [1.0, 4.0, 0.0],
+    [1.0, 5.0, 0.0],
+    [0.0, 5.0, 0.0],
+    [0.5, 4.5, 1.0],
+    [0.0, 6.0, 0.0],
+    [1.0, 6.0, 0.0],
+    [0.0, 7.0, 0.0],
+    [0.0, 6.0, 1.0],
+    [1.0, 6.0, 1.0],
+    [0.0, 7.0, 1.0],
+    [0.0, 8.0, 0.0],
+    [1.0, 8.0, 0.0],
+    [1.0, 9.0, 0.0],
+    [0.0, 9.0, 0.0],
+    [0.0, 8.0, 1.0],
+    [1.0, 8.0, 1.0],
+    [1.0, 9.0, 1.0],
+    [0.0, 9.0, 1.0],
+    [0.0, 2.5, 0.0],
+    [1.0, 2.5, 0.0],
+    [0.0, 3.5, 0.0],
+    [1.0, 3.5, 0.0],
+];
+
+fn oracle_mixed_ug() -> UnstructuredGrid {
+    let pts = Points::new(DataArray::F32(Arc::from(
+        MIXED_UG_PTS.into_iter().flatten().collect::<Vec<_>>(),
+    )))
+    .expect("pts");
+    let conn = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+        26, 25, 23, 24,
+    ];
+    let off = [0, 4, 9, 15, 23, 27, 29];
+    let types = [
+        CellType::Tetra,
+        CellType::Pyramid,
+        CellType::Wedge,
+        CellType::Hexahedron,
+        CellType::Quad,
+        CellType::Line,
+    ];
+    let pd = build_attrs(27, "p", &(0..27).map(f64::from).collect::<Vec<_>>());
+    let mut cd = Attributes::new();
+    let ci = cd.push(
+        Array::new("cid", 1, DataArray::I32(Arc::from([10, 20, 30, 40, 50, 60]))).expect("c"),
+    );
+    cd.set_active(Attribute::Scalars, ci).expect("c");
+    UnstructuredGrid::new(
+        pts,
+        CellArray::new(Arc::from(off), Arc::from(conn)).expect("c"),
+        Arc::from(types),
+    )
+    .expect("ug")
+    .with_point_data(pd)
+    .expect("pd")
+    .with_cell_data(cd)
+    .expect("cd")
+}
+
+type CellShape<'a> = (&'a str, CellType, &'a [[f64; 3]], &'a [i64]);
+
+fn sweep_cell_shape(dir: &Path, shape: CellShape<'_>, out: &mut Vec<(PathBuf, PathBuf, Plane)>) {
+    let (name, ctype, coords, conn) = shape;
+    let flat: Vec<f64> = coords.iter().flat_map(|p| *p).collect();
+    let off = Arc::from([0, i64::try_from(conn.len()).expect("l")]);
+    let ug = UnstructuredGrid::new(
+        Points::new(DataArray::F64(Arc::from(flat))).expect("p"),
+        CellArray::new(off, Arc::from(conn)).expect("c"),
+        Arc::from([ctype]),
+    )
+    .expect("ug");
+    let in_p = dir.join(format!("{name}.vtu"));
+    write_vtu(&ug, &WriteOptions::default(), File::create(&in_p).expect("c")).expect("w");
+    let planes = [
+        ([0.35, 0.35, 0.35], [1.0, 2.0, 3.0]),
+        ([0.35, 0.35, 0.35], [-2.0, 1.0, -3.0]),
+        ([0.25, 0.6, 0.4], [1.0, -1.0, 0.5]),
+        ([0.4, 0.25, 0.7], [0.3, 1.1, -0.7]),
+        ([0.55, 0.45, 0.3], [1.0, 0.0, 0.0]),
+        ([0.55, 0.45, 0.3], [0.0, 1.0, 0.0]),
+        ([0.55, 0.45, 0.3], [0.0, 0.0, 1.0]),
+    ];
+    for (pi, &(o, n)) in planes.iter().enumerate() {
+        let pl = Plane::from_origin_normal(o, n).expect("pl");
+        let vis_p = dir.join(format!("{name}_{pi}.vtp"));
+        write_vtp(
+            &Slice::plane(pl).execute(&ug).expect("sl"),
+            &WriteOptions::default(),
+            File::create(&vis_p).expect("c"),
+        )
+        .expect("w");
+        out.push((in_p.clone(), vis_p, pl));
+    }
+}
+
+const SWEEP_SHAPES: [CellShape<'static>; 5] = [
+    (
+        "tet",
+        CellType::Tetra,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        &[0, 1, 2, 3],
+    ),
+    (
+        "pyr",
+        CellType::Pyramid,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.5, 0.5, 1.0]],
+        &[0, 1, 2, 3, 4],
+    ),
+    (
+        "wed",
+        CellType::Wedge,
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [0.0, 1.0, 1.0],
+        ],
+        &[0, 1, 2, 3, 4, 5],
+    ),
+    (
+        "hex",
+        CellType::Hexahedron,
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0],
+        ],
+        &[0, 1, 2, 3, 4, 5, 6, 7],
+    ),
+    (
+        "vox",
+        CellType::Voxel,
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [0.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0],
+        ],
+        &[0, 1, 2, 3, 4, 5, 6, 7],
+    ),
+];
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_slice_matches_vtk_3d_cell_sweeps() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_slice_sweeps");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let mut runs = Vec::with_capacity(35);
+    for shape in SWEEP_SHAPES {
+        sweep_cell_shape(&dir, shape, &mut runs);
+    }
+    let checks: Vec<(&str, &Path, &Path, Plane)> =
+        runs.iter().map(|(i, v, p)| ("vtu", i.as_path(), v.as_path(), *p)).collect();
+    run_slice_vtk_batch(&checks);
+}
+
+fn write_sliced_vtu(
+    dir: &Path,
+    stem: &str,
+    ug: &UnstructuredGrid,
+    plane: Plane,
+) -> (PathBuf, PathBuf, Plane) {
+    let (in_p, out_p) = (dir.join(format!("{stem}.vtu")), dir.join(format!("{stem}_cut.vtp")));
+    write_vtu(ug, &WriteOptions::default(), File::create(&in_p).expect("c")).expect("w");
+    write_vtp(
+        &Slice::plane(plane).execute(ug).expect("s"),
+        &WriteOptions::default(),
+        File::create(&out_p).expect("c"),
+    )
+    .expect("w");
+    (in_p, out_p, plane)
+}
+
+fn check_lower_ug_oracle(dir: &Path) -> [(PathBuf, PathBuf, Plane); 2] {
+    let p_low = Plane::from_origin_normal([0.5, 0.0, 0.0], [1.0, 0.0, 0.0]).expect("p");
+    let mut vtx_cd = Attributes::new();
+    let vci = vtx_cd.push(Array::new("cid", 1, DataArray::I32(Arc::from([1]))).expect("c"));
+    vtx_cd.set_active(Attribute::Scalars, vci).expect("c");
+    let vtx = UnstructuredGrid::new(
+        Points::new(DataArray::F64(Arc::from([0.5, 0.0, 0.0]))).expect("p"),
+        CellArray::new(Arc::from([0, 1]), Arc::from([0])).expect("c"),
+        Arc::from([CellType::Vertex]),
+    )
+    .expect("ug")
+    .with_point_data(build_attrs(1, "p", &[0.0]))
+    .expect("pd")
+    .with_cell_data(vtx_cd)
+    .expect("cd");
+
+    let low_pts = vec![
+        0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 3.0, 0.0, 0.0, 3.0, 0.0,
+    ];
+    let mut low_cd = Attributes::new();
+    let lci = low_cd.push(Array::new("cid", 1, DataArray::I32(Arc::from([3, 2]))).expect("c"));
+    low_cd.set_active(Attribute::Scalars, lci).expect("c");
+    let low = UnstructuredGrid::new(
+        Points::new(DataArray::F64(Arc::from(low_pts))).expect("p"),
+        CellArray::new(Arc::from([0, 4, 6]), Arc::from([2, 3, 4, 5, 0, 1])).expect("c"),
+        Arc::from([CellType::Quad, CellType::Line]),
+    )
+    .expect("ug")
+    .with_point_data(build_attrs(6, "p", &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0]))
+    .expect("pd")
+    .with_cell_data(low_cd)
+    .expect("cd");
+    [write_sliced_vtu(dir, "vtx", &vtx, p_low), write_sliced_vtu(dir, "low", &low, p_low)]
+}
+
+fn check_shared_hex_oracle(dir: &Path) {
+    let hex_pts = vec![
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+        1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 1.0, 0.0, 2.0, 0.0, 1.0, 2.0, 1.0, 1.0,
+    ];
+    let mut hex_cd = Attributes::new();
+    let hci = hex_cd.push(Array::new("cid", 1, DataArray::I32(Arc::from([10, 20]))).expect("c"));
+    hex_cd.set_active(Attribute::Scalars, hci).expect("c");
+    let hex2 = UnstructuredGrid::new(
+        Points::new(DataArray::F64(Arc::from(hex_pts))).expect("p"),
+        CellArray::new(
+            Arc::from([0, 8, 16]),
+            Arc::from([0, 1, 2, 3, 4, 5, 6, 7, 1, 8, 9, 2, 5, 10, 11, 6]),
+        )
+        .expect("c"),
+        Arc::from([CellType::Hexahedron, CellType::Hexahedron]),
+    )
+    .expect("ug")
+    .with_point_data(build_attrs(12, "p", &(0..12).map(f64::from).collect::<Vec<_>>()))
+    .expect("pd")
+    .with_cell_data(hex_cd)
+    .expect("cd");
+    let (hex_p, hex_pv, hex_nv) =
+        (dir.join("hex2.vtu"), dir.join("hex2_pos.vtp"), dir.join("hex2_neg.vtp"));
+    write_vtu(&hex2, &WriteOptions::default(), File::create(&hex_p).expect("c")).expect("w");
+    let p_pos = Plane::from_origin_normal([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]).expect("p");
+    let p_neg = Plane::from_origin_normal([1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]).expect("p");
+    for &(pl, out_p) in &[(p_pos, &hex_pv), (p_neg, &hex_nv)] {
+        write_vtp(
+            &Slice::plane(pl).execute(&hex2).expect("s"),
+            &WriteOptions::default(),
+            File::create(out_p).expect("c"),
+        )
+        .expect("w");
+    }
+    let [(vtx_p, vtx_v, p_vtx), (low_p, low_v, p_low)] = check_lower_ug_oracle(dir);
+    run_slice_vtk_batch(&[
+        ("vtu", &vtx_p, &vtx_v, p_vtx),
+        ("vtu", &low_p, &low_v, p_low),
+        ("vtu", &hex_p, &hex_pv, p_pos),
+        ("vtu", &hex_p, &hex_nv, p_neg),
+    ]);
+}
+
+fn check_lower_and_shared_hex_oracle(dir: &Path) {
+    check_shared_hex_oracle(dir);
+}
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_slice_matches_vtk_datasets() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_slice_ds");
+    std::fs::create_dir_all(&dir).expect("dir");
+
+    let img = contour_sphere_fixture();
+    let (img_p, img_v) = (dir.join("img.vti"), dir.join("img_cut.vtp"));
+    write_vti(&img, &WriteOptions::default(), File::create(&img_p).expect("c")).expect("w");
+    let p_img = Plane::from_origin_normal([3.1, -0.4, 2.2], [2.0, 3.0, 6.0]).expect("p");
+    write_vtp(
+        &Slice::plane(p_img).execute(&img).expect("s"),
+        &WriteOptions::default(),
+        File::create(&img_v).expect("c"),
+    )
+    .expect("w");
+
+    let ug = oracle_mixed_ug();
+    let (ug_p, ug_v) = (dir.join("ug.vtu"), dir.join("ug_cut.vtp"));
+    write_vtu(&ug, &WriteOptions::default(), File::create(&ug_p).expect("c")).expect("w");
+    let p_ug = Plane::from_origin_normal([0.5, 2.0, 0.0], [1.0, 0.01, 0.02]).expect("p");
+    write_vtp(
+        &Slice::plane(p_ug).execute(&ug).expect("s"),
+        &WriteOptions::default(),
+        File::create(&ug_v).expect("c"),
+    )
+    .expect("w");
+
+    let sphere = Contour::value(ScalarSource::Active(Association::Point), 0.0)
+        .expect("c")
+        .execute(&img)
+        .expect("r");
+    let (poly_p, poly_v) = (dir.join("poly.vtp"), dir.join("poly_cut.vtp"));
+    write_vtp(&sphere, &WriteOptions::default(), File::create(&poly_p).expect("c")).expect("w");
+    write_vtp(
+        &Slice::plane(p_img).execute(&sphere).expect("s"),
+        &WriteOptions::default(),
+        File::create(&poly_v).expect("c"),
+    )
+    .expect("w");
+
+    run_slice_vtk_batch(&[
+        ("vti", &img_p, &img_v, p_img),
+        ("vtu", &ug_p, &ug_v, p_ug),
+        ("vtp", &poly_p, &poly_v, p_img),
+    ]);
+    check_lower_and_shared_hex_oracle(&dir);
 }

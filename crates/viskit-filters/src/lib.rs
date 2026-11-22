@@ -4,10 +4,15 @@ mod contour;
 mod error;
 mod gather;
 mod marching_cubes;
+mod plane;
+mod slice;
+mod slice_mesh;
 mod threshold;
 
 pub use contour::Contour;
 pub use error::Error;
+pub use plane::Plane;
+pub use slice::Slice;
 pub use threshold::{PointMode, ScalarSource, Threshold};
 
 /// A pure function transforming a dataset of type `Input` into `Output` (ARCHITECTURE.md §6).

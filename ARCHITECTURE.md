@@ -234,7 +234,21 @@ pub trait Filter<Input>: Send + Sync + 'static {
   half away from zero), copy `cell_data` from source voxels, preserve all active roles,
   share `field_data`, and compute slices and vertices deterministically in parallel with
   `rayon`.
-- Other filters join by use; candidates are slice, clip, glyph and a sparse volume to
+- Built (ADR-0031): `Plane` and `Slice` cut `ImageData`, `UnstructuredGrid` (all 14 linear
+  cell types) and `PolyData` with one or more offsets along an oriented unit plane into a
+  `PolyData` (3D cells -> triangle `polys`, 2D cells -> `lines`, 1D/0D cells -> `verts`).
+  `Plane::from_origin_normal` refuses non-finite components and zero normals;
+  `Slice::plane` and `Slice::offsets` classify points uniformly by `d >= offset` versus
+  `d < offset` (emitting single-cell cuts on shared interior faces and `-normal` winding
+  in 3D), derive `Tetra`, `Pyramid` and `Wedge` tables in `const fn` alongside
+  `Voxel`/`Hexahedron` without external tables, sort concave polygon crossings into
+  alternating segments, skip non-finite cells, weld vertices by exact corner/point/edge
+  keys without epsilons, drop degenerate geometry and unreferenced vertices, keep `F64` on
+  `ImageData` and input `F32`/`F64` point precision on `UnstructuredGrid` and `PolyData`,
+  interpolate all `point_data` arrays, copy `cell_data` in VTK `verts`/`lines`/`polys`
+  order, preserve active roles, share `field_data`, and run deterministically in parallel
+  via `rayon`.
+- Other filters join by use; candidates are clip, glyph and a sparse volume to
   `ImageData` blocks.
 
 ## 7. Pipeline (`viskit-pipeline`, held)

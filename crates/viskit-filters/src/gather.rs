@@ -214,7 +214,7 @@ fn interpolate_tuples<T: Lerp>(src: &[T], components: usize, samples: &[EdgeSamp
     out
 }
 
-fn interpolate_data_array(
+pub(crate) fn interpolate_data_array(
     data: &DataArray,
     components: usize,
     samples: &[EdgeSample],
