@@ -4,11 +4,24 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
-## Unreleased
+## 0.4.0 (2026-11-22)
 
-- Breaking: `viskit_core::DataObject` has a new variant, `Sparse(SparseVolume)`, a sparse
-  volume of `f32` scalars, and `viskit_core::Error` new variants for what `SparseVolume`
-  and `Tile` refuse (ARCHITECTURE.md §5.4, ADR-0026).
+Closes stage 3, drawing (ROADMAP.md §2). The minimum Rust version stays 1.98 (ADR-0005).
+
+- `viskit-render`, a new crate on wgpu 30: `Renderer::headless` draws a `Scene` of a
+  parallel `Camera`, background and `Actor`s (flat `PolyData` triangles, ADR-0023;
+  axis-aligned slices of `ImageData` or `MultiBlock` coloured by a `ColourMap`, ADR-0025;
+  and ray-marched isosurfaces of a `SparseVolume`, ADR-0026) to an RGBA8 `Image`;
+  `Screen` (`new`, `new_async`, `resize`, `draw`, `draw_async`) draws the same `Scene` to a
+  `wgpu::SurfaceTarget` on desktop and in WebAssembly (ADR-0027, ADR-0028), with desktop
+  (`view`) and browser (`web`) examples.
+- `viskit-core`: `SparseVolume` and `Tile`, a sparse volume of `f32` scalars (leaves, tiles
+  and background), held as `DataObject::Sparse` (ARCHITECTURE.md §5.4, ADR-0026).
+- `viskit-brodo`: `to_sparse` converts a frozen `f32` brodo `GridView` to a `SparseVolume`
+  without thawing (ARCHITECTURE.md §10, ADR-0026).
+- Breaking: `viskit_core::DataObject` has a new variant, `Sparse(SparseVolume)`, and
+  `viskit_core::Error` new variants for what `SparseVolume` and `Tile` refuse
+  (ARCHITECTURE.md §5.4, ADR-0026).
 - Breaking: `viskit_io::Error` has a new variant, `NotWritten`: `write_vtm` refuses a tree
   holding a `SparseVolume`, which no VTK file holds, before writing anything
   (docs/formats.md §6).

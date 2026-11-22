@@ -218,7 +218,13 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   stale status text in `README.md`, `ARCHITECTURE.md` and `ROADMAP.md` is updated; and no
   rule was changed (the gate already runs full `cargo deny check`). Every item of Stage 3
   is done.
-- **Next**: Stage 3's closing checks chosen by the owner, then version 0.4.0 (TESTING.md V2).
+- **Done, closing stage 3**: the closing check the owner chose, T11, passed on 2026-11-22
+  on GitHub Actions (`mutants.yml` run 44988451092, 40 shards, after amending ADR-0022 to
+  install Mesa's Vulkan drivers in `mutants.yml` too): 945 of 945 mutants reported, none
+  missed, none timing out before a failed test. The workspace takes 0.4.0 (TESTING.md V2);
+  every item of Stage 3 is done.
+- **Next**: 0.4.0's tag and GitHub release, once its commit passes on GitHub Actions
+  (TESTING.md V4); then the next stage, when a use starts it (§2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -323,6 +329,7 @@ Opened by the owner on 2026-11-13.
 - [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; `ViewState`
       kept self-contained in each example; stale status text in README.md,
       ARCHITECTURE.md and ROADMAP.md updated
+- [x] The closing checks the owner chooses, T11's run; the version 0.4.0 (TESTING.md V2)
 
 **Exit**: a brodo cache file opened in the windowed program, its isosurface and a moving
 slice drawn.
