@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 
+mod clip;
+mod clip_cells;
 mod contour;
 mod error;
 mod gather;
@@ -9,6 +11,7 @@ mod slice;
 mod slice_mesh;
 mod threshold;
 
+pub use clip::Clip;
 pub use contour::Contour;
 pub use error::Error;
 pub use plane::Plane;

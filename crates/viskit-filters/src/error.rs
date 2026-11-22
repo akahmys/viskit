@@ -65,6 +65,9 @@ pub enum Error {
     /// A slice offset was NaN or infinite.
     #[error("slice offset {0} must be finite")]
     NonFiniteOffset(f64),
+    /// A clip scalar threshold was NaN or infinite.
+    #[error("clip value {0} must be finite")]
+    NonFiniteClipValue(f64),
     /// Constructing an output dataset failed a data-model invariant.
     #[error(transparent)]
     Core(#[from] viskit_core::Error),

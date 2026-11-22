@@ -248,6 +248,185 @@ pub(crate) fn interpolate_attributes(
     Ok(out)
 }
 
+/// Convex combination sample of up to 8 original points (ADR-0032).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct WeightedSample {
+    pub(crate) count: u8,
+    pub(crate) terms: [(usize, f64); 8],
+}
+
+impl WeightedSample {
+    /// Copies an existing point bit-for-bit without float round-tripping.
+    pub(crate) fn point(p: usize) -> Self {
+        let mut terms = [(0, 0.0); 8];
+        terms[0] = (p, 1.0);
+        Self { count: 1, terms }
+    }
+
+    /// Combines two distinct points with weight `1.0 - t` on `p0` and `t` on `p1`.
+    pub(crate) fn edge(p0: usize, p1: usize, t: f64) -> Self {
+        let mut terms = [(0, 0.0); 8];
+        terms[0] = (p0, 1.0 - t);
+        terms[1] = (p1, t);
+        Self { count: 2, terms }
+    }
+}
+
+trait Blend: Copy + Default + Send + Sync {
+    fn to_f64(self) -> f64;
+    fn from_blended(val: f64) -> Self;
+}
+
+impl Blend for f64 {
+    fn to_f64(self) -> f64 {
+        self
+    }
+
+    fn from_blended(val: f64) -> Self {
+        val
+    }
+}
+
+impl Blend for f32 {
+    fn to_f64(self) -> f64 {
+        f64::from(self)
+    }
+
+    fn from_blended(val: f64) -> Self {
+        #[expect(clippy::cast_possible_truncation, reason = "blending Float32 point data")]
+        let out = val as f32;
+        out
+    }
+}
+
+macro_rules! impl_signed_blend {
+    ($($t:ty),+) => {
+        $(impl Blend for $t {
+            fn to_f64(self) -> f64 {
+                f64::from(self)
+            }
+
+            fn from_blended(val: f64) -> Self {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "convex combination of valid integers rounds inside target range"
+                )]
+                let out = val.round() as Self;
+                out
+            }
+        })+
+    };
+}
+
+macro_rules! impl_unsigned_blend {
+    ($($t:ty),+) => {
+        $(impl Blend for $t {
+            fn to_f64(self) -> f64 {
+                f64::from(self)
+            }
+
+            fn from_blended(val: f64) -> Self {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "convex combination of non-negative integers rounds inside target range"
+                )]
+                let out = val.round() as Self;
+                out
+            }
+        })+
+    };
+}
+
+impl_signed_blend!(i8, i16, i32);
+impl_unsigned_blend!(u8, u16, u32);
+
+impl Blend for i64 {
+    fn to_f64(self) -> f64 {
+        from_i64(self)
+    }
+
+    fn from_blended(val: f64) -> Self {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "convex combination saturates at i64 bounds"
+        )]
+        let out = val.round() as i64;
+        out
+    }
+}
+
+impl Blend for u64 {
+    fn to_f64(self) -> f64 {
+        from_u64(self)
+    }
+
+    fn from_blended(val: f64) -> Self {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "convex combination saturates at u64 bounds"
+        )]
+        let out = val.round() as u64;
+        out
+    }
+}
+
+fn blend_tuples<T: Blend>(src: &[T], components: usize, samples: &[WeightedSample]) -> Vec<T> {
+    let mut out = vec![T::default(); samples.len() * components];
+    out.par_chunks_exact_mut(components).zip(samples.par_iter()).for_each(|(dst, sample)| {
+        let count = usize::from(sample.count);
+        if count == 1 {
+            let s0 = sample.terms[0].0 * components;
+            dst.copy_from_slice(&src[s0..s0 + components]);
+        } else {
+            for (c, slot) in dst.iter_mut().enumerate() {
+                let mut acc = 0.0_f64;
+                for &(idx, weight) in &sample.terms[..count] {
+                    acc += weight * src[idx * components + c].to_f64();
+                }
+                *slot = T::from_blended(acc);
+            }
+        }
+    });
+    out
+}
+
+/// Blends `data` tuples using convex weights in `samples`, preserving the element type.
+pub(crate) fn blend_data_array(
+    data: &DataArray,
+    components: usize,
+    samples: &[WeightedSample],
+) -> DataArray {
+    match data {
+        DataArray::F32(v) => DataArray::F32(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::F64(v) => DataArray::F64(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::I8(v) => DataArray::I8(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::I16(v) => DataArray::I16(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::I32(v) => DataArray::I32(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::I64(v) => DataArray::I64(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::U8(v) => DataArray::U8(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::U16(v) => DataArray::U16(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::U32(v) => DataArray::U32(Arc::from(blend_tuples(v, components, samples))),
+        DataArray::U64(v) => DataArray::U64(Arc::from(blend_tuples(v, components, samples))),
+    }
+}
+
+/// Blends every array of `attrs` across `samples`, preserving array order and active roles
+/// (ADR-0032).
+pub(crate) fn blend_attributes(
+    attrs: &Attributes,
+    samples: &[WeightedSample],
+) -> Result<Attributes, Error> {
+    let mut out = Attributes::new();
+    for array in attrs.arrays() {
+        let blended = blend_data_array(array.data(), array.components(), samples);
+        out.push(Array::new(array.name(), array.components(), blended)?);
+    }
+    copy_active_roles(attrs, &mut out)?;
+    Ok(out)
+}
+
 /// Reads scalar tuple `index` as `f64` from a 1-component array.
 pub(crate) fn scalar_as_f64(data: &DataArray, index: usize) -> f64 {
     let found = match data {

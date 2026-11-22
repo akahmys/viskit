@@ -11,7 +11,7 @@ use viskit_core::{
     Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
     PolyData, UnstructuredGrid,
 };
-use viskit_filters::{Contour, Filter, Plane, PointMode, ScalarSource, Slice, Threshold};
+use viskit_filters::{Clip, Contour, Filter, Plane, PointMode, ScalarSource, Slice, Threshold};
 use viskit_io::{WriteOptions, write_vti, write_vtp, write_vtu};
 
 struct VtkCase<'a> {
@@ -1026,4 +1026,283 @@ fn oracle_slice_matches_vtk_datasets() {
         ("vtp", &poly_p, &poly_v, p_img),
     ]);
     check_lower_and_shared_hex_oracle(&dir);
+}
+
+const VTK_CLIP_COMPARE_SCRIPT: &str = r#"
+import sys, vtk
+for spec in sys.argv[1:]:
+    kind, in_p, vis_p, mode, inv, ox, oy, oz, nx, ny, nz, val, chk = spec.split("|")
+    r_in = {"vti": vtk.vtkXMLImageDataReader, "vtu": vtk.vtkXMLUnstructuredGridReader, "vtp": vtk.vtkXMLPolyDataReader}[kind]()
+    r_in.SetFileName(in_p); r_in.Update()
+    if kind == "vtp":
+        f = vtk.vtkClipPolyData(); r_v = vtk.vtkXMLPolyDataReader()
+    else:
+        f = vtk.vtkTableBasedClipDataSet(); r_v = vtk.vtkXMLUnstructuredGridReader()
+    f.SetInputData(r_in.GetOutput()); f.SetInsideOut(inv == "1")
+    if mode == "plane":
+        pl = vtk.vtkPlane(); pl.SetOrigin(float(ox), float(oy), float(oz)); pl.SetNormal(float(nx), float(ny), float(nz))
+        f.SetClipFunction(pl)
+    else:
+        f.SetValue(float(val))
+    f.Update(); ko = f.GetOutput()
+    r_v.SetFileName(vis_p); r_v.Update(); vo = r_v.GetOutput()
+    assert ko.GetPointData().GetNumberOfArrays() == vo.GetPointData().GetNumberOfArrays(), spec
+    assert ko.GetCellData().GetNumberOfArrays() == vo.GetCellData().GetNumberOfArrays(), spec
+    assert ko.GetFieldData().GetNumberOfArrays() == vo.GetFieldData().GetNumberOfArrays(), spec
+    if chk in ("vol", "vol_curved") and vo.GetNumberOfCells() > 0:
+        q1 = vtk.vtkCellSizeFilter(); q1.SetInputData(ko); q1.Update()
+        q2 = vtk.vtkCellSizeFilter(); q2.SetInputData(vo); q2.Update()
+        v1 = sum(q1.GetOutput().GetCellData().GetArray("Volume").GetTuple1(i) for i in range(ko.GetNumberOfCells()))
+        v2 = sum(q2.GetOutput().GetCellData().GetArray("Volume").GetTuple1(i) for i in range(vo.GetNumberOfCells()))
+        tol = 0.03 * max(v1, 1.0) if chk == "vol_curved" else 1e-4
+        assert abs(v1 - v2) < tol, (spec, v1, v2)
+        val_f = vtk.vtkCellValidator(); val_f.SetInputData(vo); val_f.Update()
+        st = val_f.GetOutput().GetCellData().GetArray("ValidityState")
+        bad = sum(1 for i in range(st.GetNumberOfTuples()) if int(st.GetTuple1(i)) != 0)
+        assert bad == 0, (spec, "invalid_cells", bad)
+        sf = vtk.vtkDataSetSurfaceFilter(); sf.SetInputData(vo); sf.Update()
+        fe = vtk.vtkFeatureEdges(); fe.SetInputData(sf.GetOutput())
+        fe.BoundaryEdgesOn(); fe.NonManifoldEdgesOn(); fe.FeatureEdgesOff(); fe.ManifoldEdgesOff(); fe.Update()
+        assert fe.GetOutput().GetNumberOfCells() == 0, (spec, "open_edges", fe.GetOutput().GetNumberOfCells())
+    elif chk == "area":
+        q1 = vtk.vtkCellSizeFilter(); q1.SetInputData(ko); q1.Update()
+        q2 = vtk.vtkCellSizeFilter(); q2.SetInputData(vo); q2.Update()
+        a1 = sum(q1.GetOutput().GetCellData().GetArray("Area").GetTuple1(i) for i in range(ko.GetNumberOfCells()))
+        a2 = sum(q2.GetOutput().GetCellData().GetArray("Area").GetTuple1(i) for i in range(vo.GetNumberOfCells()))
+        assert abs(a1 - a2) < 1e-3, (spec, a1, a2)
+    elif chk == "exact_pd":
+        assert (ko.GetNumberOfVerts(), ko.GetNumberOfLines(), ko.GetNumberOfPolys(), ko.GetNumberOfStrips()) == (vo.GetNumberOfVerts(), vo.GetNumberOfLines(), vo.GetNumberOfPolys(), vo.GetNumberOfStrips()), spec
+"#;
+
+fn clip_spec_plane(
+    kind: &str,
+    in_p: &Path,
+    vis_p: &Path,
+    pl: Plane,
+    inv: bool,
+    chk: &str,
+) -> (PathBuf, String) {
+    let (o, n) = (pl.origin(), pl.normal());
+    let spec = format!(
+        "{kind}|{}|{}|plane|{}|{:.17e}|{:.17e}|{:.17e}|{:.17e}|{:.17e}|{:.17e}|0|{chk}",
+        in_p.to_str().expect("u"),
+        vis_p.to_str().expect("u"),
+        u8::from(inv),
+        o[0],
+        o[1],
+        o[2],
+        n[0],
+        n[1],
+        n[2],
+    );
+    (vis_p.to_path_buf(), spec)
+}
+
+fn clip_spec_scalar(
+    kind: &str,
+    in_p: &Path,
+    vis_p: &Path,
+    val: f64,
+    inv: bool,
+    chk: &str,
+) -> (PathBuf, String) {
+    let spec = format!(
+        "{kind}|{}|{}|scalar|{}|0|0|0|0|0|1|{:.17e}|{chk}",
+        in_p.to_str().expect("u"),
+        vis_p.to_str().expect("u"),
+        u8::from(inv),
+        val,
+    );
+    (vis_p.to_path_buf(), spec)
+}
+
+fn run_clip_vtk_batch(checks: &[(PathBuf, String)]) {
+    let mut args = vec!["-I".to_owned(), "-c".to_owned(), VTK_CLIP_COMPARE_SCRIPT.to_owned()];
+    for (vis_p, spec) in checks {
+        let lines = oracle_lines(vis_p);
+        assert!(!lines.iter().any(|l| l.starts_with("degenerate ")), "degenerate cells in {spec}");
+        args.push(spec.clone());
+    }
+    let run =
+        Command::new(root().join("out/vtk-venv/bin/python")).args(&args).output().expect("vtk");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+}
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_clip_matches_vtk_image_and_sdf() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_clip_img");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let img = contour_sphere_fixture();
+    let in_p = dir.join("img.vti");
+    write_vti(&img, &WriteOptions::default(), File::create(&in_p).expect("c")).expect("w");
+
+    let ob = Plane::from_origin_normal([1.7, 1.9, 2.1], [1.0, 1.3, 0.7]).expect("p");
+    let bd = Plane::from_origin_normal([2.0, 0.0, 0.0], [1.0, 0.0, 0.0]).expect("b");
+    let mut checks = Vec::new();
+    for (tag, filter, spec_fn) in [
+        (
+            "ob_f",
+            Clip::plane(ob),
+            clip_spec_plane("vti", &in_p, &dir.join("ob_f.vtu"), ob, false, "vol"),
+        ),
+        (
+            "ob_t",
+            Clip::plane(ob).invert(true),
+            clip_spec_plane("vti", &in_p, &dir.join("ob_t.vtu"), ob, true, "vol"),
+        ),
+        (
+            "bd_f",
+            Clip::plane(bd),
+            clip_spec_plane("vti", &in_p, &dir.join("bd_f.vtu"), bd, false, "vol"),
+        ),
+        (
+            "bd_t",
+            Clip::plane(bd).invert(true),
+            clip_spec_plane("vti", &in_p, &dir.join("bd_t.vtu"), bd, true, "vol"),
+        ),
+        (
+            "sc_f",
+            Clip::scalar(ScalarSource::Active(Association::Point), 0.0).expect("s"),
+            clip_spec_scalar("vti", &in_p, &dir.join("sc_f.vtu"), 0.0, false, "vol_curved"),
+        ),
+        (
+            "sc_t",
+            Clip::scalar(ScalarSource::Active(Association::Point), 0.0).expect("s").invert(true),
+            clip_spec_scalar("vti", &in_p, &dir.join("sc_t.vtu"), 0.0, true, "vol_curved"),
+        ),
+    ] {
+        let out_p = dir.join(format!("{tag}.vtu"));
+        write_vtu(
+            &filter.execute(&img).expect("c"),
+            &WriteOptions::default(),
+            File::create(&out_p).expect("c"),
+        )
+        .expect("w");
+        checks.push(spec_fn);
+    }
+    run_clip_vtk_batch(&checks);
+}
+
+fn oracle_clip_mixed_ug() -> UnstructuredGrid {
+    let coords = [
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+        1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 2.0, 0.5, 0.0, 2.0, 0.5, 1.0, 0.5, 2.0, 0.5,
+    ];
+    let s_vals: Vec<f64> = coords
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|p| 0.8 * p[0] + 0.5 * p[1] - 0.4 * p[2] - 0.7)
+        .collect();
+    let pts = Points::new(DataArray::F64(Arc::from(coords))).expect("p");
+    let mut pd = Attributes::new();
+    let si = pd.push(Array::new("s", 1, DataArray::F64(Arc::from(s_vals))).expect("s"));
+    pd.set_active(Attribute::Scalars, si).expect("a");
+    let mut cd = Attributes::new();
+    let ci = cd.push(Array::new("cid", 1, DataArray::I32(Arc::from([10, 20, 30]))).expect("c"));
+    cd.set_active(Attribute::Scalars, ci).expect("a");
+    UnstructuredGrid::new(
+        pts,
+        CellArray::new(
+            Arc::from([0, 8, 14, 19]),
+            Arc::from([0, 1, 2, 3, 4, 5, 6, 7, 1, 8, 2, 5, 9, 6, 2, 3, 7, 6, 10]),
+        )
+        .expect("c"),
+        Arc::from([CellType::Hexahedron, CellType::Wedge, CellType::Pyramid]),
+    )
+    .expect("ug")
+    .with_point_data(pd)
+    .expect("pd")
+    .with_cell_data(cd)
+    .expect("cd")
+}
+
+fn oracle_clip_poly_checks(dir: &Path, img: &ImageData) -> Vec<(PathBuf, String)> {
+    let sphere = Contour::value(ScalarSource::Active(Association::Point), 0.0)
+        .expect("c")
+        .execute(img)
+        .expect("r");
+    let sp_p = dir.join("sp.vtp");
+    write_vtp(&sphere, &WriteOptions::default(), File::create(&sp_p).expect("c")).expect("w");
+    let u_pts = Points::new(DataArray::F64(Arc::from([
+        0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 3.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 0.2, 0.0, 1.0, 0.2, 0.0,
+        1.0, 1.0, 0.0, 0.0, 1.0, 0.0,
+    ])))
+    .expect("p");
+    let u_pd = PolyData::new(
+        u_pts,
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::new(Arc::from([0, 8]), Arc::from([0, 1, 2, 3, 4, 5, 6, 7])).expect("p"),
+        CellArray::empty(),
+    )
+    .expect("pd");
+    let u_p = dir.join("u.vtp");
+    write_vtp(&u_pd, &WriteOptions::default(), File::create(&u_p).expect("c")).expect("w");
+
+    let p_sp = Plane::from_origin_normal([2.2, 2.1, 2.3], [1.0, 2.0, 3.0]).expect("p");
+    let p_u = Plane::from_origin_normal([0.0, 0.5, 0.0], [0.0, 1.0, 0.0]).expect("u");
+    let mut out = Vec::new();
+    for (tag, src_pd, in_path, pl, inv, chk) in [
+        ("sp_f", &sphere, &sp_p, p_sp, false, "area"),
+        ("sp_t", &sphere, &sp_p, p_sp, true, "area"),
+        ("u_f", &u_pd, &u_p, p_u, false, "area"),
+        ("u_t", &u_pd, &u_p, p_u, true, "area"),
+    ] {
+        let vp = dir.join(format!("{tag}.vtp"));
+        write_vtp(
+            &Clip::plane(pl).invert(inv).execute(src_pd).expect("c"),
+            &WriteOptions::default(),
+            File::create(&vp).expect("c"),
+        )
+        .expect("w");
+        out.push(clip_spec_plane("vtp", in_path, &vp, pl, inv, chk));
+    }
+    out
+}
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_clip_matches_vtk_unstructured_and_polydata() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_clip_mix");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let ug = oracle_clip_mixed_ug();
+    let ug_p = dir.join("ug.vtu");
+    write_vtu(&ug, &WriteOptions::default(), File::create(&ug_p).expect("c")).expect("w");
+    let p_ob = Plane::from_origin_normal([0.8, 0.6, 0.4], [1.0, 0.7, -0.5]).expect("p");
+    let p_py = Plane::from_origin_normal([0.5, 1.5, 0.5], [0.0, -1.0, 0.0]).expect("y");
+    let mut checks = Vec::new();
+    for (tag, flt, spec) in [
+        (
+            "ug_ob_f",
+            Clip::plane(p_ob),
+            clip_spec_plane("vtu", &ug_p, &dir.join("ug_ob_f.vtu"), p_ob, false, "vol"),
+        ),
+        (
+            "ug_ob_t",
+            Clip::plane(p_ob).invert(true),
+            clip_spec_plane("vtu", &ug_p, &dir.join("ug_ob_t.vtu"), p_ob, true, "vol"),
+        ),
+        (
+            "ug_py_f",
+            Clip::plane(p_py),
+            clip_spec_plane("vtu", &ug_p, &dir.join("ug_py_f.vtu"), p_py, false, "vol"),
+        ),
+        (
+            "ug_sc_f",
+            Clip::scalar(ScalarSource::Active(Association::Point), 0.0).expect("s"),
+            clip_spec_scalar("vtu", &ug_p, &dir.join("ug_sc_f.vtu"), 0.0, false, "vol"),
+        ),
+    ] {
+        write_vtu(
+            &flt.execute(&ug).expect("c"),
+            &WriteOptions::default(),
+            File::create(dir.join(format!("{tag}.vtu"))).expect("c"),
+        )
+        .expect("w");
+        checks.push(spec);
+    }
+    checks.extend(oracle_clip_poly_checks(&dir, &contour_sphere_fixture()));
+    run_clip_vtk_batch(&checks);
 }

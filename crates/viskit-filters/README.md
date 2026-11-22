@@ -4,7 +4,7 @@ Deterministic parallel filters over viskit's datasets. Each filter implements [`
 holding only its parameters and taking an input dataset by shared reference without mutable
 pipeline state.
 
-Currently built (ADR-0029, ADR-0030, ADR-0031):
+Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032):
 
 - [`Threshold`] extracts cells of an `UnstructuredGrid` or `ImageData` whose values pass a
   scalar predicate (`Threshold::between`, `Threshold::below`, `Threshold::above`),
@@ -15,6 +15,9 @@ Currently built (ADR-0029, ADR-0030, ADR-0031):
 - [`Slice`] cuts an `ImageData`, `UnstructuredGrid` or `PolyData` along one or more offsets
   of a [`Plane`] (`Slice::plane`, `Slice::offsets`), mapping 3D cells to triangles, 2D cells
   to lines and 1D/0D cells to vertices while preserving attributes.
+- [`Clip`] extracts the half-space or point-scalar region of an `ImageData`,
+  `UnstructuredGrid` or `PolyData` (`Clip::plane`, `Clip::scalar`, `Clip::invert`), keeping
+  conforming geometry across cell boundaries and blending attributes.
 
 viskit's ARCHITECTURE.md §6 has the rest.
 

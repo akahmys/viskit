@@ -61,3 +61,4 @@ A record is `Proposed` until the human accepts it.
 | [0029](0029-viskit-filters-starts-with-threshold.md) | `viskit-filters` starts with `Threshold` over `UnstructuredGrid` and `ImageData` |
 | [0030](0030-contour-extracts-isosurfaces-by-marching-cubes.md) | `Contour` extracts triangle isosurfaces from `ImageData` by Marching Cubes |
 | [0031](0031-slice-cuts-datasets-by-oriented-planes.md) | `Slice` cuts `ImageData`, `UnstructuredGrid` and `PolyData` by oriented planes |
+| [0032](0032-clip-extracts-half-space-and-scalar-regions.md) | `Clip` extracts half-space and scalar-threshold regions |

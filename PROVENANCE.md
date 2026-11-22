@@ -18,6 +18,8 @@ versions `Cargo.lock` pins; a row names what else it draws on.
 | MC-MON | Montani, C., Scateni, R. and Scopigno, R. (1994), "A modified look-up table for implicit disambiguation of Marching Cubes", *The Visual Computer* 10, 353–355: implicit separation of `>= iso` corners across ambiguous cube faces for crack-free meshes |
 | VTK-MC | `vtkMarchingCubes`, `vtkContourFilter` and `vtkFlyingEdges3D` run in VTK 9.7.2's Python on 2026-11-22: `v >= iso` classification, `-∇f` triangle winding, exact triangle count and directed face-boundary agreement across all 256 masks, integer interpolation rounding half away from zero, and `cell_data` propagation |
 | VTK-CUT | `vtkCutter`, `vtkPlaneCutter` and `vtkPlane` run in VTK 9.7.2's Python on 2026-11-22: `d >= offset` classification for single-cell emission on shared faces, `-normal` triangle winding, exact triangle count and boundary agreement across all 624 3D cell masks (`Tetra`, `Pyramid`, `Wedge`, `Hexahedron`, `Voxel`), lower-dimensional line/vertex mapping, and `F32`/`F64` precision preservation on `UnstructuredGrid` |
+| DOMP-99 | Dompierre, J., Labbé, P., Vallet, M.-G. and Camarero, R. (1999), "How to Subdivide Pyramids, Prisms, and Hexahedra into Tetrahedra", *Proceedings of the 8th International Meshing Roundtable*, 195–204: minimum-vertex-index face-diagonal tetrahedralization of pyramids, wedges and hexahedra without Steiner points |
+| VTK-CLIP | `vtkClipDataSet`, `vtkTableBasedClipDataSet` and `vtkClipPolyData` run in VTK 9.7.2's Python on 2026-11-23: `f >= value` versus `f < value` (`InsideOut`) boundary partitioning, unclipped `Voxel`/`Pixel` mapped to `Hexahedron`/`Quad`, `TriangleStrip` expansion into `polys`, `F32`/`F64` precision preservation, concave polygon clipped areas, and reference clipped volumes |
 
 ## The rules and the harness, from brodo
 
@@ -109,3 +111,5 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/plane.rs` | nothing else |
 | `crates/viskit-filters/src/slice.rs` | VTK-CUT, for plane classification, winding and output layout over `ImageData`, `UnstructuredGrid` and `PolyData` (ADR-0031) |
 | `crates/viskit-filters/src/slice_mesh.rs` | VTK-CUT, for 0D–3D linear cell slicing, `F32`/`F64` point preservation and VTK `PolyData` cell ordering (ADR-0031) |
+| `crates/viskit-filters/src/clip.rs` | VTK-CLIP, for half-space/scalar kept-side semantics, dataset output types, `F32`/`F64` point preservation and VTK `PolyData` cell ordering (ADR-0032) |
+| `crates/viskit-filters/src/clip_cells.rs` | DOMP-99 and VTK-CLIP, for minimum-vertex-index 3D cell tetrahedralization, conforming centroid-pyramid/frustum transitions, 2D ear clipping and linear cell clipping rules (ADR-0032) |

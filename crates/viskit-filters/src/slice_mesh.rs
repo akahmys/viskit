@@ -359,7 +359,7 @@ fn cut_key_pos(points: &Points, distances: &[f64], offset: f64, key: CutKey) -> 
     }
 }
 
-fn mesh_point_xyz(points: &Points, index: usize) -> [f64; 3] {
+pub(crate) fn mesh_point_xyz(points: &Points, index: usize) -> [f64; 3] {
     let b = index * 3;
     match points.data() {
         DataArray::F32(v) => [f64::from(v[b]), f64::from(v[b + 1]), f64::from(v[b + 2])],
@@ -378,7 +378,7 @@ fn mesh_point_xyz(points: &Points, index: usize) -> [f64; 3] {
     }
 }
 
-fn mesh_distances(points: &Points, plane: &Plane) -> Vec<f64> {
+pub(crate) fn mesh_distances(points: &Points, plane: &Plane) -> Vec<f64> {
     match points.data() {
         DataArray::F32(v) => v
             .par_chunks_exact(3)

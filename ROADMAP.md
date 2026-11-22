@@ -267,8 +267,27 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   assertion (T3). Mutants over all 8 files in `crates/viskit-filters/src/` (`lib.rs`,
   `error.rs`, `gather.rs`, `threshold.rs`, `marching_cubes.rs`, `plane.rs`, `slice.rs`,
   `slice_mesh.rs`) on 2026-11-22: 636 tested in 15m, 454 caught, 182 unviable, none missed.
-- **Next**: Stage 4's next filter candidate (§2: clip, glyph, or sparse volume to
-  `ImageData` blocks).
+- **Done, last**: `viskit-filters` gained `Clip` (ADR-0032): `Clip::plane` (`d >= 0.0`) and
+  `Clip::scalar` (`s >= value`, rejecting cell scalars and non-finite bounds) with
+  complementary `.invert(bool)` partition across `ImageData` (with negative-spacing parity
+  flip), `UnstructuredGrid` (all 14 linear cell types) into `UnstructuredGrid`, and
+  `PolyData` (verts/lines/polys plus strips expanded to polys in VTK `cell_data` order) into
+  `PolyData`, using clean-room Dompierre (1999) min-ID tetrahedralization, conforming
+  centroid pyramid/frustum cells, Newell 2D ear clipping, power-of-two `EDGE_SNAP` (`2^-40`)
+  key snapping, all-type `WeightedSample` attribute blending, and deterministic `rayon`
+  parallelism. Verified on 2026-11-23 with 6 new unit tests (`clip` + `clip_cells`,
+  including all 720 wedge and 40,320 hex permutations plus all 7,614 ternary 3D masks), 19
+  integration/reference/conformal/determinism tests in `tests/clip.rs`, 2 VTK 9.7.2 Oracle
+  tests (14 `ImageData`, mixed `UnstructuredGrid` and `PolyData` cases vs
+  `vtkTableBasedClipDataSet`, `vtkClipPolyData` and `scripts/audit/vtk_oracle.py`), T8
+  visual inspection of rendered oblique clips (12³ radial-scalar `ImageData` and 16³
+  sphere contour `PolyData`, zero holes or inverted backfaces), and five hand-applied breaks
+  each failing at its guarding assertion (T3). Mutants over all 6 changed files in
+  `crates/viskit-filters/src/` (`lib.rs`, `error.rs`, `gather.rs`, `slice_mesh.rs`,
+  `clip.rs`, `clip_cells.rs`) on 2026-11-23: 607 tested in 24m, 565 caught, 42 unviable, none
+  missed.
+- **Next**: Stage 4's next filter candidate (§2: glyph, or sparse volume to `ImageData`
+  blocks).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -394,7 +413,11 @@ Opened by the owner on 2026-11-22.
 - [x] `viskit-filters`: `Plane` and `Slice` over `ImageData`, `UnstructuredGrid` (all 14
       linear cell types) and `PolyData` into `PolyData` (ADR-0031), deterministic in
       parallel via `rayon` and matched against VTK 9.7.2's `vtkCutter`
-- [ ] Candidates, chosen by use: clip, glyph, sparse volume to `ImageData` blocks
+- [x] `viskit-filters`: `Clip` over `ImageData`, `UnstructuredGrid` (all 14 linear cell
+      types) and `PolyData` (ADR-0032), clean-room conforming Dompierre tetrahedralization and
+      centroid frustums, deterministic in parallel via `rayon` and matched against VTK 9.7.2's
+      `vtkTableBasedClipDataSet` and `vtkClipPolyData`
+- [ ] Candidates, chosen by use: glyph, sparse volume to `ImageData` blocks
 - [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
 - [ ] The retrospective and refactoring (PLANNING.md §7)

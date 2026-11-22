@@ -248,8 +248,22 @@ pub trait Filter<Input>: Send + Sync + 'static {
   interpolate all `point_data` arrays, copy `cell_data` in VTK `verts`/`lines`/`polys`
   order, preserve active roles, share `field_data`, and run deterministically in parallel
   via `rayon`.
-- Other filters join by use; candidates are clip, glyph and a sparse volume to
-  `ImageData` blocks.
+- Built (ADR-0032): `Clip` extracts the kept half-space (`Clip::plane`) or scalar threshold
+  region (`Clip::scalar`, refusing `Cell` scalars and non-finite thresholds; `.invert(bool)`
+  flips between `all >=` and `all <=` with at least one `<`, excluding all-`==` boundary cells)
+  over `ImageData` (`UnstructuredGrid` output, correcting negative-spacing cell parity so
+  volumes stay positive), `UnstructuredGrid` (all 14 linear cell types into
+  `UnstructuredGrid`, mapping unclipped `Voxel`/`Pixel` to `Hexahedron`/`Quad`), and `PolyData`
+  (`verts`/`lines`/`polys` with `TriangleStrip` expanded into `polys`). 3D cells keep fully
+  retained cells whole and clip straddling cells via exact `Tetra` rules, Dompierre (1999)
+  min-vertex-ID tetrahedralization when no quad face is fully kept, and conforming
+  centroid-pyramid/frustum transitions when an unclipped quad face is kept; concave `Polygon`s
+  triangulate by Newell-plane ear clipping before clipping; cells with non-finite coordinates
+  or scalars are skipped; vertices weld by exact keys (`Point`, `Edge`, `Centroid`,
+  `CentroidEdge`, `FrustumTop`) without epsilons; coordinates (`F64` on `ImageData`, input
+  `F32`/`F64` on meshes) and `point_data` blend by convex weights; `cell_data`, active roles
+  and `field_data` are preserved; and work runs deterministically in parallel via `rayon`.
+- Other filters join by use; candidates are glyph and a sparse volume to `ImageData` blocks.
 
 ## 7. Pipeline (`viskit-pipeline`, held)
 
