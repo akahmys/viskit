@@ -223,8 +223,11 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   install Mesa's Vulkan drivers in `mutants.yml` too): 945 of 945 mutants reported, none
   missed, none timing out before a failed test. The workspace takes 0.4.0 (TESTING.md V2);
   every item of Stage 3 is done.
-- **Next**: 0.4.0's tag and GitHub release, once its commit passes on GitHub Actions
-  (TESTING.md V4); then the next stage, when a use starts it (§2).
+- **Done, last**: 0.4.0, closing stage 3 (CHANGELOG.md): its commit 8959d13 passed the gate
+  on the owner's machine and every job on GitHub Actions, and carries the tag `v0.4.0`,
+  released on GitHub on 2026-11-22 with its CHANGELOG.md section as notes, as the owner
+  approved (TESTING.md V4).
+- **Next**: the next stage, when a use starts it (§2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
