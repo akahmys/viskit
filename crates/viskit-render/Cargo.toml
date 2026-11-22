@@ -22,6 +22,12 @@ brodo.workspace = true
 viskit-brodo.workspace = true
 # Golden images' PNG files, written and read by the test itself (ADR-0024).
 miniz_oxide.workspace = true
+# Windowed example alone (ADR-0027).
+winit.workspace = true
+
+[[example]]
+name = "view"
+test = true
 
 [lints]
 workspace = true

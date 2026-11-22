@@ -313,6 +313,14 @@ design it would follow:
   than the surface's, finds a cell's first root by cutting its cubic where the derivative
   is zero and bisecting, and takes positions from a multiple of 128 near the focal point.
   A volume beyond wgpu's default limits is refused, naming what it holds too many of.
+- Built (ADR-0027): `Screen` opens a wgpu surface on anything convertible to
+  `wgpu::SurfaceTarget<'static>` (a `winit` window in an `Arc`, or a canvas) without
+  knowing `winit`, picks the first of `Bgra8Unorm` and `Rgba8Unorm` the surface offers
+  (refusing others by name), presents `Fifo` opaque, and draws a `Scene` by the same pass
+  as `Renderer::draw`. A side of zero leaves it unconfigured, where `Screen::draw` draws
+  nothing and returns `Ok`; a surface lost or out of date is reconfigured and tried once
+  more. The windowed viewer is `crates/viskit-render/examples/view.rs`, with `winit` as a
+  dev-dependency of `viskit-render` alone.
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the
   renderer.
 

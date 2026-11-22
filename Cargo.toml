@@ -34,6 +34,9 @@ brodo = { version = "1.2", default-features = false }
 # Drawing (ADR-0023): wgpu, and pollster to wait on its futures so that the API blocks.
 wgpu = "30.0.2"
 pollster = "1.0.1"
+# Windowed example of viskit-render alone, as a dev-dependency (ADR-0027);
+# `wayland-csd-adwaita-notitle` avoids `ab_glyph` and unmaintained `ttf-parser`.
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
 # A counting allocator, for the test of the XML tree's bound alone (ADR-0013).
 peak_alloc = "0.3.0"
 

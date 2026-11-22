@@ -1,4 +1,4 @@
-//! The renderer: wgpu's device, and a scene drawn to an image with it.
+//! The renderer: wgpu's device, and a scene drawn to an image or a texture view with it.
 
 use std::sync::{Arc, Mutex};
 
@@ -31,10 +31,7 @@ const MARCH: &str = include_str!("march.wgsl");
 /// Draws scenes with a device wgpu offers.
 #[derive(Debug)]
 pub struct Renderer {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    pipeline: wgpu::RenderPipeline,
-    march: wgpu::RenderPipeline,
+    gpu: Gpu,
 }
 
 impl Renderer {
@@ -46,17 +43,7 @@ impl Renderer {
     /// [`Error::NoAdapter`] if wgpu offers no adapter or the adapter no device, and
     /// [`Error::Gpu`] if wgpu refuses the pipeline.
     pub fn headless() -> Result<Self, Error> {
-        let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
-        let instance = wgpu::Instance::new(descriptor);
-        let options = wgpu::RequestAdapterOptions::default();
-        let adapter = pollster::block_on(instance.request_adapter(&options))
-            .map_err(|e| Error::NoAdapter(e.to_string()))?;
-        let request = adapter.request_device(&wgpu::DeviceDescriptor::default());
-        let (device, queue) =
-            pollster::block_on(request).map_err(|e| Error::NoAdapter(e.to_string()))?;
-        let pipeline = scoped(&device, || Ok(pipeline(&device)))?;
-        let march = scoped(&device, || Ok(march_pipeline(&device)))?;
-        Ok(Self { device, queue, pipeline, march })
+        Ok(Self { gpu: Gpu::headless(COLOUR)? })
     }
 
     /// `scene` drawn to an image of `width` by `height` pixels: the background, and over
@@ -69,28 +56,106 @@ impl Renderer {
     /// [`Error::TooManyCorners`] if one draw call cannot count the scene's corners, and
     /// [`Error::Gpu`] if wgpu reports an error.
     pub fn draw(&self, scene: &Scene, width: u32, height: u32) -> Result<Image, Error> {
-        let max = self.device.limits().max_texture_dimension_2d;
-        if width == 0 || height == 0 || width > max || height > max {
-            return Err(Error::Size { width, height, max });
-        }
+        let pixels = self.gpu.draw_bytes(scene, width, height)?;
+        Ok(Image::new(width, height, pixels))
+    }
+}
+
+/// The GPU state shared by [`Renderer`] and [`crate::Screen`]: a device, its queue, and
+/// both render pipelines built for one colour target format.
+#[derive(Debug)]
+pub(crate) struct Gpu {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pipeline: wgpu::RenderPipeline,
+    march: wgpu::RenderPipeline,
+    format: wgpu::TextureFormat,
+}
+
+impl Gpu {
+    /// Builds pipelines for `format` on `device`.
+    pub(crate) fn new(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        format: wgpu::TextureFormat,
+    ) -> Result<Self, Error> {
+        let pipeline = scoped(&device, || Ok(pipeline(&device, format)))?;
+        let march = scoped(&device, || Ok(march_pipeline(&device, format)))?;
+        Ok(Self { device, queue, pipeline, march, format })
+    }
+
+    /// Requests the default headless adapter and device and builds pipelines for `format`.
+    pub(crate) fn headless(format: wgpu::TextureFormat) -> Result<Self, Error> {
+        let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        let instance = wgpu::Instance::new(descriptor);
+        let options = wgpu::RequestAdapterOptions::default();
+        let adapter = pollster::block_on(instance.request_adapter(&options))
+            .map_err(|e| Error::NoAdapter(e.to_string()))?;
+        let request = adapter.request_device(&wgpu::DeviceDescriptor::default());
+        let (device, queue) =
+            pollster::block_on(request).map_err(|e| Error::NoAdapter(e.to_string()))?;
+        Self::new(device, queue, format)
+    }
+
+    pub(crate) fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
+
+    pub(crate) fn queue(&self) -> &wgpu::Queue {
+        &self.queue
+    }
+
+    /// Draws `scene` into `colour` of `width` by `height` pixels and submits the command
+    /// buffer.
+    pub(crate) fn draw_to_view(
+        &self,
+        scene: &Scene,
+        colour: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+    ) -> Result<(), Error> {
         let (vertices, marched) = scene.prepare(width, height);
         let count =
             u32::try_from(vertices.len()).map_err(|_| Error::TooManyCorners(vertices.len()))?;
         let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
-        // A row copied to a buffer is a multiple of 256 bytes; the width is at most `max`.
-        let row = width.saturating_mul(4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer = scoped(&self.device, || {
-            let target = Target::new(&self.device, size, row);
+        scoped(&self.device, || {
+            let depth = depth_texture(&self.device, size);
             let groups: Vec<wgpu::BindGroup> = marched.iter().map(|m| self.bind(m)).collect();
             let mut encoder = self.device.create_command_encoder(&Default::default());
             let drawn = Drawn { vertices: &vertices, count, surfaces: &groups };
-            self.pass(&mut encoder, &target, &drawn, scene.background());
+            let depth_view = depth.create_view(&Default::default());
+            self.pass(&mut encoder, colour, &depth_view, &drawn, scene.background());
+            self.queue.submit([encoder.finish()]);
+            Ok(())
+        })
+    }
+
+    /// Draws `scene` to a texture of this GPU's format and reads its bytes back, 4 per
+    /// pixel, rows from the top.
+    pub(crate) fn draw_bytes(
+        &self,
+        scene: &Scene,
+        width: u32,
+        height: u32,
+    ) -> Result<Vec<u8>, Error> {
+        let max = self.device.limits().max_texture_dimension_2d;
+        if width == 0 || height == 0 || width > max || height > max {
+            return Err(Error::Size { width, height, max });
+        }
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+        // A row copied to a buffer is a multiple of 256 bytes; the width is at most `max`.
+        let row = width.saturating_mul(4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let target =
+            scoped(&self.device, || Ok(Target::new(&self.device, self.format, size, row)))?;
+        let colour_view = target.colour.create_view(&Default::default());
+        self.draw_to_view(scene, &colour_view, width, height)?;
+        let buffer = scoped(&self.device, || {
+            let mut encoder = self.device.create_command_encoder(&Default::default());
             target.copy(&mut encoder, size, row);
             self.queue.submit([encoder.finish()]);
             Ok(target.read)
         })?;
-        let pixels = scoped(&self.device, || self.read(&buffer, width, row))?;
-        Ok(Image::new(width, height, pixels))
+        scoped(&self.device, || self.read(&buffer, width, row))
     }
 
     /// The bind group of a surface's march: its parameters and its tables.
@@ -132,7 +197,8 @@ impl Renderer {
     fn pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        target: &Target,
+        colour: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
         drawn: &Drawn<'_>,
         background: [u8; 3],
     ) {
@@ -141,7 +207,7 @@ impl Renderer {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: None,
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &target.colour.create_view(&Default::default()),
+                view: colour,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
@@ -150,7 +216,7 @@ impl Renderer {
                 },
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &target.depth.create_view(&Default::default()),
+                view: depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
                     store: wgpu::StoreOp::Discard,
@@ -212,31 +278,22 @@ struct Drawn<'a> {
     surfaces: &'a [wgpu::BindGroup],
 }
 
-/// The textures drawn to and the buffer they are read back through.
+/// The colour texture drawn to and the buffer it is read back through.
 struct Target {
     colour: wgpu::Texture,
-    depth: wgpu::Texture,
     read: wgpu::Buffer,
 }
 
 impl Target {
-    fn new(device: &wgpu::Device, size: wgpu::Extent3d, row: u32) -> Self {
-        let texture = |format, usage| {
-            device.create_texture(&wgpu::TextureDescriptor {
-                label: None,
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage,
-                view_formats: &[],
-            })
-        };
+    fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        size: wgpu::Extent3d,
+        row: u32,
+    ) -> Self {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
         Self {
-            colour: texture(COLOUR, usage),
-            depth: texture(DEPTH, wgpu::TextureUsages::RENDER_ATTACHMENT),
+            colour: texture(device, size, format, usage),
             read: device.create_buffer(&wgpu::BufferDescriptor {
                 label: None,
                 size: u64::from(row) * u64::from(size.height),
@@ -268,9 +325,31 @@ impl Target {
     }
 }
 
+fn depth_texture(device: &wgpu::Device, size: wgpu::Extent3d) -> wgpu::Texture {
+    texture(device, size, DEPTH, wgpu::TextureUsages::RENDER_ATTACHMENT)
+}
+
+fn texture(
+    device: &wgpu::Device,
+    size: wgpu::Extent3d,
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    })
+}
+
 /// The pipeline: triangles of both windings, the nearer fragment kept, unblended; depth
 /// 1, the farthest, passes against the cleared 1.
-fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
+fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
     let source = wgpu::ShaderSource::Wgsl(SHADER.into());
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -300,7 +379,7 @@ fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
             entry_point: Some("fs"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format: COLOUR,
+                format,
                 blend: None,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -313,7 +392,7 @@ fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
 /// The march's pipeline: one triangle over the image, each fragment's depth the surface's
 /// where its ray crosses it, tested and written as the triangles' are; a fragment whose ray
 /// crosses nothing is discarded.
-fn march_pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
+fn march_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
     let source = wgpu::ShaderSource::Wgsl(MARCH.into());
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -333,7 +412,7 @@ fn march_pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
             entry_point: Some("fs"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format: COLOUR,
+                format,
                 blend: None,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -372,7 +451,10 @@ fn to_usize(value: u32) -> usize {
 
 /// `work` run with every error wgpu reports outside a `Result` captured, and the first
 /// returned as [`Error::Gpu`], so that wgpu's handler, which panics, never sees one.
-fn scoped<T>(device: &wgpu::Device, work: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+pub(crate) fn scoped<T>(
+    device: &wgpu::Device,
+    work: impl FnOnce() -> Result<T, Error>,
+) -> Result<T, Error> {
     let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
     let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);

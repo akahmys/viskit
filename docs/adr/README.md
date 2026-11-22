@@ -56,3 +56,4 @@ A record is `Proposed` until the human accepts it.
 | [0024](0024-golden-images-are-png-drawn-on-the-mac-and-looked-at.md) | Golden images are PNG files drawn on the owner's Mac and looked at before they are committed |
 | [0025](0025-a-slice-is-cells-cut-by-an-axis-plane-coloured-on-the-cpu.md) | A slice is the cells an axis plane cuts, coloured by a colour map on the CPU |
 | [0026](0026-an-isosurface-is-ray-marched-through-a-sparse-volume-held-as-a-dataset.md) | An isosurface is ray marched through a sparse volume held as a dataset |
+| [0027](0027-the-windowed-program-is-an-example-drawing-to-a-screen.md) | The windowed program is an example of `viskit-render`, drawing to a screen it opens on a window |

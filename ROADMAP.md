@@ -191,7 +191,16 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   grid go unjudged, was found by them and changed to the second difference. Tests added
   for each, the three files again: 319, of which 304 caught, 10 unviable, 4 timed out and 1
   missed, a table more than half full, then killed by a unit test.
-- **Next**: a windowed program, a thin user of the library (§2, Stage 3).
+- **Done, last**: `Screen` and the windowed viewer example (ADR-0027, accepted by the owner
+  on 2026-11-22, `winit` 0.30.13 approved as a dev-dependency of `viskit-render`):
+  `viskit-render` gains `Screen` (`new`, `resize`, `draw`), drawing a `Scene` to a
+  `wgpu::SurfaceTarget<'static>` by the same pass as `Renderer::draw` in `Bgra8Unorm` or
+  `Rgba8Unorm` (refusing others with `Error::NoFormat`), and `crates/viskit-render/examples/view.rs`
+  opens a brodo `f32` grid to draw its isosurface and a moving slice. Its 62 mutants in
+  `renderer.rs` and `screen.rs` (with `Screen`'s surface operations tested through a mock
+  backend in unit tests): 45 caught, 17 unviable, none missed, on 2026-11-22. Verified on
+  `crates/viskit-brodo/tests/data/frozen_v2_f32.bin` by the owner on 2026-11-22.
+- **Next**: the same drawing in a browser through WebAssembly (§2, Stage 3).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -291,7 +300,7 @@ Opened by the owner on 2026-11-13.
       golden images (TESTING.md §1, Image tier) (ADR-0023, ADR-0024)
 - [x] A slice of an `ImageData` or a sparse volume, coloured by a colour map (ADR-0025)
 - [x] An isosurface of a sparse volume by ray marching on the GPU (ADR-0026)
-- [ ] A windowed program, a thin user of the library
+- [x] A windowed program, a thin user of the library (ADR-0027)
 - [ ] The same drawing in a browser through WebAssembly
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 

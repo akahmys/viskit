@@ -8,6 +8,10 @@ pub enum Error {
     /// wgpu offered no adapter, or the adapter no device, with wgpu's reason.
     #[error("no GPU adapter or device to draw with: {0}")]
     NoAdapter(String),
+    /// A surface offered neither `Bgra8Unorm` nor `Rgba8Unorm`, naming the formats it
+    /// offered (ADR-0027).
+    #[error("the surface offers neither Bgra8Unorm nor Rgba8Unorm: {0:?}")]
+    NoFormat(Vec<String>),
     /// wgpu reported an error while drawing, with wgpu's description.
     #[error("wgpu failed while drawing: {0}")]
     Gpu(String),
