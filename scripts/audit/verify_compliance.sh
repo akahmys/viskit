@@ -26,6 +26,7 @@ done
 setting() { python3 scripts/audit/project.py "$1"; }
 UNTRUSTED_INPUT=$(setting UNTRUSTED_INPUT)
 TARGETS=$(setting TARGETS)
+WASM_CRATES=$(setting WASM_CRATES)
 SRC_DIRS=$( (find crates -maxdepth 2 -type d -name src 2>/dev/null; [ -d xtask/src ] && echo xtask/src) | sort | tr '\n' ' ')
 MEMBERS=$(cargo metadata --no-deps --format-version 1 \
     | python3 -c "import sys,json;print(' '.join(p['name'] for p in json.load(sys.stdin)['packages']))")
@@ -157,6 +158,26 @@ for member in $MEMBERS; do
     done
 done
 [ -z "$c_builders" ] || fail "these pull cc:$c_builders (cargo tree -p <crate> --target <triple> -i cc)"
+empty || { [ $ERROR -eq 0 ] && echo "  PASS"; }
+[ $ERROR_BEFORE -eq 0 ] || ERROR=1
+
+echo "[Wasm] WebAssembly build ($WASM_CRATES) and browser example..."
+wasm_c=""; ERROR_BEFORE=$ERROR; ERROR=0
+for member in $WASM_CRATES; do
+    if ! out=$(cargo clippy -p "$member" --target wasm32-unknown-unknown --quiet -- -D warnings 2>&1); then
+        errors_only <<<"$out"; fail "clippy -p $member --target wasm32-unknown-unknown"
+    fi
+    if ! tree=$(cargo tree -p "$member" --target wasm32-unknown-unknown --all-features --edges normal,build \
+            --prefix none 2>&1); then
+        fail "cargo tree -p $member --target wasm32-unknown-unknown"
+    elif grep -q '^cc v' <<<"$tree"; then
+        wasm_c+=" $member"
+    fi
+done
+if ! out=$(cargo clippy -p viskit-render --example web --target wasm32-unknown-unknown --quiet -- -D warnings 2>&1); then
+    errors_only <<<"$out"; fail "clippy -p viskit-render --example web --target wasm32-unknown-unknown"
+fi
+[ -z "$wasm_c" ] || fail "these pull cc on wasm32:$wasm_c"
 empty || { [ $ERROR -eq 0 ] && echo "  PASS"; }
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 

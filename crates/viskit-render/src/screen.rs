@@ -16,6 +16,43 @@ pub struct Screen {
 }
 
 impl Screen {
+    /// Opens a screen on `target` of `width` by `height` physical pixels asynchronously, for
+    /// WebAssembly and async callers (ADR-0028).
+    ///
+    /// Requests an adapter compatible with the surface from wgpu's default and environment
+    /// settings (`WGPU_BACKEND` among them). A side of zero leaves the surface unconfigured
+    /// until [`Screen::resize`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Gpu`] if wgpu cannot create the surface or refuses the pipeline,
+    /// [`Error::NoAdapter`] if wgpu offers no compatible adapter or device, and
+    /// [`Error::NoFormat`] if the surface offers neither `Bgra8Unorm` nor `Rgba8Unorm`.
+    pub async fn new_async(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, Error> {
+        let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        let instance = wgpu::Instance::new(descriptor);
+        let surface = instance.create_surface(target).map_err(|e| Error::Gpu(e.to_string()))?;
+        let options = adapter_options(&surface);
+        let adapter = instance
+            .request_adapter(&options)
+            .await
+            .map_err(|e| Error::NoAdapter(e.to_string()))?;
+        let capabilities = surface.get_capabilities(&adapter);
+        let format = choose_format(&capabilities.formats)?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor::default())
+            .await
+            .map_err(|e| Error::NoAdapter(e.to_string()))?;
+        let gpu = Gpu::from_device_async(device, queue, format).await?;
+        let mut screen = Self { backend: Backend::Surface { surface, gpu }, format, config: None };
+        screen.resize(width, height);
+        Ok(screen)
+    }
+
     /// Opens a screen on `target` of `width` by `height` physical pixels, requesting an
     /// adapter compatible with the surface from wgpu's default and environment settings
     /// (`WGPU_BACKEND` among them).
@@ -32,24 +69,7 @@ impl Screen {
         width: u32,
         height: u32,
     ) -> Result<Self, Error> {
-        let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
-        let instance = wgpu::Instance::new(descriptor);
-        let surface = instance.create_surface(target).map_err(|e| Error::Gpu(e.to_string()))?;
-        let options = wgpu::RequestAdapterOptions {
-            compatible_surface: Some(&surface),
-            ..Default::default()
-        };
-        let adapter = pollster::block_on(instance.request_adapter(&options))
-            .map_err(|e| Error::NoAdapter(e.to_string()))?;
-        let capabilities = surface.get_capabilities(&adapter);
-        let format = choose_format(&capabilities.formats)?;
-        let request = adapter.request_device(&wgpu::DeviceDescriptor::default());
-        let (device, queue) =
-            pollster::block_on(request).map_err(|e| Error::NoAdapter(e.to_string()))?;
-        let gpu = Gpu::new(device, queue, format)?;
-        let mut screen = Self { backend: Backend::Surface { surface, gpu }, format, config: None };
-        screen.resize(width, height);
-        Ok(screen)
+        pollster::block_on(Self::new_async(target, width, height))
     }
 
     /// Reconfigures the surface for `width` by `height` physical pixels; a side of zero
@@ -60,6 +80,28 @@ impl Screen {
         if let Some(config) = &self.config {
             self.backend.configure_surface(config);
         }
+    }
+
+    /// Draws `scene` to the surface and presents it asynchronously, for WebAssembly and
+    /// async callers (ADR-0028).
+    ///
+    /// Draws nothing and returns `Ok(())` when the surface is unconfigured (zero width or
+    /// height), occluded, or timed out. A surface lost or out of date is reconfigured and
+    /// drawn once more.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::TooManyCorners`] if one draw call cannot count the scene's corners, and
+    /// [`Error::Gpu`] if wgpu reports an error or the surface still fails after one
+    /// reconfigure.
+    pub async fn draw_async(&self, scene: &Scene) -> Result<(), Error> {
+        let Some(config) = &self.config else {
+            return Ok(());
+        };
+        let Some(frame) = self.acquire(config)? else {
+            return Ok(());
+        };
+        self.backend.draw_and_present(scene, frame, config.width, config.height).await
     }
 
     /// Draws `scene` to the surface and presents it.
@@ -74,13 +116,7 @@ impl Screen {
     /// [`Error::Gpu`] if wgpu reports an error or the surface still fails after one
     /// reconfigure.
     pub fn draw(&self, scene: &Scene) -> Result<(), Error> {
-        let Some(config) = &self.config else {
-            return Ok(());
-        };
-        let Some(frame) = self.acquire(config)? else {
-            return Ok(());
-        };
-        self.backend.draw_and_present(scene, frame, config.width, config.height)
+        pollster::block_on(self.draw_async(scene))
     }
 
     /// Acquires the next surface texture, reconfiguring once on `Lost` or `Outdated`.
@@ -151,7 +187,7 @@ impl Backend {
         }
     }
 
-    fn draw_and_present(
+    async fn draw_and_present(
         &self,
         scene: &Scene,
         frame: Frame,
@@ -161,7 +197,7 @@ impl Backend {
         match (self, frame) {
             (Self::Surface { gpu, .. }, Frame::Surface(texture)) => {
                 let view = texture.texture.create_view(&Default::default());
-                gpu.draw_to_view(scene, &view, width, height)?;
+                gpu.draw_to_view_async(scene, &view, width, height).await?;
                 gpu.queue().present(texture);
                 Ok(())
             }
@@ -178,6 +214,11 @@ impl Backend {
             }
         }
     }
+}
+
+/// Adapter options requiring compatibility with `surface`, keeping wgpu's other defaults.
+fn adapter_options<S>(surface: S) -> wgpu::RequestAdapterOptionsBase<S> {
+    wgpu::RequestAdapterOptionsBase { compatible_surface: Some(surface), ..Default::default() }
 }
 
 /// The first of `Bgra8Unorm` and `Rgba8Unorm` that `formats` offers, so that a window
@@ -372,6 +413,31 @@ mod tests {
         assert_eq!(MockSurface::counts(&mock), (5, 2));
         assert!(mock.lock().expect("lock").outcomes.is_empty());
         Ok(())
+    }
+
+    #[test]
+    fn screen_draw_async_presents_and_propagates_errors() -> Result<(), Error> {
+        let scene = empty_scene();
+        let mock = MockSurface::new(
+            4096,
+            [AcquireOutcome::Frame(Frame::Mock), AcquireOutcome::Fail("surface validation error")],
+        );
+        let screen = Screen::mock(Arc::clone(&mock), 800, 600);
+        pollster::block_on(screen.draw_async(&scene))?;
+        assert_eq!(mock.lock().expect("lock").presented, vec![(800, 600)]);
+        assert_eq!(
+            pollster::block_on(screen.draw_async(&scene)),
+            Err(Error::Gpu("surface validation error".into()))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn adapter_options_requires_compatibility_with_the_given_surface() {
+        let options = adapter_options("surface");
+        assert_eq!(options.compatible_surface, Some("surface"));
+        assert_eq!(options.power_preference, wgpu::PowerPreference::None);
+        assert!(!options.force_fallback_adapter);
     }
 
     #[test]

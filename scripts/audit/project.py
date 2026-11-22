@@ -56,6 +56,10 @@ RULE_FILES = (
 # The targets the project is built for (Rule 12). Adding one is a claim that it is.
 TARGETS = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]
 
+# Crates verified on `wasm32-unknown-unknown` (ADR-0028); `viskit-brodo` is excluded because
+# `brodo` compiles for 64-bit targets alone.
+WASM_CRATES: list[str] = ["viskit-core", "viskit-io", "viskit-render"]  # ADR-0028
+
 
 def crate_of(path: str) -> str:
     """The crate a path under `crates/<crate>/src/` belongs to."""

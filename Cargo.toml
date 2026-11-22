@@ -37,6 +37,10 @@ pollster = "1.0.1"
 # Windowed example of viskit-render alone, as a dev-dependency (ADR-0027);
 # `wayland-csd-adwaita-notitle` avoids `ab_glyph` and unmaintained `ttf-parser`.
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
+# Browser example of viskit-render alone, as wasm32 dev-dependencies (ADR-0028).
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["Document", "Element", "EventTarget", "HtmlCanvasElement", "KeyboardEvent", "PointerEvent", "WheelEvent", "Window"] }
 # A counting allocator, for the test of the XML tree's bound alone (ADR-0013).
 peak_alloc = "0.3.0"
 

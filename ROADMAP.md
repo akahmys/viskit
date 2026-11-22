@@ -200,7 +200,19 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `renderer.rs` and `screen.rs` (with `Screen`'s surface operations tested through a mock
   backend in unit tests): 45 caught, 17 unviable, none missed, on 2026-11-22. Verified on
   `crates/viskit-brodo/tests/data/frozen_v2_f32.bin` by the owner on 2026-11-22.
-- **Next**: the same drawing in a browser through WebAssembly (§2, Stage 3).
+- **Done, last**: async `Screen` and browser WebAssembly viewer (ADR-0028, accepted by the
+  owner on 2026-11-22): `viskit-render` adds `Screen::new_async` and `Screen::draw_async`
+  (backed by `scoped_async`, `Gpu::from_device_async` and `Gpu::draw_to_view_async`), while
+  `Screen::new` and `Screen::draw` delegate through `pollster::block_on`;
+  `crates/viskit-render/examples/web.rs` and `web.html` draw a 16³ sphere SDF
+  `SparseVolume` isosurface and `ImageData` slice to a `<canvas>` via `SurfaceTarget::Canvas`
+  using `wasm-bindgen`, `wasm-bindgen-futures` and `web-sys` under `wasm32` dev-dependencies
+  (`brodo`, `viskit-brodo` and `winit` kept on `not(wasm32)` targets). The `[Wasm]` gate
+  step (`WASM_CRATES` in `project.py`, and `wasm32-unknown-unknown` in `.github/workflows/audit.yml`)
+  was shown to fail on a `wasm32`-only `compile_error!` (T3) and then pass; `web.wasm`
+  builds cleanly. Its 72 mutants in `renderer.rs` and `screen.rs`: 48 caught, 24 unviable,
+  none missed, on 2026-11-22. Verified by the owner in a WebGPU browser on 2026-11-22.
+- **Next**: Stage 3's retrospective and refactoring (§2, Stage 3; PLANNING.md §7).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -301,7 +313,7 @@ Opened by the owner on 2026-11-13.
 - [x] A slice of an `ImageData` or a sparse volume, coloured by a colour map (ADR-0025)
 - [x] An isosurface of a sparse volume by ray marching on the GPU (ADR-0026)
 - [x] A windowed program, a thin user of the library (ADR-0027)
-- [ ] The same drawing in a browser through WebAssembly
+- [x] The same drawing in a browser through WebAssembly (ADR-0028)
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 
 **Exit**: a brodo cache file opened in the windowed program, its isosurface and a moving

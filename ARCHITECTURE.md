@@ -321,6 +321,11 @@ design it would follow:
   nothing and returns `Ok`; a surface lost or out of date is reconfigured and tried once
   more. The windowed viewer is `crates/viskit-render/examples/view.rs`, with `winit` as a
   dev-dependency of `viskit-render` alone.
+- Built (ADR-0028): `Screen::new_async` and `Screen::draw_async` expose the async
+  surface constructor and draw pass required on WebGPU/WebAssembly (`Screen::new` and
+  `Screen::draw` block through `pollster::block_on`); `crates/viskit-render/examples/web.rs`
+  and `web.html` attach `Screen` directly to a `<canvas>` via `SurfaceTarget::Canvas` and
+  draw a synthetic sphere SDF `SparseVolume` isosurface and `ImageData` slice.
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the
   renderer.
 

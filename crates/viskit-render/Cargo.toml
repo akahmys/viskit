@@ -17,16 +17,28 @@ viskit-core.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
-# brodo's golden grid, converted and drawn (ADR-0026).
-brodo.workspace = true
-viskit-brodo.workspace = true
 # Golden images' PNG files, written and read by the test itself (ADR-0024).
 miniz_oxide.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# brodo's golden grid, converted and drawn (ADR-0026); brodo builds for 64-bit targets alone.
+brodo.workspace = true
+viskit-brodo.workspace = true
 # Windowed example alone (ADR-0027).
 winit.workspace = true
 
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+# Browser example alone (ADR-0028).
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys.workspace = true
+
 [[example]]
 name = "view"
+test = true
+
+[[example]]
+name = "web"
 test = true
 
 [lints]

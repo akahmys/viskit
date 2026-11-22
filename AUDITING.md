@@ -46,6 +46,7 @@ grep -E '^echo "\[' scripts/audit/verify_compliance.sh
 | `scripts/audit/source.py --errors`: an error with no type of its own, a string or a boxed `dyn Error`, as `Result`'s, and `anyhow`, in a library crate, and `filter_map` or `flat_map` of `Result::ok` and its forms, however the types nest, an arrow among them, or the lines break | 8, 9 |
 | `cargo fmt --all --check` | 10 |
 | `cargo tree --all-features --edges normal,build` per member and target, searched for `cc`, failing where cargo gives no tree | 12 |
+| `cargo clippy --target wasm32-unknown-unknown -D warnings` and `cargo tree` (`cc`) over `WASM_CRATES`, plus `viskit-render`'s `web` example | 10, 12, ADR-0028 |
 | test files in `src/`, and, by `scripts/audit/source.py --ignores`, `#[ignore]` reasons, direct or under `cfg_attr`, however their lines break, found in the code and not its strings, in every target | T1 |
 | `scripts/audit/documents.py`, and `cargo doc` with every feature and warnings denied | AGENTS.md writing rules 1, 2, 6, S3, the ADR index, no `CLAUDE.md`, each crate's README read in and in AGENTS.md's table of documents, and no `#[doc(hidden)]` item named by another file's doc comment, a crate README, ARCHITECTURE.md or docs/formats.md; Rule 10 |
 | `scripts/audit/mutants.py` with no argument: `.cargo/mutants.toml` holds no setting, read by its shape, one `exclude_re = [` list and comments, and each pattern in its `exclude_re` has a comment above it ending in its kind and, for `open` and `unreached`, where, and excludes a mutant | T11 |

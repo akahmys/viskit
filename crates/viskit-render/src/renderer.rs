@@ -73,15 +73,25 @@ pub(crate) struct Gpu {
 }
 
 impl Gpu {
+    /// Builds pipelines for `format` on `device`, awaiting error scopes asynchronously
+    /// (ADR-0028).
+    pub(crate) async fn from_device_async(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        format: wgpu::TextureFormat,
+    ) -> Result<Self, Error> {
+        let pipeline = scoped_async(&device, || Ok(pipeline(&device, format))).await?;
+        let march = scoped_async(&device, || Ok(march_pipeline(&device, format))).await?;
+        Ok(Self { device, queue, pipeline, march, format })
+    }
+
     /// Builds pipelines for `format` on `device`.
     pub(crate) fn new(
         device: wgpu::Device,
         queue: wgpu::Queue,
         format: wgpu::TextureFormat,
     ) -> Result<Self, Error> {
-        let pipeline = scoped(&device, || Ok(pipeline(&device, format)))?;
-        let march = scoped(&device, || Ok(march_pipeline(&device, format)))?;
-        Ok(Self { device, queue, pipeline, march, format })
+        pollster::block_on(Self::from_device_async(device, queue, format))
     }
 
     /// Requests the default headless adapter and device and builds pipelines for `format`.
@@ -106,8 +116,8 @@ impl Gpu {
     }
 
     /// Draws `scene` into `colour` of `width` by `height` pixels and submits the command
-    /// buffer.
-    pub(crate) fn draw_to_view(
+    /// buffer, awaiting error scopes asynchronously (ADR-0028).
+    pub(crate) async fn draw_to_view_async(
         &self,
         scene: &Scene,
         colour: &wgpu::TextureView,
@@ -118,7 +128,7 @@ impl Gpu {
         let count =
             u32::try_from(vertices.len()).map_err(|_| Error::TooManyCorners(vertices.len()))?;
         let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
-        scoped(&self.device, || {
+        scoped_async(&self.device, || {
             let depth = depth_texture(&self.device, size);
             let groups: Vec<wgpu::BindGroup> = marched.iter().map(|m| self.bind(m)).collect();
             let mut encoder = self.device.create_command_encoder(&Default::default());
@@ -128,6 +138,19 @@ impl Gpu {
             self.queue.submit([encoder.finish()]);
             Ok(())
         })
+        .await
+    }
+
+    /// Draws `scene` into `colour` of `width` by `height` pixels and submits the command
+    /// buffer.
+    pub(crate) fn draw_to_view(
+        &self,
+        scene: &Scene,
+        colour: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+    ) -> Result<(), Error> {
+        pollster::block_on(self.draw_to_view_async(scene, colour, width, height))
     }
 
     /// Draws `scene` to a texture of this GPU's format and reads its bytes back, 4 per
@@ -450,8 +473,8 @@ fn to_usize(value: u32) -> usize {
 }
 
 /// `work` run with every error wgpu reports outside a `Result` captured, and the first
-/// returned as [`Error::Gpu`], so that wgpu's handler, which panics, never sees one.
-pub(crate) fn scoped<T>(
+/// returned as [`Error::Gpu`], awaiting each error scope asynchronously (ADR-0028).
+pub(crate) async fn scoped_async<T>(
     device: &wgpu::Device,
     work: impl FnOnce() -> Result<T, Error>,
 ) -> Result<T, Error> {
@@ -461,9 +484,18 @@ pub(crate) fn scoped<T>(
     let value = work();
     let errors = [internal.pop(), validation.pop(), memory.pop()];
     for error in errors {
-        if let Some(error) = pollster::block_on(error) {
+        if let Some(error) = error.await {
             return Err(Error::Gpu(error.to_string()));
         }
     }
     value
+}
+
+/// `work` run with every error wgpu reports outside a `Result` captured, and the first
+/// returned as [`Error::Gpu`], so that wgpu's handler, which panics, never sees one.
+pub(crate) fn scoped<T>(
+    device: &wgpu::Device,
+    work: impl FnOnce() -> Result<T, Error>,
+) -> Result<T, Error> {
+    pollster::block_on(scoped_async(device, work))
 }

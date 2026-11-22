@@ -1892,6 +1892,9 @@ dependencies = [
  "thiserror 2.0.21",
  "viskit-brodo",
  "viskit-core",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
  "wgpu",
  "winit",
 ]
