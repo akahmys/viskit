@@ -54,6 +54,9 @@ jobs:
         run: |
           rustup toolchain install
           cargo install --locked cargo-mutants@27.1.0
+          # Mesa's Vulkan drivers, so the Image-tier tests draw on lavapipe, the runner having
+          # no GPU (ADR-0022).
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libvulkan1
       - name: Shard ${{ matrix.k }} of ${{ inputs.shards }}
         # Its verdict is taken with the others' in the last job.
         env:
@@ -106,6 +109,9 @@ jobs:
         run: |
           rustup toolchain install
           cargo install --locked cargo-mutants@27.1.0
+          # Mesa's Vulkan drivers, so the Image-tier tests draw on lavapipe, the runner having
+          # no GPU (ADR-0022).
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libvulkan1
       - name: Part ${{ matrix.k }} of 20 of the timeouts before any failed test, again
         env:
           PART: ${{ matrix.k }}/20

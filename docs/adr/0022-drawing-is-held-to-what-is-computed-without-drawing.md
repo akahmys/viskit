@@ -1,6 +1,6 @@
 # ADR-0022: Drawing is held to what is computed without drawing, on a software adapter where no GPU is
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-13
 
 ## Context
@@ -53,3 +53,11 @@ the macOS and Windows runners, which run the gate's tests too, offer wgpu an ada
 measured. Point 2 was measured on GitHub Actions by a workflow
 started by hand, `.github/workflows/spike-q009.yml`, approved by the owner on 2026-11-13,
 whose run 43311564093 passed and was recorded in the report; the workflow was then removed.
+
+## Amendment (2026-11-22)
+
+With the owner's approval, `.github/workflows/mutants.yml` was updated to install
+`mesa-vulkan-drivers` and `libvulkan1` in its `shard` and `patient` jobs, matching
+`.github/workflows/audit.yml`. Without Mesa's lavapipe driver, `viskit-render`'s
+Image-tier tests fail on `ubuntu-24.04` runners in the unmutated baseline because
+those runners have no GPU. `AUDITING.md` §2 notes both workflows.
