@@ -1870,6 +1870,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "viskit-filters"
+version = "0.4.0"
+dependencies = [
+ "rayon",
+ "thiserror 2.0.21",
+ "viskit-core",
+ "viskit-io",
+]
+
+[[package]]
 name = "viskit-io"
 version = "0.4.0"
 dependencies = [

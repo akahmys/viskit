@@ -1,0 +1,40 @@
+# viskit-filters
+
+Deterministic parallel filters over viskit's datasets. Each filter implements [`Filter`],
+holding only its parameters and taking an input dataset by shared reference without mutable
+pipeline state.
+
+Currently built (ADR-0029):
+
+- [`Threshold`] extracts cells of an `UnstructuredGrid` or `ImageData` whose values pass a
+  scalar predicate (`Threshold::between`, `Threshold::below`, `Threshold::above`),
+  compacting surviving points and preserving point, cell and field attributes.
+
+viskit's ARCHITECTURE.md §6 has the rest.
+
+```rust
+use std::sync::Arc;
+use viskit_core::{
+    Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, Points,
+    UnstructuredGrid,
+};
+use viskit_filters::{Filter, ScalarSource, Threshold};
+
+let points = Points::new(DataArray::F64(Arc::from([
+    0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0,
+])))?;
+let cells = CellArray::new(Arc::from([0, 3, 6]), Arc::from([0, 1, 2, 1, 3, 2]))?;
+let types = Arc::from([CellType::Triangle, CellType::Triangle]);
+
+let mut cell_data = Attributes::new();
+let idx = cell_data.push(Array::new("density", 1, DataArray::F64(Arc::from([0.4, 1.8])))?);
+cell_data.set_active(Attribute::Scalars, idx)?;
+
+let grid = UnstructuredGrid::new(points, cells, types)?.with_cell_data(cell_data)?;
+let filter = Threshold::above(ScalarSource::Active(Association::Cell), 1.0)?;
+let out = filter.execute(&grid)?;
+
+assert_eq!(out.n_cells(), 1);
+assert_eq!(out.n_points(), 3);
+# Ok::<(), Box<dyn std::error::Error>>(())
+```

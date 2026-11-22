@@ -227,7 +227,18 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   on the owner's machine and every job on GitHub Actions, and carries the tag `v0.4.0`,
   released on GitHub on 2026-11-22 with its CHANGELOG.md section as notes, as the owner
   approved (TESTING.md V4).
-- **Next**: the next stage, when a use starts it (§2).
+- **Done, last**: Stage 4 opened on 2026-11-22 with `viskit-filters` (`LAYERS` and
+  `WASM_CRATES` updated, `rayon = "1.12"` added): `Filter<Input>` trait and `Threshold`
+  over `UnstructuredGrid` and `ImageData` (ADR-0029). Tested with 3 unit, 10 integration
+  and 1 doctest (covering inclusive `between`/`below`/`above`, `invert`, `PointMode::All`/
+  `Any`, `NaN`, zero-point cells, ascending point compaction, all 10 element types, all 5
+  active roles, `ImageData` 3D–0D/empty, error paths, and 1- vs 4-thread determinism) plus
+  2 VTK 9.7.2 Oracle tests comparing `scripts/audit/vtk_oracle.py` output bit-for-bit
+  against `vtkThreshold`; five hand-applied breaks and the `wasm32` rule check each failed
+  at their guarding assertions (T3). Mutants over all 4 files in `crates/viskit-filters/src/`
+  on 2026-11-22: 145 tested in 84 s, 124 caught, 21 unviable, none missed.
+- **Next**: Stage 4's next filter candidate (§2: contour / marching cubes, slice, clip,
+  glyph, or sparse volume to `ImageData` blocks).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -337,11 +348,17 @@ Opened by the owner on 2026-11-13.
 **Exit**: a brodo cache file opened in the windowed program, its isosurface and a moving
 slice drawn.
 
-### Stage 4 — filters (held)
+### Stage 4 — filters
 
 **Trigger**: drawing or writing needs a dataset transformed first.
 
-- [ ] Candidates, chosen by use: slice, threshold, contour (marching cubes), clip, glyph
+Opened by the owner on 2026-11-22.
+
+- [x] `viskit-filters`: `Filter<Input>` trait and `Threshold` over `UnstructuredGrid` and
+      `ImageData` (ADR-0029), deterministic in parallel via `rayon` and matched bit-for-bit
+      against VTK 9.7.2's `vtkThreshold`
+- [ ] Candidates, chosen by use: contour (marching cubes), slice, clip, glyph, sparse volume
+      to `ImageData` blocks
 - [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
 - [ ] The retrospective and refactoring (PLANNING.md §7)

@@ -7,7 +7,7 @@ Changing this file is changing a rule (AGENTS.md, "Changing the rules").
 # CODING.md Rule 11. A crate may depend only on crates earlier in this list. A crate is
 # added in the commit that creates it, in the order ARCHITECTURE.md §4 draws: viskit-core,
 # viskit-io, viskit-brodo, viskit-filters, viskit-render, viskit-pipeline, viskit.
-LAYERS: list[str] = ["viskit-core", "viskit-io", "viskit-brodo", "viskit-render"]
+LAYERS: list[str] = ["viskit-core", "viskit-io", "viskit-brodo", "viskit-filters", "viskit-render"]
 
 # Tooling may depend on anything, and nothing may depend on it (Rule 11).
 TOOLS = ["xtask"]
@@ -56,9 +56,9 @@ RULE_FILES = (
 # The targets the project is built for (Rule 12). Adding one is a claim that it is.
 TARGETS = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]
 
-# Crates verified on `wasm32-unknown-unknown` (ADR-0028); `viskit-brodo` is excluded because
-# `brodo` compiles for 64-bit targets alone.
-WASM_CRATES: list[str] = ["viskit-core", "viskit-io", "viskit-render"]  # ADR-0028
+# Crates verified on `wasm32-unknown-unknown` (ADR-0028, ADR-0029); `viskit-brodo` is excluded
+# because `brodo` compiles for 64-bit targets alone.
+WASM_CRATES: list[str] = ["viskit-core", "viskit-io", "viskit-filters", "viskit-render"]  # ADR-0028, ADR-0029
 
 
 def crate_of(path: str) -> str:

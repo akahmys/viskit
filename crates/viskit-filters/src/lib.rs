@@ -1,0 +1,25 @@
+#![doc = include_str!("../README.md")]
+
+mod error;
+mod gather;
+mod threshold;
+
+pub use error::Error;
+pub use threshold::{PointMode, ScalarSource, Threshold};
+
+/// A pure function transforming a dataset of type `Input` into `Output` (ARCHITECTURE.md §6).
+///
+/// Implementations run in parallel internally where profitable and guarantee deterministic
+/// output independent of thread count.
+pub trait Filter<Input>: Send + Sync + 'static {
+    /// The dataset returned by the filter.
+    type Output;
+
+    /// Applies the filter to `input`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error`] when `input` lacks required arrays, holds an unsupported layout, or
+    /// violates a dataset invariant.
+    fn execute(&self, input: &Input) -> Result<Self::Output, Error>;
+}

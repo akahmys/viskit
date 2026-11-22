@@ -21,8 +21,11 @@ publish = ["crates-io"]
 viskit-core = { path = "crates/viskit-core", version = "0.4.0" }
 viskit-io = { path = "crates/viskit-io", version = "0.4.0" }
 viskit-brodo = { path = "crates/viskit-brodo", version = "0.4.0" }
+viskit-filters = { path = "crates/viskit-filters", version = "0.4.0" }
 viskit-render = { path = "crates/viskit-render", version = "0.4.0" }
 thiserror = "2.0.21"
+# Parallelism inside filters (ADR-0029).
+rayon = "1.12"
 miniz_oxide = "0.9.1"
 lz4_flex = { version = "0.14.0", default-features = false, features = ["alloc", "safe-encode", "safe-decode"] }
 roxmltree = "0.21.2"

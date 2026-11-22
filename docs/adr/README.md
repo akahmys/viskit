@@ -58,3 +58,4 @@ A record is `Proposed` until the human accepts it.
 | [0026](0026-an-isosurface-is-ray-marched-through-a-sparse-volume-held-as-a-dataset.md) | An isosurface is ray marched through a sparse volume held as a dataset |
 | [0027](0027-the-windowed-program-is-an-example-drawing-to-a-screen.md) | The windowed program is an example of `viskit-render`, drawing to a screen it opens on a window |
 | [0028](0028-drawing-in-a-browser-uses-async-screen-and-web-example.md) | Drawing in a browser uses async `Screen` constructors and draws, and an example of `viskit-render` |
+| [0029](0029-viskit-filters-starts-with-threshold.md) | `viskit-filters` starts with `Threshold` over `UnstructuredGrid` and `ImageData` |

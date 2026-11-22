@@ -85,7 +85,7 @@ now.
 | `viskit-core` | The data model (§5) | built in part |
 | `viskit-io` | VTK's file formats (§8) | built in part |
 | `viskit-brodo` | brodo's grids as VTK's kinds (§10) | built in part |
-| `viskit-filters` | Filters as pure functions (§6) | held |
+| `viskit-filters` | Filters as pure functions (§6) | built in part |
 | `viskit-render` | Drawing with wgpu (§9) | built in part |
 | `viskit-pipeline` | A cached graph of filters (§7) | held |
 | `viskit` | A facade re-exporting the others, for users who want one dependency | held |
@@ -199,13 +199,12 @@ background at every other voxel. No two leaves or tiles share a voxel, which its
 constructor refuses, naming the origin. It holds no attributes, and no root table, node or
 mask of brodo's; no VTK file holds one, so `write_vtm` refuses it (ADR-0026).
 
-## 6. Filters (`viskit-filters`, held)
+## 6. Filters (`viskit-filters`, built in part)
 
 ```rust
-pub trait Filter: Send + Sync + 'static {
-    type Input;
+pub trait Filter<Input>: Send + Sync + 'static {
     type Output;
-    fn execute(&self, input: &Self::Input) -> Result<Self::Output, Error>;
+    fn execute(&self, input: &Input) -> Result<Self::Output, Error>;
 }
 ```
 
@@ -213,8 +212,19 @@ pub trait Filter: Send + Sync + 'static {
   erases them to `DataObject`.
 - Parallelism is inside a filter, with rayon. A filter's output is deterministic: the same
   input and parameters give the same output, whatever the thread count.
-- The first filters are chosen by use; candidates are slice, threshold, contour (marching
-  cubes on `ImageData`) and a sparse volume to `ImageData` blocks.
+- Built (ADR-0029): `Threshold` extracts cells of an `UnstructuredGrid` or `ImageData` into
+  an `UnstructuredGrid`. A predicate (`Threshold::between`, `Threshold::below` or
+  `Threshold::above`, refusing non-finite bounds or `lower > upper`) reads a
+  single-component array selected by `ScalarSource::Active` or `ScalarSource::Named` on
+  points or cells as `f64`, with `PointMode::All` (default) or `PointMode::Any` for point
+  scalars and `.invert(bool)` negating the per-cell decision. A `NaN` fails every range
+  predicate (kept when inverted), and a cell of zero points is always dropped. `ImageData`
+  emits `Voxel`, `Pixel`, `Line` or `Vertex` cells with `F64` points; `UnstructuredGrid`
+  keeps its point type (`F32` or `F64`). Surviving cells stay in ascending cell order,
+  surviving points are compacted in ascending point order, all arrays and active roles of
+  `point_data` and `cell_data` are gathered onto them, and `field_data` is shared.
+- Other filters join by use; candidates are slice, contour (marching cubes on
+  `ImageData`), clip, glyph and a sparse volume to `ImageData` blocks.
 
 ## 7. Pipeline (`viskit-pipeline`, held)
 
