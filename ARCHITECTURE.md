@@ -262,8 +262,19 @@ pub trait Filter<Input>: Send + Sync + 'static {
   or scalars are skipped; vertices weld by exact keys (`Point`, `Edge`, `Centroid`,
   `CentroidEdge`, `FrustumTop`) without epsilons; coordinates (`F64` on `ImageData`, input
   `F32`/`F64` on meshes) and `point_data` blend by convex weights; `cell_data`, active roles
-  and `field_data` are preserved; and work runs deterministically in parallel via `rayon`.
-- Other filters join by use; candidates are glyph and a sparse volume to `ImageData` blocks.
+  `field_data` are preserved; and work runs deterministically in parallel via `rayon`.
+- Built (ADR-0033): `Glyph` places a source `PolyData` (`verts`, `lines`, `polys`, `strips`)
+  at kept points of an `ImageData` (`F64` output), `UnstructuredGrid`, or `PolyData`
+  (preserving `F32`/`F64` points) into `PolyData`. `Glyph::new(source)` configures uniform or
+  per-point scaling (`ScaleMode::Off`, `ScaleMode::Scalar` on `Point` scalars, or
+  `ScaleMode::VectorMagnitude`, plus finite `.scale_factor(f64)`) and smooth shortest-arc
+  `+X` alignment (`.orient(Option<VectorSource>)` with `ActiveVectors`, `ActiveNormals`, or
+  `Named`, keeping identity for zero vectors). Non-finite inputs and points with final scale
+  `<= 0.0` are skipped; replicated cells keep VTK `verts`/`lines`/`polys`/`strips` bucket
+  order; input `point_data` (all ten types and five active roles) replicates per glyph
+  vertex, source `cell_data` replicates per bucket, input `field_data` is shared; and work
+  runs deterministically in parallel via `rayon`.
+- Other filters join by use; the remaining candidate is a sparse volume to `ImageData` blocks.
 
 ## 7. Pipeline (`viskit-pipeline`, held)
 

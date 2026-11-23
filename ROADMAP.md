@@ -286,8 +286,23 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `crates/viskit-filters/src/` (`lib.rs`, `error.rs`, `gather.rs`, `slice_mesh.rs`,
   `clip.rs`, `clip_cells.rs`) on 2026-11-23: 607 tested in 24m, 565 caught, 42 unviable, none
   missed.
-- **Next**: Stage 4's next filter candidate (§2: glyph, or sparse volume to `ImageData`
-  blocks).
+- **Done, last**: `viskit-filters` gained `Glyph` (ADR-0033): places transformed,
+  oriented and scaled source `PolyData` geometry (`verts`/`lines`/`polys`/`strips` in VTK
+  bucket order) at each finite active point of `ImageData` (3D–0D/empty, `F64` output),
+  `UnstructuredGrid` and `PolyData` (preserving input `F32`/`F64` point storage) using a
+  cancellation-free shortest-arc rotation from `+X`, `ScaleMode` (`Off`, Scalar,
+  `VectorMagnitude`), scalar/vector point validation before empty early exits, zero-vector
+  identity orientation, non-positive/non-finite point skipping, all-type point and bucket
+  `cell_data` replication, shared `field_data`, and deterministic `rayon` parallelism.
+  Verified on 2026-11-23 with 2 unit tests (`glyph`), 7 integration/reference/determinism
+  tests in `tests/glyph.rs`, 1 VTK 9.7.2 Oracle test (`oracle_glyph_matches_vtk_datasets`
+  across `ImageData`, `UnstructuredGrid` and `PolyData`), T8 visual inspection of a rendered
+  5³ swirl vector field (124 closed cones, 2,232 points, 3,968 triangles, zero
+  degenerate or red backfaces), and five hand-applied breaks each failing at its guarding
+  assertion (T3). Mutants over all 3 changed files in `crates/viskit-filters/src/`
+  (`lib.rs`, `error.rs`, `glyph.rs`) on 2026-11-23: 153 tested in 4m, 140 caught, 13
+  unviable, none missed.
+- **Next**: Stage 4's next filter candidate (§2: sparse volume to `ImageData` blocks).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -417,7 +432,10 @@ Opened by the owner on 2026-11-22.
       types) and `PolyData` (ADR-0032), clean-room conforming Dompierre tetrahedralization and
       centroid frustums, deterministic in parallel via `rayon` and matched against VTK 9.7.2's
       `vtkTableBasedClipDataSet` and `vtkClipPolyData`
-- [ ] Candidates, chosen by use: glyph, sparse volume to `ImageData` blocks
+- [x] `viskit-filters`: `Glyph` over `ImageData`, `UnstructuredGrid` and `PolyData` into
+      `PolyData` (ADR-0033), cancellation-free `+X` alignment, deterministic in parallel via
+      `rayon` and matched against VTK 9.7.2's `vtkGlyph3D`
+- [ ] Candidates, chosen by use: sparse volume to `ImageData` blocks
 - [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
 - [ ] The retrospective and refactoring (PLANNING.md §7)

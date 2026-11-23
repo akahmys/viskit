@@ -4,7 +4,7 @@ Deterministic parallel filters over viskit's datasets. Each filter implements [`
 holding only its parameters and taking an input dataset by shared reference without mutable
 pipeline state.
 
-Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032):
+Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032, ADR-0033):
 
 - [`Threshold`] extracts cells of an `UnstructuredGrid` or `ImageData` whose values pass a
   scalar predicate (`Threshold::between`, `Threshold::below`, `Threshold::above`),
@@ -18,6 +18,9 @@ Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032):
 - [`Clip`] extracts the half-space or point-scalar region of an `ImageData`,
   `UnstructuredGrid` or `PolyData` (`Clip::plane`, `Clip::scalar`, `Clip::invert`), keeping
   conforming geometry across cell boundaries and blending attributes.
+- [`Glyph`] places a scaled and oriented template `PolyData` (`Glyph::new`, `ScaleMode`,
+  `VectorSource`) at kept points of an `ImageData`, `UnstructuredGrid` or `PolyData`,
+  replicating point and source cell attributes in parallel.
 
 viskit's ARCHITECTURE.md §6 has the rest.
 

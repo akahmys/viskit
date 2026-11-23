@@ -62,3 +62,4 @@ A record is `Proposed` until the human accepts it.
 | [0030](0030-contour-extracts-isosurfaces-by-marching-cubes.md) | `Contour` extracts triangle isosurfaces from `ImageData` by Marching Cubes |
 | [0031](0031-slice-cuts-datasets-by-oriented-planes.md) | `Slice` cuts `ImageData`, `UnstructuredGrid` and `PolyData` by oriented planes |
 | [0032](0032-clip-extracts-half-space-and-scalar-regions.md) | `Clip` extracts half-space and scalar-threshold regions |
+| [0033](0033-glyph-places-oriented-scaled-geometry-at-points.md) | `Glyph` places oriented and scaled source geometry at points |

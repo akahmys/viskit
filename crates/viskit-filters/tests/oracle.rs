@@ -11,7 +11,10 @@ use viskit_core::{
     Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
     PolyData, UnstructuredGrid,
 };
-use viskit_filters::{Clip, Contour, Filter, Plane, PointMode, ScalarSource, Slice, Threshold};
+use viskit_filters::{
+    Clip, Contour, Filter, Glyph, Plane, PointMode, ScalarSource, ScaleMode, Slice, Threshold,
+    VectorSource,
+};
 use viskit_io::{WriteOptions, write_vti, write_vtp, write_vtu};
 
 struct VtkCase<'a> {
@@ -1305,4 +1308,201 @@ fn oracle_clip_matches_vtk_unstructured_and_polydata() {
     }
     checks.extend(oracle_clip_poly_checks(&dir, &contour_sphere_fixture()));
     run_clip_vtk_batch(&checks);
+}
+
+const VTK_GLYPH_COMPARE_SCRIPT: &str = r#"
+import sys, vtk, numpy as np
+from vtk.util import numpy_support
+for spec in sys.argv[1:]:
+    kind, in_p, src_p, vis_p, mode, vsrc, sf, prec = spec.split("|")
+    r_in = {"vti": vtk.vtkXMLImageDataReader, "vtu": vtk.vtkXMLUnstructuredGridReader, "vtp": vtk.vtkXMLPolyDataReader}[kind]()
+    r_in.SetFileName(in_p); r_in.Update(); in_ds = r_in.GetOutput()
+    r_src = vtk.vtkXMLPolyDataReader(); r_src.SetFileName(src_p); r_src.Update(); src_pd = r_src.GetOutput()
+    g = vtk.vtkGlyph3D()
+    g.SetInputData(in_ds); g.SetSourceData(src_pd)
+    g.SetScaleFactor(float(sf))
+    g.SetScaleMode({"off": vtk.VTK_DATA_SCALING_OFF, "scalar": vtk.VTK_SCALE_BY_SCALAR, "vec": vtk.VTK_SCALE_BY_VECTOR}[mode])
+    g.SetVectorMode({"vec": vtk.VTK_USE_VECTOR, "norm": vtk.VTK_USE_NORMAL, "none": vtk.VTK_VECTOR_ROTATION_OFF}[vsrc])
+    g.SetOrient(vsrc != "none")
+    g.SetOutputPointsPrecision(vtk.vtkAlgorithm.DOUBLE_PRECISION if prec == "f64" else vtk.vtkAlgorithm.DEFAULT_PRECISION)
+    g.Update(); ko = g.GetOutput()
+    r_v = vtk.vtkXMLPolyDataReader(); r_v.SetFileName(vis_p); r_v.Update(); vo = r_v.GetOutput()
+    assert ko.GetNumberOfPoints() == vo.GetNumberOfPoints(), (spec, ko.GetNumberOfPoints(), vo.GetNumberOfPoints())
+    assert ko.GetNumberOfPolys() == vo.GetNumberOfPolys(), (spec, ko.GetNumberOfPolys(), vo.GetNumberOfPolys())
+    want_dt = vtk.VTK_FLOAT if prec == "f32" else vtk.VTK_DOUBLE
+    assert vo.GetPoints().GetData().GetDataType() == want_dt, spec
+    kp = numpy_support.vtk_to_numpy(ko.GetPoints().GetData())
+    vp = numpy_support.vtk_to_numpy(vo.GetPoints().GetData())
+    n_src = src_pd.GetNumberOfPoints()
+    assert np.max(np.abs(kp[0::n_src] - vp[0::n_src])) < 1e-5, (spec, "apex mismatch")
+    assert np.max(np.abs(np.array(ko.GetBounds()) - np.array(vo.GetBounds()))) < 1e-4, spec
+    q1 = vtk.vtkCellSizeFilter(); q1.SetInputData(ko); q1.Update()
+    q2 = vtk.vtkCellSizeFilter(); q2.SetInputData(vo); q2.Update()
+    a1 = sum(q1.GetOutput().GetCellData().GetArray("Area").GetTuple1(i) for i in range(ko.GetNumberOfCells()))
+    a2 = sum(q2.GetOutput().GetCellData().GetArray("Area").GetTuple1(i) for i in range(vo.GetNumberOfCells()))
+    assert abs(a1 - a2) < 1e-4, (spec, a1, a2)
+    ipd = in_ds.GetPointData()
+    for k in range(ipd.GetNumberOfArrays()):
+        name = ipd.GetArrayName(k)
+        va = numpy_support.vtk_to_numpy(vo.GetPointData().GetArray(name))
+        in_rep = np.repeat(numpy_support.vtk_to_numpy(ipd.GetArray(name)), n_src, axis=0)
+        assert np.allclose(in_rep, va, atol=1e-5), (spec, name)
+        k_arr = ko.GetPointData().GetArray(name)
+        if k_arr is not None:
+            assert np.allclose(numpy_support.vtk_to_numpy(k_arr), va, atol=1e-5), (spec, name)
+"#;
+
+fn oracle_cone_source() -> PolyData {
+    let n = 8_usize;
+    let mut flat = vec![1.0, 0.0, 0.0];
+    for i in 0..n {
+        let th = 2.0 * std::f64::consts::PI * f64::from(u32::try_from(i).expect("i"))
+            / f64::from(u32::try_from(n).expect("n"));
+        flat.extend_from_slice(&[0.0, 0.3 * th.cos(), 0.3 * th.sin()]);
+    }
+    let mut conn = Vec::with_capacity(n * 3);
+    let mut off = vec![0_i64];
+    for i in 0..n {
+        let a = i64::try_from(1 + i).expect("a");
+        let b = i64::try_from(1 + (i + 1) % n).expect("b");
+        conn.extend_from_slice(&[0, a, b]);
+        off.push(i64::try_from(conn.len()).expect("o"));
+    }
+    PolyData::new(
+        Points::new(DataArray::F64(Arc::from(flat))).expect("p"),
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::new(Arc::from(off), Arc::from(conn)).expect("c"),
+        CellArray::empty(),
+    )
+    .expect("pd")
+}
+
+fn oracle_glyph_img_ug(dir: &Path) -> (PathBuf, PathBuf, ImageData, UnstructuredGrid) {
+    let mut ipd = Attributes::new();
+    let si =
+        ipd.push(Array::new("s", 1, DataArray::F64(Arc::from([0.8, 1.2, 1.5, 2.0]))).expect("s"));
+    let iv = [1.0, 2.0, 3.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.5, 0.0, 0.0, -2.0];
+    let vi = ipd.push(Array::new("v", 3, DataArray::F64(Arc::from(iv))).expect("v"));
+    ipd.set_active(Attribute::Scalars, si).expect("s");
+    ipd.set_active(Attribute::Vectors, vi).expect("v");
+    let img = ImageData::new([2, 2, 1], [1.0, -0.5, 0.2], [0.6, 0.8, 0.7])
+        .expect("i")
+        .with_point_data(ipd)
+        .expect("pd");
+    let img_p = dir.join("g_img.vti");
+    write_vti(&img, &WriteOptions::default(), File::create(&img_p).expect("c")).expect("w");
+
+    let mut upd = Attributes::new();
+    let usi = upd.push(Array::new("s", 1, DataArray::F64(Arc::from([1.1, 0.7, 1.6]))).expect("s"));
+    let uv = [1.0, 2.0, 3.0, -2.0, 0.0, 0.0, 0.0, -1.0, 1.5];
+    let uni = upd.push(Array::new("n", 3, DataArray::F64(Arc::from(uv))).expect("n"));
+    upd.set_active(Attribute::Scalars, usi).expect("s");
+    upd.set_active(Attribute::Normals, uni).expect("n");
+    let ug = UnstructuredGrid::new(
+        Points::new(DataArray::F64(Arc::from([0.0, 0.0, 0.0, 3.0, 1.0, 0.0, 1.0, 4.0, 2.0])))
+            .expect("p"),
+        CellArray::empty(),
+        Arc::from([]),
+    )
+    .expect("u")
+    .with_point_data(upd)
+    .expect("pd");
+    let ug_p = dir.join("g_ug.vtu");
+    write_vtu(&ug, &WriteOptions::default(), File::create(&ug_p).expect("c")).expect("w");
+    (img_p, ug_p, img, ug)
+}
+
+fn oracle_glyph_pd(dir: &Path) -> (PathBuf, PolyData) {
+    let mut ppd = Attributes::new();
+    let pv = [1.0_f32, 0.0, 0.0, 0.0, 2.0, 1.0, 0.0, 0.0, 0.0];
+    let pvi = ppd.push(Array::new("v", 3, DataArray::F32(Arc::from(pv))).expect("v"));
+    ppd.set_active(Attribute::Vectors, pvi).expect("v");
+    let pd = PolyData::new(
+        Points::new(DataArray::F32(Arc::from([0.0_f32, 0.0, 0.0, 2.0, 1.0, -1.0, 4.0, 0.0, 0.0])))
+            .expect("p"),
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::empty(),
+    )
+    .expect("p")
+    .with_point_data(ppd)
+    .expect("pd");
+    let pd_p = dir.join("g_pd.vtp");
+    write_vtp(&pd, &WriteOptions::default(), File::create(&pd_p).expect("c")).expect("w");
+    (pd_p, pd)
+}
+
+fn glyph_oracle_spec(
+    dir: &Path,
+    src_p: &Path,
+    out_name: &str,
+    out_ds: &PolyData,
+    meta: [&str; 6],
+) -> String {
+    let [kind, in_p, mode, vsrc, sf, prec] = meta;
+    let vis_p = dir.join(out_name);
+    write_vtp(out_ds, &WriteOptions::default(), File::create(&vis_p).expect("c")).expect("w");
+    let lines = oracle_lines(&vis_p);
+    assert!(!lines.iter().any(|l| l.starts_with("degenerate ")), "degenerate glyph in {out_name}");
+    format!(
+        "{kind}|{in_p}|{}|{}|{mode}|{vsrc}|{sf}|{prec}",
+        src_p.to_str().expect("u"),
+        vis_p.to_str().expect("u")
+    )
+}
+
+fn build_glyph_specs(dir: &Path, src_p: &Path, cone: &PolyData) -> Vec<String> {
+    let (img_p, ug_p, img, ug) = oracle_glyph_img_ug(dir);
+    let (pd_p, pd) = oracle_glyph_pd(dir);
+    let (ip, up, pp) =
+        (img_p.to_str().expect("u"), ug_p.to_str().expect("u"), pd_p.to_str().expect("u"));
+    let g_sc = Glyph::new(cone.clone())
+        .orient(Some(VectorSource::ActiveVectors))
+        .scale_mode(ScaleMode::Scalar(ScalarSource::Active(Association::Point)))
+        .scale_factor(1.5)
+        .expect("s");
+    let g_vm = Glyph::new(cone.clone())
+        .orient(Some(VectorSource::ActiveVectors))
+        .scale_mode(ScaleMode::VectorMagnitude)
+        .scale_factor(0.4)
+        .expect("s");
+    let g_nm = Glyph::new(cone.clone())
+        .orient(Some(VectorSource::ActiveNormals))
+        .scale_mode(ScaleMode::Scalar(ScalarSource::Active(Association::Point)));
+    let g_off = Glyph::new(cone.clone())
+        .orient(Some(VectorSource::ActiveVectors))
+        .scale_factor(2.0)
+        .expect("s");
+    let run = |name, ds: &PolyData, meta| glyph_oracle_spec(dir, src_p, name, ds, meta);
+    vec![
+        run(
+            "img_sc.vtp",
+            &g_sc.execute(&img).expect("e"),
+            ["vti", ip, "scalar", "vec", "1.5", "f64"],
+        ),
+        run("img_vm.vtp", &g_vm.execute(&img).expect("e"), ["vti", ip, "vec", "vec", "0.4", "f64"]),
+        run(
+            "ug_nm.vtp",
+            &g_nm.execute(&ug).expect("e"),
+            ["vtu", up, "scalar", "norm", "1.0", "f64"],
+        ),
+        run("pd_off.vtp", &g_off.execute(&pd).expect("e"), ["vtp", pp, "off", "vec", "2.0", "f32"]),
+    ]
+}
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_glyph_matches_vtk_datasets() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_glyph");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let cone = oracle_cone_source();
+    let src_p = dir.join("cone.vtp");
+    write_vtp(&cone, &WriteOptions::default(), File::create(&src_p).expect("c")).expect("w");
+    let mut args = vec!["-I".to_owned(), "-c".to_owned(), VTK_GLYPH_COMPARE_SCRIPT.to_owned()];
+    args.extend(build_glyph_specs(&dir, &src_p, &cone));
+    let run =
+        Command::new(root().join("out/vtk-venv/bin/python")).args(&args).output().expect("vtk");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }

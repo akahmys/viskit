@@ -68,6 +68,26 @@ pub enum Error {
     /// A clip scalar threshold was NaN or infinite.
     #[error("clip value {0} must be finite")]
     NonFiniteClipValue(f64),
+    /// A glyph scale factor was NaN or infinite.
+    #[error("glyph scale factor {0} must be finite")]
+    NonFiniteScaleFactor(f64),
+    /// No active `Vectors` array was set on point data for glyph orientation.
+    #[error("no active Vectors array on point data")]
+    MissingActiveVectors,
+    /// No active `Normals` array was set on point data for glyph orientation.
+    #[error("no active Normals array on point data")]
+    MissingActiveNormals,
+    /// A glyph orientation array did not have three components per tuple.
+    #[error("vector array {name:?} has {components} components; only 3 is supported")]
+    VectorComponents {
+        /// The array's name.
+        name: String,
+        /// Its number of components.
+        components: usize,
+    },
+    /// Scaling by vector magnitude was selected without enabling orientation vectors.
+    #[error("ScaleMode::VectorMagnitude requires orient(Some(...))")]
+    VectorMagnitudeWithoutOrient,
     /// Constructing an output dataset failed a data-model invariant.
     #[error(transparent)]
     Core(#[from] viskit_core::Error),
