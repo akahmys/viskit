@@ -10,15 +10,14 @@ use viskit_core::{
 };
 
 use crate::clip_cells::{
-    CellClipCtx, ClipKey, ClippedCell, HEX_IN_QUADS, WEDGE_IN_QUADS, clip_single_cell, len_f64,
+    CellClipCtx, ClipKey, ClippedCell, HEX_IN_QUADS, WEDGE_IN_QUADS, clip_single_cell,
 };
 use crate::gather::{
-    WeightedSample, blend_attributes, blend_data_array, gather_attributes, resolve_scalar,
+    WeightedSample, blend_attributes, blend_data_array, gather_attributes, len_f64, resolve_scalar,
     scalar_as_f64,
 };
+use crate::grid::{ImageTopology, IndexedCell, image_points_f64, mesh_distances};
 use crate::marching_cubes::VOXEL_TO_HEX;
-use crate::slice_mesh::{IndexedCell, mesh_distances};
-use crate::threshold::{ImageTopology, image_points_f64};
 use crate::{Error, Filter, Plane, ScalarSource};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -386,10 +385,12 @@ fn clip_to_unstructured(
     let raw_values = eval_clip_values(clip, points, point_data)?;
     let (chunks, keys) = run_clip_chunks(cells, &raw_values, clip.invert, points);
     let samples = build_clip_samples(&keys, cells, &raw_values, clip.invert);
+    let total_cells: usize = chunks.iter().map(Vec::len).sum();
     let mut offsets = vec![0_i64];
+    offsets.reserve(total_cells);
     let mut conn = Vec::new();
-    let mut types = Vec::new();
-    let mut source_cells = Vec::new();
+    let mut types = Vec::with_capacity(total_cells);
+    let mut source_cells = Vec::with_capacity(total_cells);
     for chunk in chunks {
         for (cell_id, cell) in chunk {
             for k in cell.keys {

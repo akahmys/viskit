@@ -6,6 +6,7 @@ mod contour;
 mod error;
 mod gather;
 mod glyph;
+mod grid;
 mod marching_cubes;
 mod plane;
 mod slice;

@@ -2,8 +2,9 @@
 
 use viskit_core::{CellType, Points};
 
+use crate::gather::len_f64;
+use crate::grid::mesh_point_xyz;
 use crate::marching_cubes::VOXEL_TO_HEX;
-use crate::slice_mesh::mesh_point_xyz;
 
 /// Topological key identifying an original, interpolated, centroid, or frustum vertex.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -569,10 +570,6 @@ fn clip_pyramid_cell(ctx: &mut CellClipCtx<'_>, pts: [usize; 5]) {
     } else {
         clip_straddling_quad_pyr(ctx, q, apex);
     }
-}
-
-pub(crate) fn len_f64(n: usize) -> f64 {
-    f64::from(u32::try_from(n).unwrap_or(1))
 }
 
 fn clip_with_centroid(

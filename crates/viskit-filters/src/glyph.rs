@@ -9,9 +9,8 @@ use viskit_core::{
     UnstructuredGrid,
 };
 
-use crate::gather::{gather_attributes, scalar_as_f64};
-use crate::slice_mesh::mesh_point_xyz;
-use crate::threshold::image_points_f64;
+use crate::gather::{gather_attributes, resolve_scalar, scalar_as_f64};
+use crate::grid::{image_points_f64, mesh_point_xyz};
 use crate::{Error, Filter, ScalarSource};
 
 /// Which three-component point array provides orientation vectors for [`Glyph`].
@@ -159,7 +158,7 @@ fn resolve_glyph_arrays<'a>(
             if matches!(assoc, Association::Cell) {
                 return Err(Error::UnsupportedAssociation { filter: "Glyph", association: assoc });
             }
-            let (_, data) = crate::gather::resolve_scalar(point_data, point_data, src)?;
+            let (_, data) = resolve_scalar(point_data, point_data, src)?;
             Some(data)
         }
         ScaleMode::VectorMagnitude => {

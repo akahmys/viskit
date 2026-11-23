@@ -317,8 +317,15 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   guarding assertion (T3). Mutants over all 3 changed files in `crates/viskit-filters/src/`
   (`lib.rs`, `error.rs`, `sparse_blocks.rs`) on 2026-11-23: 18 tested in 34s, 14 caught,
   4 unviable, none missed.
-- **Next**: Stage 4's retrospective and refactoring (PLANNING.md §7; §2) and closing checks
-  chosen by the owner.
+- **Done, last**: Stage 4 retrospective and refactoring (PLANNING.md §7): no rule changes;
+  shared dataset-geometry helpers (`ImageTopology`, `image_points_f64`, `IndexedCell`,
+  `mesh_point_xyz`, `mesh_distances`) extracted into `crates/viskit-filters/src/grid.rs`
+  and `len_f64` moved to `crates/viskit-filters/src/gather.rs` leaving zero filter-to-filter
+  imports; `clip_to_unstructured` pre-sizes output buffers; mutants over all 9 changed
+  files (`lib.rs`, `grid.rs`, `gather.rs`, `threshold.rs`, `slice.rs`, `slice_mesh.rs`,
+  `clip.rs`, `clip_cells.rs`, `glyph.rs`) on 2026-11-23: 1,018 tested (928 caught with
+  patient re-run of 186 timeouts, 90 unviable, none missed).
+- **Next**: Stage 4 closing T11 check (`mutants.yml`) and release `0.5.0` (TESTING.md V2–V4).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -456,7 +463,9 @@ Opened by the owner on 2026-11-22.
       matched by bits against VTK 9.7.2 via `.vtm`
 - [x] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
-- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; shared geometry
+      helpers extracted into `grid.rs` and `len_f64` into `gather.rs` with zero
+      filter-to-filter imports, and `clip.rs` output buffers pre-sized
 
 ### Stage 5 — pipeline (held)
 

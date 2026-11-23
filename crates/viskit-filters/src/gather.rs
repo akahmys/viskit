@@ -458,3 +458,8 @@ pub(crate) fn from_u64(x: u64) -> f64 {
     let low = u32::try_from(x & 0xFFFF_FFFF).unwrap_or_default();
     f64::from(high) * 4_294_967_296.0 + f64::from(low)
 }
+
+/// Converts a small point count `n` to `f64`, defaulting to `1.0` on overflow.
+pub(crate) fn len_f64(n: usize) -> f64 {
+    f64::from(u32::try_from(n).unwrap_or(1))
+}

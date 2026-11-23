@@ -7,7 +7,8 @@ use viskit_core::{
     Association, CellArray, CellType, DataArray, ImageData, Points, UnstructuredGrid,
 };
 
-use crate::gather::{from_u64, gather_attributes, gather_points, resolve_scalar, scalar_as_f64};
+use crate::gather::{gather_attributes, gather_points, resolve_scalar, scalar_as_f64};
+use crate::grid::{ImageTopology, image_points_f64};
 use crate::{Error, Filter};
 
 /// Which scalar array [`Threshold`] tests.
@@ -272,62 +273,6 @@ fn gather_unstructured_cells(
     Ok((cells, Arc::from(types)))
 }
 
-pub(crate) struct ImageTopology {
-    nx: usize,
-    stride_xy: usize,
-    cx: usize,
-    cy: usize,
-    active_strides: [usize; 3],
-    n_corners: usize,
-    cell_type: CellType,
-}
-
-impl ImageTopology {
-    pub(crate) fn from_dimensions(dims: [usize; 3]) -> Self {
-        let [nx, ny, nz] = dims;
-        let stride_xy = nx * ny;
-        let cx = (nx - 1).max(1);
-        let cy = (ny - 1).max(1);
-        let mut active_strides = [0_usize; 3];
-        let mut active = 0_usize;
-        for (dim, stride) in [(nx, 1), (ny, nx), (nz, stride_xy)] {
-            if dim > 1 {
-                active_strides[active] = stride;
-                active += 1;
-            }
-        }
-        let (cell_type, n_corners) = match active {
-            0 => (CellType::Vertex, 1),
-            1 => (CellType::Line, 2),
-            2 => (CellType::Pixel, 4),
-            _ => (CellType::Voxel, 8),
-        };
-        Self { nx, stride_xy, cx, cy, active_strides, n_corners, cell_type }
-    }
-
-    pub(crate) fn cell_type(&self) -> CellType {
-        self.cell_type
-    }
-
-    pub(crate) fn corners(&self, cell_index: usize) -> ([usize; 8], usize) {
-        let i = cell_index % self.cx;
-        let j = (cell_index / self.cx) % self.cy;
-        let k = cell_index / (self.cx * self.cy);
-        let base = i + j * self.nx + k * self.stride_xy;
-        let mut out = [0_usize; 8];
-        for (corner, slot) in out[..self.n_corners].iter_mut().enumerate() {
-            let mut offset = base;
-            for (bit, &stride) in self.active_strides.iter().enumerate() {
-                if (corner >> bit) & 1 != 0 {
-                    offset += stride;
-                }
-            }
-            *slot = offset;
-        }
-        (out, self.n_corners)
-    }
-}
-
 fn mark_image_points(topo: &ImageTopology, n_points: usize, kept_cells: &[usize]) -> Vec<bool> {
     let mut used = vec![false; n_points];
     for &cell_index in kept_cells {
@@ -356,27 +301,8 @@ fn gather_image_cells(
         offsets.push(i64::try_from(connectivity.len()).unwrap_or(i64::MAX));
     }
     let cells = CellArray::new(Arc::from(offsets), Arc::from(connectivity))?;
-    let types = Arc::from(vec![topo.cell_type; kept_cells.len()]);
+    let types = Arc::from(vec![topo.cell_type(); kept_cells.len()]);
     Ok((cells, types))
-}
-
-pub(crate) fn image_points_f64(image: &ImageData, kept_points: &[usize]) -> Result<Points, Error> {
-    let [nx, ny, _] = image.dimensions();
-    let origin = image.origin();
-    let spacing = image.spacing();
-    let stride_xy = nx * ny;
-    let mut coords = vec![0.0_f64; kept_points.len() * 3];
-    coords.par_chunks_exact_mut(3).zip(kept_points.par_iter()).for_each(|(dst, &pt)| {
-        let i = pt % nx;
-        let j = (pt / nx) % ny;
-        let k = pt / stride_xy;
-        let ijk = [i, j, k];
-        for axis in 0..3 {
-            let c = u64::try_from(ijk[axis]).unwrap_or(u64::MAX);
-            dst[axis] = origin[axis] + from_u64(c) * spacing[axis];
-        }
-    });
-    Ok(Points::new(DataArray::F64(Arc::from(coords)))?)
 }
 
 fn empty_image_output(input: &ImageData) -> Result<UnstructuredGrid, Error> {
@@ -443,19 +369,19 @@ mod tests {
     #[test]
     fn image_topology_covers_zero_to_three_dimensions() {
         let t0 = ImageTopology::from_dimensions([1, 1, 1]);
-        assert_eq!(t0.cell_type, CellType::Vertex);
+        assert_eq!(t0.cell_type(), CellType::Vertex);
         assert_eq!(t0.corners(0), ([0, 0, 0, 0, 0, 0, 0, 0], 1));
 
         let t1 = ImageTopology::from_dimensions([1, 4, 1]);
-        assert_eq!(t1.cell_type, CellType::Line);
+        assert_eq!(t1.cell_type(), CellType::Line);
         assert_eq!(t1.corners(1), ([1, 2, 0, 0, 0, 0, 0, 0], 2));
 
         let t2 = ImageTopology::from_dimensions([2, 1, 3]);
-        assert_eq!(t2.cell_type, CellType::Pixel);
+        assert_eq!(t2.cell_type(), CellType::Pixel);
         assert_eq!(t2.corners(1), ([2, 3, 4, 5, 0, 0, 0, 0], 4));
 
         let t3 = ImageTopology::from_dimensions([4, 3, 3]);
-        assert_eq!(t3.cell_type, CellType::Voxel);
+        assert_eq!(t3.cell_type(), CellType::Voxel);
         assert_eq!(t3.corners(4), ([5, 6, 9, 10, 17, 18, 21, 22], 8));
         assert_eq!(t3.corners(7), ([13, 14, 17, 18, 25, 26, 29, 30], 8));
     }

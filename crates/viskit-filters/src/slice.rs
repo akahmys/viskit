@@ -6,9 +6,9 @@ use rayon::prelude::*;
 use viskit_core::{CellArray, CellType, DataArray, ImageData, Points, PolyData, UnstructuredGrid};
 
 use crate::gather::{EdgeSample, from_u64, gather_attributes, interpolate_attributes};
+use crate::grid::{ImageTopology, IndexedCell, image_points_f64};
 use crate::marching_cubes::{EDGES, TABLE};
-use crate::slice_mesh::{IndexedCell, SliceMeshInput, slice_indexed_cells};
-use crate::threshold::{ImageTopology, image_points_f64};
+use crate::slice_mesh::{SliceMeshInput, slice_indexed_cells};
 use crate::{Error, Filter, Plane};
 
 /// Slices `ImageData`, `UnstructuredGrid`, or `PolyData` along one or more signed distance

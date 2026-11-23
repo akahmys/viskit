@@ -4,11 +4,12 @@
 use std::sync::Arc;
 
 use rayon::prelude::*;
-use viskit_core::{Attributes, CellArray, CellType, DataArray, Points, PolyData};
+use viskit_core::{Attributes, CellArray, CellType, Points, PolyData};
 
 use crate::gather::{
     EdgeSample, gather_attributes, interpolate_attributes, interpolate_data_array,
 };
+use crate::grid::{IndexedCell, mesh_distances, mesh_point_xyz};
 use crate::marching_cubes::{
     CellTris, EDGES, PYRAMID_EDGES, PYRAMID_TABLE, TABLE, TETRA_EDGES, TETRA_TABLE, VOXEL_TO_HEX,
     WEDGE_EDGES, WEDGE_TABLE,
@@ -20,12 +21,6 @@ use crate::{Error, Plane};
 enum CutKey {
     Point(usize),
     Edge(usize, usize),
-}
-
-/// Borrowed cell slice passed into the indexed-mesh slicer.
-pub(crate) struct IndexedCell<'a> {
-    pub(crate) cell_type: CellType,
-    pub(crate) points: &'a [i64],
 }
 
 /// Inputs required to construct a sliced [`PolyData`] from indexed cells.
@@ -355,48 +350,6 @@ fn cut_key_pos(points: &Points, distances: &[f64], offset: f64, key: CutKey) -> 
             let a = mesh_point_xyz(points, p0);
             let b = mesh_point_xyz(points, p1);
             [0, 1, 2].map(|c| a[c] + t * (b[c] - a[c]))
-        }
-    }
-}
-
-pub(crate) fn mesh_point_xyz(points: &Points, index: usize) -> [f64; 3] {
-    let b = index * 3;
-    match points.data() {
-        DataArray::F32(v) => [f64::from(v[b]), f64::from(v[b + 1]), f64::from(v[b + 2])],
-        DataArray::F64(v) => [v[b], v[b + 1], v[b + 2]],
-        DataArray::I8(_)
-        | DataArray::I16(_)
-        | DataArray::I32(_)
-        | DataArray::I64(_)
-        | DataArray::U8(_)
-        | DataArray::U16(_)
-        | DataArray::U32(_)
-        | DataArray::U64(_) => {
-            debug_assert!(false, "Points always holds F32 or F64");
-            [0.0; 3]
-        }
-    }
-}
-
-pub(crate) fn mesh_distances(points: &Points, plane: &Plane) -> Vec<f64> {
-    match points.data() {
-        DataArray::F32(v) => v
-            .par_chunks_exact(3)
-            .map(|p| plane.signed_distance([f64::from(p[0]), f64::from(p[1]), f64::from(p[2])]))
-            .collect(),
-        DataArray::F64(v) => {
-            v.par_chunks_exact(3).map(|p| plane.signed_distance([p[0], p[1], p[2]])).collect()
-        }
-        DataArray::I8(_)
-        | DataArray::I16(_)
-        | DataArray::I32(_)
-        | DataArray::I64(_)
-        | DataArray::U8(_)
-        | DataArray::U16(_)
-        | DataArray::U32(_)
-        | DataArray::U64(_) => {
-            debug_assert!(false, "Points always holds F32 or F64");
-            Vec::new()
         }
     }
 }
