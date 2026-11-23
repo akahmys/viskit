@@ -274,7 +274,14 @@ pub trait Filter<Input>: Send + Sync + 'static {
   order; input `point_data` (all ten types and five active roles) replicates per glyph
   vertex, source `cell_data` replicates per bucket, input `field_data` is shared; and work
   runs deterministically in parallel via `rayon`.
-- Other filters join by use; the remaining candidate is a sparse volume to `ImageData` blocks.
+- Built (ADR-0034): `SparseToBlocks` expands a `SparseVolume` into a `MultiBlock` with two
+  ordered children, `"leaves"` and `"tiles"`. `SparseToBlocks::new(name)` places each leaf
+  as a `[9, 9, 9]`-point `ImageData` (`"leaf N"`) holding 512 `Float32` active cell scalars
+  and each tile (unless `.include_tiles(false)` clears `"tiles"`) as a `[2, 2, 2]`-point
+  `ImageData` (`"tile N"`) holding 1 `Float32` active cell scalar, scaled from index space
+  by finite `.origin([f64; 3])` and finite positive `.voxel_size(f64)` while skipping
+  background voxels and computing block arrays deterministically in parallel via `rayon`.
+- Other filters join by use.
 
 ## 7. Pipeline (`viskit-pipeline`, held)
 

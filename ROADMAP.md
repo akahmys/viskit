@@ -302,7 +302,23 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   assertion (T3). Mutants over all 3 changed files in `crates/viskit-filters/src/`
   (`lib.rs`, `error.rs`, `glyph.rs`) on 2026-11-23: 153 tested in 4m, 140 caught, 13
   unviable, none missed.
-- **Next**: Stage 4's next filter candidate (§2: sparse volume to `ImageData` blocks).
+- **Done, last**: `viskit-filters` gained `SparseToBlocks` (ADR-0034): expands a
+  `SparseVolume` into a two-child `MultiBlock` (`"leaves"` holding `[9, 9, 9]`-point
+  `ImageData` `"leaf N"` blocks of 512 `Float32` active cell scalars, and `"tiles"`
+  holding `[2, 2, 2]`-point `ImageData` `"tile N"` blocks of 1 `Float32` active cell
+  scalar unless `.include_tiles(false)` clears `"tiles"`), configurable via finite
+  `.origin([f64; 3])` and finite positive `.voxel_size(f64)`, omitting background voxels,
+  and computing block arrays deterministically in parallel via `rayon`. Verified on
+  2026-11-23 with 2 unit tests (`sparse_blocks`), 4 integration/reference/determinism tests
+  in `tests/sparse_blocks.rs`, 1 VTK 9.7.2 Oracle test (`oracle_sparse_to_blocks_matches_vtk_vtm`
+  via `scripts/audit/vtk_oracle.py`), T8 visual inspection of a rendered sphere SDF
+  leaf-and-tile cross section (80 leaves, 8 tiles, 3,920 surface polygons, seamless
+  abutment and zero red backfaces), and five hand-applied breaks each failing at its
+  guarding assertion (T3). Mutants over all 3 changed files in `crates/viskit-filters/src/`
+  (`lib.rs`, `error.rs`, `sparse_blocks.rs`) on 2026-11-23: 18 tested in 34s, 14 caught,
+  4 unviable, none missed.
+- **Next**: Stage 4's retrospective and refactoring (PLANNING.md §7; §2) and closing checks
+  chosen by the owner.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -435,8 +451,10 @@ Opened by the owner on 2026-11-22.
 - [x] `viskit-filters`: `Glyph` over `ImageData`, `UnstructuredGrid` and `PolyData` into
       `PolyData` (ADR-0033), cancellation-free `+X` alignment, deterministic in parallel via
       `rayon` and matched against VTK 9.7.2's `vtkGlyph3D`
-- [ ] Candidates, chosen by use: sparse volume to `ImageData` blocks
-- [ ] Each deterministic, parallel inside, tested against VTK's filter of the same name
+- [x] `viskit-filters`: `SparseToBlocks` expanding a `SparseVolume` into `"leaves"` and
+      `"tiles"` `ImageData` blocks (ADR-0034), deterministic in parallel via `rayon` and
+      matched by bits against VTK 9.7.2 via `.vtm`
+- [x] Each deterministic, parallel inside, tested against VTK's filter of the same name
       where outputs are comparable
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 

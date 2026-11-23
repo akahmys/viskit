@@ -10,6 +10,7 @@ mod marching_cubes;
 mod plane;
 mod slice;
 mod slice_mesh;
+mod sparse_blocks;
 mod threshold;
 
 pub use clip::Clip;
@@ -18,6 +19,7 @@ pub use error::Error;
 pub use glyph::{Glyph, ScaleMode, VectorSource};
 pub use plane::Plane;
 pub use slice::Slice;
+pub use sparse_blocks::SparseToBlocks;
 pub use threshold::{PointMode, ScalarSource, Threshold};
 
 /// A pure function transforming a dataset of type `Input` into `Output` (ARCHITECTURE.md §6).

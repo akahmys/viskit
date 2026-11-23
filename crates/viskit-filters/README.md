@@ -4,7 +4,7 @@ Deterministic parallel filters over viskit's datasets. Each filter implements [`
 holding only its parameters and taking an input dataset by shared reference without mutable
 pipeline state.
 
-Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032, ADR-0033):
+Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032, ADR-0033, ADR-0034):
 
 - [`Threshold`] extracts cells of an `UnstructuredGrid` or `ImageData` whose values pass a
   scalar predicate (`Threshold::between`, `Threshold::below`, `Threshold::above`),
@@ -21,6 +21,9 @@ Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032, ADR-0033):
 - [`Glyph`] places a scaled and oriented template `PolyData` (`Glyph::new`, `ScaleMode`,
   `VectorSource`) at kept points of an `ImageData`, `UnstructuredGrid` or `PolyData`,
   replicating point and source cell attributes in parallel.
+- [`SparseToBlocks`] expands a `SparseVolume` into a two-child `MultiBlock` (`"leaves"` and
+  `"tiles"`) of `ImageData` cell-scalar blocks with configurable world origin, voxel size,
+  and tile inclusion.
 
 viskit's ARCHITECTURE.md §6 has the rest.
 

@@ -115,3 +115,4 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/clip.rs` | VTK-CLIP, for half-space/scalar kept-side semantics, dataset output types, `F32`/`F64` point preservation and VTK `PolyData` cell ordering (ADR-0032) |
 | `crates/viskit-filters/src/clip_cells.rs` | DOMP-99 and VTK-CLIP, for minimum-vertex-index 3D cell tetrahedralization, conforming centroid-pyramid/frustum transitions, 2D ear clipping and linear cell clipping rules (ADR-0032) |
 | `crates/viskit-filters/src/glyph.rs` | VTK-GLYPH, for glyph scaling/orientation modes, zero-vector fallback, grouped `PolyData` cell bucket replication and attribute propagation (ADR-0033) |
+| `crates/viskit-filters/src/sparse_blocks.rs` | nothing else |

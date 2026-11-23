@@ -8,14 +8,14 @@ use std::process::Command;
 use std::sync::Arc;
 
 use viskit_core::{
-    Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
-    PolyData, UnstructuredGrid,
+    Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData,
+    LEAF_VALUES, Points, PolyData, SparseVolume, Tile, UnstructuredGrid,
 };
 use viskit_filters::{
-    Clip, Contour, Filter, Glyph, Plane, PointMode, ScalarSource, ScaleMode, Slice, Threshold,
-    VectorSource,
+    Clip, Contour, Filter, Glyph, Plane, PointMode, ScalarSource, ScaleMode, Slice, SparseToBlocks,
+    Threshold, VectorSource,
 };
-use viskit_io::{WriteOptions, write_vti, write_vtp, write_vtu};
+use viskit_io::{WriteOptions, write_vti, write_vtm, write_vtp, write_vtu};
 
 struct VtkCase<'a> {
     tag: &'a str,
@@ -1505,4 +1505,119 @@ fn oracle_glyph_matches_vtk_datasets() {
     let run =
         Command::new(root().join("out/vtk-venv/bin/python")).args(&args).output().expect("vtk");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+}
+
+fn oracle_hex(bytes: impl IntoIterator<Item = u8>) -> String {
+    let text: String = bytes.into_iter().map(|b| format!("{b:02x}")).collect();
+    if text.is_empty() { "-".to_owned() } else { text }
+}
+
+fn oracle_f64s(values: [f64; 3]) -> String {
+    oracle_hex(values.iter().flat_map(|v| v.to_le_bytes()))
+}
+
+fn sparse_oracle_block_lines(
+    place: &str,
+    name: &str,
+    arr_name: &str,
+    cells_axis: usize,
+    origin: [f64; 3],
+    spacing: [f64; 3],
+    values: &[f32],
+) -> Vec<String> {
+    let pts = cells_axis + 1;
+    let id = oracle_hex(
+        [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0_f64].iter().flat_map(|v| v.to_le_bytes()),
+    );
+    let raw = oracle_hex(values.iter().flat_map(|v| v.to_le_bytes()));
+    let aname = oracle_hex(arr_name.bytes());
+    vec![
+        format!("block {place} {} vtkImageData", oracle_hex(name.bytes())),
+        "kind vtkImageData".to_owned(),
+        format!("points {}", pts * pts * pts),
+        format!("cells {}", cells_axis * cells_axis * cells_axis),
+        format!(
+            "image 0,{cells_axis},0,{cells_axis},0,{cells_axis} {} {} {id}",
+            oracle_f64s(origin),
+            oracle_f64s(spacing),
+        ),
+        format!("array cell {aname} Float32 1 {} {raw}", values.len()),
+        format!("active cell Scalars {aname}"),
+    ]
+}
+
+fn sparse_oracle_expected(
+    sv: &SparseVolume,
+    arr_name: &str,
+    origin: [f64; 3],
+    voxel_size: f64,
+    include_tiles: bool,
+) -> Vec<String> {
+    let w = |o: [i32; 3]| [0, 1, 2].map(|a| origin[a] + f64::from(o[a]) * voxel_size);
+    let mut lines = vec![
+        "kind vtkMultiBlockDataSet".to_owned(),
+        format!("block 0 {} multiblock", oracle_hex(*b"leaves")),
+    ];
+    for (n, &lo) in sv.leaves().iter().enumerate() {
+        let leaf = sv.leaf(n).expect("leaf");
+        lines.extend(sparse_oracle_block_lines(
+            &format!("0/{n}"),
+            &format!("leaf {n}"),
+            arr_name,
+            8,
+            w(lo),
+            [voxel_size; 3],
+            leaf,
+        ));
+    }
+    lines.push(format!("block 1 {} multiblock", oracle_hex(*b"tiles")));
+    if include_tiles {
+        for (n, t) in sv.tiles().iter().enumerate() {
+            lines.extend(sparse_oracle_block_lines(
+                &format!("1/{n}"),
+                &format!("tile {n}"),
+                arr_name,
+                1,
+                w(t.origin()),
+                [f64::from(t.edge()) * voxel_size; 3],
+                &[t.value()],
+            ));
+        }
+    }
+    lines
+}
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_sparse_to_blocks_matches_vtk_vtm() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_sparse_blocks");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let leaf_origins = vec![[8, -16, 0], [0, 8, -24], [-8, 0, 16]];
+    let vals: Vec<f32> = (0..leaf_origins.len() * LEAF_VALUES)
+        .map(|i| f32::from(u16::try_from(i).expect("i")) * 0.125 - 12.0)
+        .collect();
+    let tiles = vec![
+        Tile::new([16, -8, 24], 8, -3.5).expect("t0"),
+        Tile::new([32, 0, -16], 16, 7.25).expect("t1"),
+        Tile::new([64, -32, 0], 32, 0.5).expect("t2"),
+    ];
+    let sv = SparseVolume::new(5.0, leaf_origins, Arc::from(vals), tiles).expect("sv");
+
+    let p0 = dir.join("default.vtm");
+    let mb0 = SparseToBlocks::new("density").execute(&sv).expect("ok");
+    write_vtm(&mb0, &WriteOptions::default(), &p0).expect("w");
+    assert_eq!(oracle_lines(&p0), sparse_oracle_expected(&sv, "density", [0.0; 3], 1.0, true));
+
+    let p1 = dir.join("scaled_no_tiles.vtm");
+    let org = [1.5, -2.5, 4.0];
+    let mb1 = SparseToBlocks::new("temp")
+        .origin(org)
+        .expect("o")
+        .voxel_size(0.25)
+        .expect("v")
+        .include_tiles(false)
+        .execute(&sv)
+        .expect("ok");
+    write_vtm(&mb1, &WriteOptions::default(), &p1).expect("w");
+    assert_eq!(oracle_lines(&p1), sparse_oracle_expected(&sv, "temp", org, 0.25, false));
 }

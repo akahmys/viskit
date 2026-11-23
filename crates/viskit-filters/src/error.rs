@@ -88,6 +88,12 @@ pub enum Error {
     /// Scaling by vector magnitude was selected without enabling orientation vectors.
     #[error("ScaleMode::VectorMagnitude requires orient(Some(...))")]
     VectorMagnitudeWithoutOrient,
+    /// A sparse-to-blocks origin contained a non-finite component.
+    #[error("block origin components must be finite")]
+    NonFiniteOrigin,
+    /// A sparse-to-blocks voxel size was non-finite or not positive.
+    #[error("voxel size {0} must be finite and positive")]
+    InvalidVoxelSize(f64),
     /// Constructing an output dataset failed a data-model invariant.
     #[error(transparent)]
     Core(#[from] viskit_core::Error),
