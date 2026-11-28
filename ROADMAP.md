@@ -325,7 +325,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   files (`lib.rs`, `grid.rs`, `gather.rs`, `threshold.rs`, `slice.rs`, `slice_mesh.rs`,
   `clip.rs`, `clip_cells.rs`, `glyph.rs`) on 2026-11-23: 1,018 tested (928 caught with
   patient re-run of 186 timeouts, 90 unviable, none missed).
-- **Next**: Stage 4 closing T11 check (`mutants.yml`) and release `0.5.0` (TESTING.md V2–V4).
+- **Done, last**: `0.5.0`, closing stage 4 (filters, §2), on 2026-11-28: T11's run of every
+  mutant on GitHub Actions (`mutants.yml` run 46157838096, 80 shards: 2,331 of 2,331
+  mutants reported, none missed, none timing out before a failed test, 0 exclusions in
+  `.cargo/mutants.toml`); workspace and internal dependencies raised to `0.5.0`
+  (TESTING.md V1, V2) with `CHANGELOG.md` updated (V3).
+- **Next**: Stage 5 (`viskit-pipeline`, held until a use asks for it) or later items (§2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -466,6 +471,8 @@ Opened by the owner on 2026-11-22.
 - [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; shared geometry
       helpers extracted into `grid.rs` and `len_f64` into `gather.rs` with zero
       filter-to-filter imports, and `clip.rs` output buffers pre-sized
+- [x] The closing checks the owner chooses, T11's run (`mutants.yml` run 46157838096,
+      2,331 of 2,331 mutants reported, none missed); the version 0.5.0 (TESTING.md V2)
 
 ### Stage 5 — pipeline (held)
 

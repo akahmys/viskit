@@ -4,6 +4,30 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 0.5.0 (2026-11-28)
+
+Closes stage 4, filters (ROADMAP.md §2). Nothing breaks a user. The minimum Rust version
+stays 1.98 (ADR-0005).
+
+- `viskit-filters`, a new crate of deterministic parallel filters (`rayon`) implementing
+  `Filter<Input>` (ARCHITECTURE.md §6):
+  - `Threshold` (`between`, `below`, `above`, `PointMode`, `ScalarSource`, `invert`)
+    extracts cells of an `UnstructuredGrid` or `ImageData` into an `UnstructuredGrid`
+    (ADR-0029).
+  - `Contour` (`value`, `values`) extracts triangle isosurfaces (`PolyData`) from 3D
+    `ImageData` by clean-room Marching Cubes with Montani face disambiguation (ADR-0030).
+  - `Plane` and `Slice` (`plane`, `offsets`) cut `ImageData`, `UnstructuredGrid` (all 14
+    linear cell types) and `PolyData` along oriented planes into `PolyData` (ADR-0031).
+  - `Clip` (`plane`, `scalar`, `invert`) extracts conforming half-space and point-scalar
+    regions of `ImageData`, `UnstructuredGrid` and `PolyData` using Dompierre (1999)
+    tetrahedralization and centroid frustums (ADR-0032).
+  - `Glyph` (`new`, `scale_mode`, `scale_factor`, `orient`, `ScaleMode`, `VectorSource`)
+    places scaled and shortest-arc `+X`-oriented source `PolyData` at kept points of
+    `ImageData`, `UnstructuredGrid` and `PolyData` (ADR-0033).
+  - `SparseToBlocks` (`new`, `origin`, `voxel_size`, `include_tiles`) expands a
+    `SparseVolume` into a two-child `MultiBlock` (`"leaves"` and `"tiles"`) of `ImageData`
+    cell-scalar blocks (ADR-0034).
+
 ## 0.4.0 (2026-11-22)
 
 Closes stage 3, drawing (ROADMAP.md §2). The minimum Rust version stays 1.98 (ADR-0005).

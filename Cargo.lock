@@ -1854,7 +1854,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viskit-brodo"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "brodo",
  "thiserror 2.0.21",
@@ -1864,14 +1864,14 @@ dependencies = [
 
 [[package]]
 name = "viskit-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "viskit-filters"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rayon",
  "thiserror 2.0.21",
@@ -1881,7 +1881,7 @@ dependencies = [
 
 [[package]]
 name = "viskit-io"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64",
  "lz4_flex",
@@ -1894,7 +1894,7 @@ dependencies = [
 
 [[package]]
 name = "viskit-render"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "brodo",
  "miniz_oxide",
