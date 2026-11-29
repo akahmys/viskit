@@ -340,8 +340,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   breaks each failing at its guarding assertion (T3). Mutants over all 4 files in
   `crates/viskit-pipeline/src/` (`lib.rs`, `error.rs`, `dataset.rs`, `pipeline.rs`) on
   2026-11-29: 93 tested in 45s, 59 caught, 34 unviable, none missed.
-- **Next**: Stage 5 retrospective and refactoring (PLANNING.md §7), followed by closing
-  checks and `0.6.0` (TESTING.md V2).
+- **Done, last**: Stage 5 retrospective and refactoring (PLANNING.md §7), on 2026-11-29:
+  no rule changes; `run_task` in `crates/viskit-pipeline/src/pipeline.rs` returns
+  `Arc<DataObject>` directly to avoid cloning invalidated source data before re-caching;
+  mutants over `crates/viskit-pipeline/src/pipeline.rs` on 2026-11-29: 73 tested in 39s,
+  50 caught, 23 unviable, none missed.
+- **Next**: Stage 5 closing checks (T11's full-workspace run) and `0.6.0` (TESTING.md V2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -491,7 +495,8 @@ Opened by the owner on 2026-11-22.
 burden; or an interactive viewer needs it. Opened by the owner on 2026-11-29.
 
 - [x] `viskit-pipeline` as ARCHITECTURE.md §7 designs it (ADR-0035)
-- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; `run_task`
+      returns `Arc<DataObject>` directly to avoid cloning invalidated source data
 - [ ] The closing checks the owner chooses, T11's run; the version 0.6.0 (TESTING.md V2)
 
 ### Later, unordered

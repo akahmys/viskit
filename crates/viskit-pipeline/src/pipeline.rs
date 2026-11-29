@@ -436,7 +436,7 @@ impl Pipeline {
             if tasks.is_empty() {
                 continue;
             }
-            let computed: Vec<(NodeId, CacheKey, Result<DataObject, Error>)> = tasks
+            let computed: Vec<(NodeId, CacheKey, Result<Arc<DataObject>, Error>)> = tasks
                 .into_par_iter()
                 .map(|task| (task.id, task.key, run_task(task.id, task.exec)))
                 .collect();
@@ -453,13 +453,13 @@ impl Pipeline {
 
     fn commit_level_results(
         &mut self,
-        computed: Vec<(NodeId, CacheKey, Result<DataObject, Error>)>,
+        computed: Vec<(NodeId, CacheKey, Result<Arc<DataObject>, Error>)>,
     ) -> Result<(), Error> {
         for (id, key, result) in computed {
-            let obj = result?;
+            let output = result?;
             let entry = self.nodes.get_mut(id.0).ok_or(Error::MissingNode(id))?;
             entry.output_revision += 1;
-            entry.cache = Some(CachedOutput { key, output: Arc::new(obj) });
+            entry.cache = Some(CachedOutput { key, output });
             if !matches!(entry.kind, NodeKind::Source(_)) {
                 entry.executions += 1;
             }
@@ -563,16 +563,16 @@ fn build_level_tasks(
     Ok(tasks)
 }
 
-fn run_task(id: NodeId, exec: ExecTask) -> Result<DataObject, Error> {
+fn run_task(id: NodeId, exec: ExecTask) -> Result<Arc<DataObject>, Error> {
     match exec {
-        ExecTask::Source(data) => Ok((*data).clone()),
-        ExecTask::Filter { op, input } => op.run(id, &input),
+        ExecTask::Source(data) => Ok(data),
+        ExecTask::Filter { op, input } => op.run(id, &input).map(Arc::new),
         ExecTask::MultiBlock(pairs) => {
             let mut mb = MultiBlock::new();
             for (name, obj) in pairs {
                 mb.push(name, (*obj).clone());
             }
-            Ok(DataObject::Multi(mb))
+            Ok(Arc::new(DataObject::Multi(mb)))
         }
     }
 }
