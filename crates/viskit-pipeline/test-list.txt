@@ -1,0 +1,10 @@
+doc viskit-pipeline crates/viskit-pipeline/src/../README.md - #1
+lib viskit_pipeline dataset::tests::object_kind_matches_dataset_kind_for_every_variant
+lib viskit_pipeline pipeline::tests::errors_refuse_missing_nodes_wrong_kinds_and_cycles
+lib viskit_pipeline pipeline::tests::handles_compare_hash_and_format_consistently
+test pipeline all_six_filters_compose_in_typed_pipeline
+test pipeline caching_skips_clean_branches_and_recomputes_only_stale_subgraph
+test pipeline dataset_trait_round_trips_all_kinds_and_rejects_mismatches
+test pipeline filter_errors_propagate_without_corrupting_cache
+test pipeline independent_branches_run_in_parallel_and_stay_deterministic
+test pipeline rewiring_diamond_graphs_and_multihop_cycles

@@ -23,9 +23,12 @@ viskit-io = { path = "crates/viskit-io", version = "0.5.0" }
 viskit-brodo = { path = "crates/viskit-brodo", version = "0.5.0" }
 viskit-filters = { path = "crates/viskit-filters", version = "0.5.0" }
 viskit-render = { path = "crates/viskit-render", version = "0.5.0" }
+viskit-pipeline = { path = "crates/viskit-pipeline", version = "0.5.0" }
 thiserror = "2.0.21"
-# Parallelism inside filters (ADR-0029).
+# Parallelism inside filters and pipelines (ADR-0029, ADR-0035).
 rayon = "1.12"
+# Arena for pipeline nodes (ADR-0035).
+slotmap = "1"
 miniz_oxide = "0.9.1"
 lz4_flex = { version = "0.14.0", default-features = false, features = ["alloc", "safe-encode", "safe-decode"] }
 roxmltree = "0.21.2"

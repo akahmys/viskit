@@ -87,7 +87,7 @@ now.
 | `viskit-brodo` | brodo's grids as VTK's kinds (§10) | built in part |
 | `viskit-filters` | Filters as pure functions (§6) | built in part |
 | `viskit-render` | Drawing with wgpu (§9) | built in part |
-| `viskit-pipeline` | A cached graph of filters (§7) | held |
+| `viskit-pipeline` | A cached graph of filters (§7) | built |
 | `viskit` | A facade re-exporting the others, for users who want one dependency | held |
 
 Dependencies point down this graph only:
@@ -283,22 +283,24 @@ pub trait Filter<Input>: Send + Sync + 'static {
   background voxels and computing block arrays deterministically in parallel via `rayon`.
 - Other filters join by use.
 
-## 7. Pipeline (`viskit-pipeline`, held)
+## 7. Pipeline (`viskit-pipeline`, built)
 
-Built only when connecting filters by hand becomes the burden (ROADMAP.md §2, stage 5). The
-design it would follow:
+Built in Stage 5 (ADR-0035):
 
-- Nodes in an arena (`slotmap`), addressed by id: no reference cycles, no `RefCell`.
-- Each node holds a type-erased filter, its input ids, a revision raised when its
-  parameters change, and a cached output (`Arc<DataObject>`) with the key it was computed
-  under.
-- `update(id)` pulls: it updates the inputs, computes a key from the node's revision and
-  its inputs' output revisions, and returns the cache when the key matches. This replaces
-  VTK's modification times.
-- Independent branches update in parallel.
-- A typed handle (`Node<Out>`) gives the user compile-time checks of connections; the
-  graph itself holds `DataObject`.
-- Streaming (pieces, extents) is left room for by a request argument to `update`, not
+- Nodes live in a `slotmap` arena addressed by `NodeId`: no reference cycles, no `RefCell`,
+  and no `unsafe`.
+- Each node holds either a source dataset (`Arc<DataObject>`), a type-erased `Filter` with
+  its input `NodeId`, or a multi-branch `MultiBlock` fan-in over named input `NodeId`s,
+  along with a parameter `revision`, a monotonic `output_revision`, an execution count, and
+  a cached `(CacheKey, Arc<DataObject>)`.
+- `update(node, &Request)`, `update_object(id, &Request)` and `update_all(ids, &Request)`
+  pull: an explicit stack walks reachable ancestors, refuses missing nodes or cycles, groups
+  nodes by topological level, computes each node's key from its `revision` and its inputs'
+  `output_revision`s, returns the cache on a match, and executes stale independent branches
+  at the same level in parallel via `rayon` while committing outputs deterministically.
+- Typed handles (`Node<Out>`) and the `Dataset` trait give compile-time connection checks
+  while the graph stores `DataObject`.
+- Streaming (pieces, extents) is left room for by the `Request` argument to `update`, not
   built.
 
 ## 8. Files (`viskit-io`, built in part)

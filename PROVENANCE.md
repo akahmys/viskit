@@ -117,3 +117,7 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/glyph.rs` | VTK-GLYPH, for glyph scaling/orientation modes, zero-vector fallback, grouped `PolyData` cell bucket replication and attribute propagation (ADR-0033) |
 | `crates/viskit-filters/src/sparse_blocks.rs` | nothing else |
 | `crates/viskit-filters/src/grid.rs` | nothing else |
+| `crates/viskit-pipeline/src/lib.rs` | nothing else |
+| `crates/viskit-pipeline/src/error.rs` | nothing else |
+| `crates/viskit-pipeline/src/dataset.rs` | nothing else |
+| `crates/viskit-pipeline/src/pipeline.rs` | nothing else |

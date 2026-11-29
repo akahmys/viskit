@@ -330,7 +330,18 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   mutants reported, none missed, none timing out before a failed test, 0 exclusions in
   `.cargo/mutants.toml`); workspace and internal dependencies raised to `0.5.0`
   (TESTING.md V1, V2) with `CHANGELOG.md` updated (V3).
-- **Next**: Stage 5 (`viskit-pipeline`, held until a use asks for it) or later items (§2).
+- **Done, last**: Stage 5 (`viskit-pipeline`, ADR-0035), on 2026-11-29: `slotmap`-backed
+  pull-based DAG (`Pipeline`, typed `Node<T>` handles, `NodeId`, `Dataset`, `Request`,
+  `Error`) with explicit-stack topological level grouping and cycle detection, `rayon`
+  parallel execution of stale independent branches within each level, deterministic output
+  and caching keyed by `(revision, input_output_revisions)` across all six filters and
+  `MultiBlock` fan-in; 3 unit tests, 6 integration tests (including a two-thread `Barrier`
+  parallelism check and 1-vs-4-thread determinism), 1 README doctest, and five hand-applied
+  breaks each failing at its guarding assertion (T3). Mutants over all 4 files in
+  `crates/viskit-pipeline/src/` (`lib.rs`, `error.rs`, `dataset.rs`, `pipeline.rs`) on
+  2026-11-29: 93 tested in 45s, 59 caught, 34 unviable, none missed.
+- **Next**: Stage 5 retrospective and refactoring (PLANNING.md §7), followed by closing
+  checks and `0.6.0` (TESTING.md V2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -474,13 +485,14 @@ Opened by the owner on 2026-11-22.
 - [x] The closing checks the owner chooses, T11's run (`mutants.yml` run 46157838096,
       2,331 of 2,331 mutants reported, none missed); the version 0.5.0 (TESTING.md V2)
 
-### Stage 5 — pipeline (held)
+### Stage 5 — pipeline
 
 **Trigger**: connecting filters by hand, and recomputing only what changed, becomes the
-burden; or an interactive viewer needs it.
+burden; or an interactive viewer needs it. Opened by the owner on 2026-11-29.
 
-- [ ] `viskit-pipeline` as ARCHITECTURE.md §7 designs it
+- [x] `viskit-pipeline` as ARCHITECTURE.md §7 designs it (ADR-0035)
 - [ ] The retrospective and refactoring (PLANNING.md §7)
+- [ ] The closing checks the owner chooses, T11's run; the version 0.6.0 (TESTING.md V2)
 
 ### Later, unordered
 

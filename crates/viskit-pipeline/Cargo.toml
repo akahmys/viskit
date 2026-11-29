@@ -1,0 +1,21 @@
+[package]
+name = "viskit-pipeline"
+description = "Cached pull-based DAG execution over viskit's filters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# The package holds its sources, README and licences, never its tests (TESTING.md V8).
+include = ["src/**", "README.md", "LICENSE-APACHE", "LICENSE-MIT"]
+
+[dependencies]
+rayon.workspace = true
+slotmap.workspace = true
+thiserror.workspace = true
+viskit-core.workspace = true
+viskit-filters.workspace = true
+
+[lints]
+workspace = true

@@ -64,3 +64,4 @@ A record is `Proposed` until the human accepts it.
 | [0032](0032-clip-extracts-half-space-and-scalar-regions.md) | `Clip` extracts half-space and scalar-threshold regions |
 | [0033](0033-glyph-places-oriented-scaled-geometry-at-points.md) | `Glyph` places oriented and scaled source geometry at points |
 | [0034](0034-sparse-to-blocks-expands-sparse-volume-to-imagedata-multiblock.md) | `SparseToBlocks` expands a sparse volume into an `ImageData` multiblock |
+| [0035](0035-viskit-pipeline-caches-filter-dags-in-slotmap.md) | `viskit-pipeline` caches pull-based filter DAGs in a `slotmap` arena |
