@@ -265,8 +265,7 @@ def layout() -> list[str]:
 
 
 def strays(packages: list[dict]) -> list[str]:
-    """A crate under `crates/` that is not a member (L1), so that the gate's steps skipped
-    while the workspace has no member run once a crate exists (ADR-0001)."""
+    """A crate under `crates/` that is not a member (L1)."""
     members = {Path(pkg["manifest_path"]).resolve() for pkg in packages}
     return [f"  {m.parent.relative_to(ROOT)} is not a workspace member (L1)"
             for m in sorted((ROOT / "crates").glob("*/Cargo.toml")) if m.resolve() not in members]

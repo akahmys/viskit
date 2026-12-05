@@ -370,9 +370,12 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
 - **Done, last**: the vector arithmetic and point reading repeated across the tests of
   `viskit-filters` and of `viskit-render` moved into each crate's `tests/common`, on
   2026-12-06; no test's name or body changed, the list of tests is the same.
-- **Next**: the rest of the refactoring (the mutation run's downloads, the gate's path for an empty workspace, ADR-0036, the
-  packages' examples, this section), then 0.6.1, fixing what a review of 0.6.0 found,
-  then preparing viskit to be published.
+- **Done, last**: the gate's path for a workspace with no member removed (ADR-0001,
+  amended), on 2026-12-06, the owner having chosen it: it could not run again.
+- **Next**: the rest of the refactoring (the mutation run's downloads, ADR-0036, this
+  section), then 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit to be
+  published. The packages' examples stay out, as ADR-0028 decided, the owner having
+  chosen so on 2026-12-06.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by

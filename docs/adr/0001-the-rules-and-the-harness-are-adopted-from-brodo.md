@@ -1,6 +1,6 @@
 # ADR-0001: The rules and the harness are adopted from brodo, with the changes viskit needs
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-07
 
 ## Context
@@ -66,3 +66,11 @@ What brodo's rules said of brodo's own crates and formats is changed so:
 - Benchmarks reuse brodo's harness, copied with the first benchmark (AGENTS.md S2).
 - brodo's records stay outside this repository, so a reason is followed by reading brodo
   at the commit above.
+
+## Amendment (2026-12-06)
+
+Point 2's skips could not run again: the workspace had six members, and none is removed
+without another kept. The owner chose, when asked on 2026-12-06, to remove them: the
+gate's `empty()` and its branches, and AUDITING.md's paragraph on them, went.
+`workspace.py`'s check that every crate under `crates/` is a member was kept, for L1
+alone.

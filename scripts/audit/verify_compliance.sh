@@ -30,10 +30,6 @@ WASM_CRATES=$(setting WASM_CRATES)
 SRC_DIRS=$( (find crates -maxdepth 2 -type d -name src 2>/dev/null; [ -d xtask/src ] && echo xtask/src) | sort | tr '\n' ' ')
 MEMBERS=$(cargo metadata --no-deps --format-version 1 \
     | python3 -c "import sys,json;print(' '.join(p['name'] for p in json.load(sys.stdin)['packages']))")
-# Until the first crate exists the workspace has no member, and cargo refuses to lint, format,
-# document or test one; each such step says it is skipped, and `workspace.py` fails a crate
-# under `crates/` that is not a member, so the skip ends with the first crate (ADR-0001).
-empty() { [ -z "$MEMBERS" ] && echo "  SKIPPED: the workspace has no member yet"; }
 
 echo "=== audit ==="
 
@@ -66,7 +62,6 @@ echo "[Rules 4, 11, 19, 20, L1, L3, L4, V1, V3, T6] Workspace members, lint inhe
 python3 scripts/audit/workspace.py || ERROR=1
 
 echo "[Rules 1, 4, 6, 7, 9, 10, 16, 17, 18, 19] cargo clippy --workspace --all-targets -D warnings..."
-if ! empty; then
 clippy_out=$(cargo clippy --workspace --all-targets --quiet -- -D warnings 2>&1)
 clippy_status=$?
 # clippy.toml paths that resolve to nothing are warnings `-D warnings` does not promote.
@@ -75,13 +70,11 @@ if grep -q "does not refer to a" <<<"$clippy_out"; then
 elif [ $clippy_status -ne 0 ]; then
     errors_only <<<"$clippy_out"; fail "clippy"
 else echo "  PASS"; fi
-fi
 
 # Code behind a cargo feature is linted, and so built, with no default features and with each
 # feature alone, not only with the defaults the step above takes.
 echo "[Rule 10] cargo clippy with no default features and with each feature alone..."
 feature_sets=""; ERROR_BEFORE=$ERROR; ERROR=0
-empty && feature_sets="skipped"
 for member in $MEMBERS; do
     features=$(cargo metadata --no-deps --format-version 1 | python3 -c "
 import sys, json
@@ -96,7 +89,7 @@ for p in json.load(sys.stdin)['packages']:
         feature_sets+=" $member[${set:-none}]"
     done
 done
-[ $ERROR -eq 0 ] && [ -n "$MEMBERS" ] && echo "  PASS ($feature_sets )"
+[ $ERROR -eq 0 ] && echo "  PASS ($feature_sets )"
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 
 # Rules 2 and 3 apply to production code only, so they run apart from the clippy step above,
@@ -106,8 +99,7 @@ done
 # that stops the build of one crate would otherwise leave the crates above it unlinted,
 # and the step would pass having checked them not at all (brodo ADR-0002).
 echo "[Rule 2] No panic in production code..."
-if empty; then :
-elif json=$(cargo clippy --workspace --lib --bins --all-features --quiet --message-format=json -- \
+if json=$(cargo clippy --workspace --lib --bins --all-features --quiet --message-format=json -- \
         -W clippy::unwrap_used -W clippy::expect_used -W clippy::panic \
         -W clippy::unreachable -W clippy::todo -W clippy::unimplemented 2>/dev/null); then
     python3 scripts/audit/lint_filter.py clippy::unwrap_used clippy::expect_used \
@@ -139,8 +131,7 @@ echo "[Rules 8, 9] No String or anyhow errors in library crates, no errors filte
 python3 scripts/audit/source.py --errors || ERROR=1
 
 echo "[Rule 10] cargo fmt --all --check..."
-if empty; then :
-elif cargo fmt --all --check >/dev/null 2>&1; then echo "  PASS"
+if cargo fmt --all --check >/dev/null 2>&1; then echo "  PASS"
 else cargo fmt --all --check 2>&1 | grep '^Diff in' | sort -u; fail "run 'cargo fmt --all'"; fi
 
 # Rule 12: a crate that compiles C pulls `cc`. A tree cargo cannot give fails, rather than
@@ -158,7 +149,7 @@ for member in $MEMBERS; do
     done
 done
 [ -z "$c_builders" ] || fail "these pull cc:$c_builders (cargo tree -p <crate> --target <triple> -i cc)"
-empty || { [ $ERROR -eq 0 ] && echo "  PASS"; }
+[ $ERROR -eq 0 ] && echo "  PASS"
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 
 echo "[Wasm] WebAssembly build ($WASM_CRATES) and browser example..."
@@ -178,7 +169,7 @@ if ! out=$(cargo clippy -p viskit-render --example web --target wasm32-unknown-u
     errors_only <<<"$out"; fail "clippy -p viskit-render --example web --target wasm32-unknown-unknown"
 fi
 [ -z "$wasm_c" ] || fail "these pull cc on wasm32:$wasm_c"
-empty || { [ $ERROR -eq 0 ] && echo "  PASS"; }
+[ $ERROR -eq 0 ] && echo "  PASS"
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 
 echo "[T1] Tests: no test file in src/, and #[ignore] only as needing what the repository lacks..."
@@ -190,19 +181,18 @@ python3 scripts/audit/source.py --ignores || ERROR=1
 
 echo "[Docs, S3] Language, tense, links, ADR index, provenance record, rustdoc..."
 python3 scripts/audit/documents.py || ERROR=1
-if [ -n "$MEMBERS" ] && ! out=$(RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --quiet 2>&1); then
+if ! out=$(RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --quiet 2>&1); then
     echo "$out" | head -20; fail "cargo doc"
 fi
 
 echo "[T11] Every mutant excluded as equivalent says why, and still exists..."
-empty || python3 scripts/audit/mutants.py || ERROR=1
+python3 scripts/audit/mutants.py || ERROR=1
 
 echo "[V9] From 1.0, no break of the last release's API or of an application's command line beyond what the version allows..."
 python3 scripts/audit/semver.py || ERROR=1
 
 echo "[Rule 13] cargo deny check (licences, advisories, bans, sources)..."
-if empty; then :
-elif out=$(cargo deny check 2>&1); then echo "  PASS"
+if out=$(cargo deny check 2>&1); then echo "  PASS"
 else echo "$out" | grep -E "^error" | head -20; fail "cargo deny"; fi
 
 echo "[S1] The local list of forbidden sources the guard reads..."
@@ -282,8 +272,7 @@ fi
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 
 echo "[Gate] cargo test --workspace --all-features..."
-if empty; then :
-elif out=$(cargo test --workspace --all-features --quiet 2>&1); then
+if out=$(cargo test --workspace --all-features --quiet 2>&1); then
     echo "  PASS ($(grep -oE 'test result: ok\. [0-9]+ passed' <<<"$out" \
         | awk '{s += $4} END {print s + 0}') tests)"
 else echo "$out" | grep -E "^test .* FAILED|^error|panicked" | head -20; fail "cargo test"; fi
@@ -293,8 +282,7 @@ else echo "$out" | grep -E "^test .* FAILED|^error|panicked" | head -20; fail "c
 # `audit.yml` installs it (ADR-0010).
 echo "[T13] The Oracle-tier tests, VTK reading back what viskit writes..."
 VTK_PY=out/vtk-venv/bin/python
-if empty; then :
-elif [ ! -x "$VTK_PY" ]; then fail "no $VTK_PY: install VTK's Python as TESTING.md §3 says"
+if [ ! -x "$VTK_PY" ]; then fail "no $VTK_PY: install VTK's Python as TESTING.md §3 says"
 elif ! version=$("$VTK_PY" -I scripts/audit/vtk_oracle.py --check 2>&1); then fail "$version"
 elif out=$(cargo test --workspace --all-features --quiet -- --ignored oracle_ 2>&1); then
     echo "  PASS ($(grep -oE 'test result: ok\. [0-9]+ passed' <<<"$out" \
@@ -302,7 +290,7 @@ elif out=$(cargo test --workspace --all-features --quiet -- --ignored oracle_ 2>
 else echo "$out" | grep -E "^test .* FAILED|^error|panicked" | head -20; fail "the oracle"; fi
 
 echo "[T2] Every test is in its crate's test-list.txt, and every listed test exists..."
-empty || python3 scripts/audit/tests.py || ERROR=1
+python3 scripts/audit/tests.py || ERROR=1
 
 if [ $ERROR -ne 0 ]; then echo "=== AUDIT FAILED ==="; exit 1; fi
 echo "=== AUDIT PASSED ==="

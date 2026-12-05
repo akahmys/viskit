@@ -20,11 +20,6 @@ performance cores and refuses a pair of runs that disagree on an item by more th
 The project's own settings are in [`scripts/audit/project.py`](scripts/audit/project.py),
 read by the script and by the checks it runs.
 
-Until the first crate exists the workspace has no member, and cargo refuses to lint,
-format, document or test one: each step that needs a member prints `SKIPPED: the workspace
-has no member yet`, and `scripts/audit/workspace.py` fails a crate under `crates/` that is
-not a member, so the skips end with the first crate (ADR-0001).
-
 ## 1. The steps
 
 Derive the list rather than trusting this table:
