@@ -66,3 +66,4 @@ A record is `Proposed` until the human accepts it.
 | [0034](0034-sparse-to-blocks-expands-sparse-volume-to-imagedata-multiblock.md) | `SparseToBlocks` expands a sparse volume into an `ImageData` multiblock |
 | [0035](0035-viskit-pipeline-caches-filter-dags-in-slotmap.md) | `viskit-pipeline` caches pull-based filter DAGs in a `slotmap` arena |
 | [0036](0036-antigravity-pretooluse-hooks.md) | Antigravity runs the same PreToolUse guard hooks through `.agents/hooks.json` |
+| [0037](0037-the-mutation-runs-downloads-are-tried-three-times.md) | The mutation run's downloads are tried three times |

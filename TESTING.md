@@ -156,7 +156,8 @@ cargo semver-checks --workspace --baseline-rev <tag> --all-features      # the b
 
 On GitHub Actions, `.github/workflows/mutants.yml`, started by hand, runs 160 shards and
 the timeouts again in 20 parts, each part holding the shards' reports to every mutant
-listed (brodo ADR-0034).
+listed (brodo ADR-0034); each job's download of the shards' reports is tried three times
+(ADR-0037).
 
 ## 4. Before a change lands
 

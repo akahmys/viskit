@@ -33,9 +33,10 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
     brought up to date.
   - The packages' examples stay out, as ADR-0028 decided, the owner having chosen so on
     2026-12-06.
-- **Next**: the mutation run's downloads tried again (ADR-0037, accepted by the owner on
-  2026-12-06), then 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit to
-  be published.
+  - `mutants.yml`'s downloads tried three times, a minute apart (ADR-0037, accepted by
+    the owner on 2026-12-06), shown to retry by run 47581198351.
+- **Next**: 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit to be
+  published.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
