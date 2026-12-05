@@ -372,10 +372,16 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   2026-12-06; no test's name or body changed, the list of tests is the same.
 - **Done, last**: the gate's path for a workspace with no member removed (ADR-0001,
   amended), on 2026-12-06, the owner having chosen it: it could not run again.
-- **Next**: the rest of the refactoring (the mutation run's downloads, ADR-0036, this
-  section), then 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit to be
+- **Done, last**: ADR-0036 amended, on 2026-12-06, from Antigravity's hooks page: its
+  `"allow"` delegates rather than approves, and the hook's working directory is not
+  documented.
+- **Next**: the rest of the refactoring (the mutation run's downloads, this section), then 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit to be
   published. The packages' examples stay out, as ADR-0028 decided, the owner having
   chosen so on 2026-12-06.
+- **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
+  commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
+  amended): its documentation does not say, and only the owner, in Antigravity, can
+  measure it.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by

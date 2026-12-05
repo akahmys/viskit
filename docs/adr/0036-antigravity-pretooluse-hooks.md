@@ -1,6 +1,6 @@
 # ADR-0036: Antigravity runs the same PreToolUse guard hooks through `.agents/hooks.json`
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-29
 
 ## Context
@@ -37,3 +37,24 @@ to `.agents/`, sends tool arguments under `toolCall.args` on stdin, and reads a 
 - Claude Code and Antigravity share one implementation of both PreToolUse guards.
 - Any change to `.agents/hooks.json` is held to the same ADR requirement as
   `.claude/settings.json` by `commit_msg_check.py` and `scripts/audit/documents.py`.
+
+## Amendment (2026-12-06)
+
+Antigravity's hooks page (https://antigravity.google/docs/hooks, read on 2026-12-05 and
+again on 2026-12-06) was the source for the contract this record used: workspace hooks in
+`.agents/hooks.json` at the project root, the call's arguments in `toolCall.args`, and a
+JSON `decision` on stdout with an optional `reason`. It corrected two things the record
+said:
+
+1. `"allow"` let the call proceed, delegating to the next hook or the default policy;
+   it did not approve it. Approving without a prompt was a separate decision,
+   `"auto_approve"`, which neither guard returned, so the guards did not widen what the
+   user's settings allowed.
+2. The page did not say what the hook process's working directory was, nor what a
+   command in `hooks.json` was relative to, nor what an exit status other than 0 or output
+   that was not JSON did. `.agents/hooks.json`'s `../scripts/hooks/…` assumed `.agents/`,
+   unmeasured; ROADMAP.md §1 asked the owner to measure in Antigravity that both guards
+   ran and that a denied command was refused.
+
+CODING.md L4 was made to name `scripts/hooks/` as the home of git, Claude Code and
+Antigravity hooks. The owner accepted this amendment on 2026-12-06.
