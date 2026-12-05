@@ -350,7 +350,14 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `scripts/hooks/provenance_guard.py`, registered `.agents/hooks.json` as a rule file in
   AGENTS.md, `scripts/audit/project.py`, ARCHITECTURE.md §3 and AUDITING.md §2, and
   verified both Antigravity and Claude Code hook modes from `.agents/`.
-- **Next**: Stage 5 closing checks (T11's full-workspace run) and `0.6.0` (TESTING.md V2).
+- **Done, last**: `0.6.0`, closing stage 5 (pipeline, §2), on 2026-11-29: local full-workspace
+  T11 run (`scripts/audit/mutants.py --run` + `--run --patient`: 2,424 of 2,424 mutants
+  reported, none missed, 119 of 121 patient timeouts caught and the remaining 2
+  `viskit-render/src/surface.rs::to_usize` timeouts caught in 29s after fixing
+  `the_hash_is_at_most_half_full_and_finds_every_key` not to call `to_usize` itself, 0
+  exclusions in `.cargo/mutants.toml`); workspace and internal dependencies raised to
+  `0.6.0` (TESTING.md V1, V2) with `CHANGELOG.md` updated (V3).
+- **Next**: later items (§2), each held until a use asks for it.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by
@@ -502,7 +509,9 @@ burden; or an interactive viewer needs it. Opened by the owner on 2026-11-29.
 - [x] `viskit-pipeline` as ARCHITECTURE.md §7 designs it (ADR-0035)
 - [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; `run_task`
       returns `Arc<DataObject>` directly to avoid cloning invalidated source data
-- [ ] The closing checks the owner chooses, T11's run; the version 0.6.0 (TESTING.md V2)
+- [x] The closing checks the owner chooses, T11's run (local full-workspace run on
+      2026-11-29: 2,424 of 2,424 mutants reported, none missed, 0 unresolved timeouts, 0
+      exclusions in `.cargo/mutants.toml`); the version 0.6.0 (TESTING.md V2)
 
 ### Later, unordered
 

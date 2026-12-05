@@ -4,6 +4,23 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 0.6.0 (2026-11-29)
+
+Closes stage 5, pipeline (ROADMAP.md §2). Nothing breaks a user. The minimum Rust version
+stays 1.98 (ADR-0005).
+
+- `viskit-pipeline`, a new crate providing a `slotmap`-backed, pull-based DAG of filters
+  and `MultiBlock` fan-in nodes (ARCHITECTURE.md §7, ADR-0035):
+  - Typed handles `Node<T>` (with opaque `NodeId`), `Dataset` trait (`ImageData`,
+    `PolyData`, `UnstructuredGrid`, `SparseVolume`, `MultiBlock`, `DataObject`), `Request`,
+    and `Error`.
+  - `Pipeline` (`add_source`, `set_source`, `add_filter`, `set_filter`, `set_input` with
+    explicit-stack cycle detection, `add_multiblock`, `remove`, `invalidate`, `revision`,
+    `executions`, `update`, `update_object`, `update_all`).
+  - Caching keyed by `(revision, input_output_revisions)` with explicit-stack topological
+    level grouping, `rayon` parallel execution of stale independent branches within each
+    level, and deterministic output across thread counts.
+
 ## 0.5.0 (2026-11-28)
 
 Closes stage 4, filters (ROADMAP.md §2). Nothing breaks a user. The minimum Rust version

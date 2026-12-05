@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(table.len(), 4 * 16);
         let mask = 15;
         for (key, entry) in entries {
-            let mut i = to_usize(u64::from(hash(key))) & mask;
+            let mut i = usize::try_from(hash(key)).expect("u32 fits in usize") & mask;
             while table[4 * i..4 * i + 3] != key {
                 assert_ne!(table[4 * i + 3], 0, "{key:?} not found");
                 i = (i + 1) & mask;
