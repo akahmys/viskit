@@ -364,7 +364,10 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `ImageData`, and `Threshold`'s two kinds share `output_grid`. No test changed. Mutants
   over the six files: 637, of which 550 caught, 81 unviable and 6 timed out, each of
   the 6 caught under the patient timeout; none missed.
-- **Next**: the rest of the refactoring (`viskit-render`'s pipelines, shared test helpers,
+- **Done, last**: `viskit-render`'s two pipelines, the triangles' and the march's, built
+  by one `render_pipeline`, on 2026-12-06, no test changed; its 48 mutants in
+  `renderer.rs`: 33 caught, 15 unviable, none missed.
+- **Next**: the rest of the refactoring (shared test helpers,
   the mutation run's downloads, the gate's path for an empty workspace, ADR-0036, the
   packages' examples, this section), then 0.6.1, fixing what a review of 0.6.0 found,
   then preparing viskit to be published.
