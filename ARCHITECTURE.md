@@ -1,9 +1,10 @@
 # Architecture
 
 This document is the map of viskit: the whole structure it is meant to grow into, so that
-each part built fits the rest. Most of it is not built. Each section says whether its part
-is **built**, **next** or **held**; ROADMAP.md §2 says what moves a part from held to
-built, and §3 holds the questions still open.
+each part built fits the rest. Six of its seven crates are built, in part or whole, and the
+facade is held (§4). Each section says whether its part is **built**, **next** or
+**held**; ROADMAP.md §2 says what moves a part from held to built, and §3 holds the
+questions still open.
 
 The map is kept as prose and small sketches, never as empty crates, traits or modules: a
 part is written as code only when a use needs it (§2, P1). The rules the work follows are
@@ -191,7 +192,8 @@ points are a `DataArray` of `F32` or `F64`, three components per point, held in 
 they were read or given in; any other element type is refused (ADR-0003). Behaviour
 common to the geometric kinds (counts, bounds, a cell's points) is to be a trait,
 `DataSet`, implemented by each, written when something calls it, as are the held variants
-(ADR-0009); `DataObject` is what crosses crate boundaries and files.
+(ADR-0009), and not `viskit-pipeline`'s `Dataset` (§7), which ties a node's output to a
+`DataObject` variant; `DataObject` is what crosses crate boundaries and files.
 
 A `SparseVolume` holds one field of `f32` scalars on integer voxels: leaves of 8³ values,
 x fastest, each at an origin that is a multiple of 8; tiles, each one value over a cube
@@ -263,7 +265,7 @@ pub trait Filter<Input>: Send + Sync + 'static {
   or scalars are skipped; vertices weld by exact keys (`Point`, `Edge`, `Centroid`,
   `CentroidEdge`, `FrustumTop`) without epsilons; coordinates (`F64` on `ImageData`, input
   `F32`/`F64` on meshes) and `point_data` blend by convex weights; `cell_data`, active roles
-  `field_data` are preserved; and work runs deterministically in parallel via `rayon`.
+  and `field_data` are preserved; and work runs deterministically in parallel via `rayon`.
 - Built (ADR-0033): `Glyph` places a source `PolyData` (`verts`, `lines`, `polys`, `strips`)
   at kept points of an `ImageData` (`F64` output), `UnstructuredGrid`, or `PolyData`
   (preserving `F32`/`F64` points) into `PolyData`. `Glyph::new(source)` configures uniform or
