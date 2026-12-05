@@ -1,0 +1,28 @@
+{
+  "claude-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "../scripts/hooks/claude_guard.py --antigravity"
+          }
+        ]
+      }
+    ]
+  },
+  "provenance-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "../scripts/hooks/provenance_guard.py --antigravity"
+          }
+        ]
+      }
+    ]
+  }
+}

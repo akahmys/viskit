@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook on reading tools (`.claude/settings.json`). Exit 2 blocks the call.
+"""PreToolUse hook on every tool (`.claude/settings.json` for Claude Code, `.agents/hooks.json`
+for Antigravity with `--antigravity`). In Claude Code mode exit 2 blocks the call; with
+`--antigravity` a JSON decision on stdout does.
 
 It stops an agent from reading what AGENTS.md S1 forbids: the sources of OpenVDB and
 OpenFOAM, and of the projects in the owner's local list, one name a line, `#` starting a
@@ -18,7 +20,8 @@ the repository's own directories under that tag with it; a path that climbs with
 judged segment by segment. A path ends at white space, a quote, or a shell's `();,&|<>` or
 backtick.
 
-Read: every string in the call's input, of each tool `.claude/settings.json` sends here:
+Read: every string in the call's input (`tool_input` for Claude Code, `toolCall.args` with
+`--antigravity`), of each tool `.claude/settings.json` or `.agents/hooks.json` sends here:
 the reading tools, Bash, and every MCP tool, a terminal's command and a browser's URL among
 them. A name without a `/`, `:` or `=` before it passes; the rule binds regardless.
 
@@ -121,13 +124,26 @@ def check() -> int:
 def main() -> int:
     if sys.argv[1:] == ["--check"]:
         return check()
+    antigravity = "--antigravity" in sys.argv[1:]
+    payload = json.load(sys.stdin)
+    if antigravity:
+        tool_call = payload.get("toolCall") if isinstance(payload, dict) else None
+        raw_input = tool_call.get("args", {}) if isinstance(tool_call, dict) else {}
+    else:
+        raw_input = payload.get("tool_input", {})
     pattern = forbidden()
-    for text in strings(json.load(sys.stdin).get("tool_input", {})):
+    for text in strings(raw_input):
         match = next((m for m in pattern.finditer(text) if not relicensed(m, text, pattern)), None)
         if match:
-            print(f"Blocked by scripts/hooks/provenance_guard.py: {match.group(0)} is a source "
-                  "viskit may not read (AGENTS.md S1). Ask the human.", file=sys.stderr)
+            reason = (f"Blocked by scripts/hooks/provenance_guard.py: {match.group(0)} is a source "
+                      "viskit may not read (AGENTS.md S1). Ask the human.")
+            if antigravity:
+                print(json.dumps({"decision": "deny", "reason": reason}))
+                return 0
+            print(reason, file=sys.stderr)
             return 2
+    if antigravity:
+        print(json.dumps({"decision": "allow"}))
     return 0
 
 

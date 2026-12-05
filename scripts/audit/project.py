@@ -49,7 +49,7 @@ FUZZ_DIRS = ["fuzz/target", "fuzz/corpus", "fuzz/artifacts", "fuzz/coverage"]
 RULE_FILES = (
     r"^(AGENTS|PLANNING|CODING|TESTING|AUDITING)\.md$"
     r"|^(clippy|rustfmt|rust-toolchain|deny)\.toml$|^\.betterleaks\.toml$"
-    r"|^scripts/(audit|hooks)/|^\.claude/settings\.json$|^\.github/workflows/"
+    r"|^scripts/(audit|hooks)/|^\.claude/settings\.json$|^\.agents/hooks\.json$|^\.github/workflows/"
     r"|^\.cargo/mutants\.toml$"
 )
 

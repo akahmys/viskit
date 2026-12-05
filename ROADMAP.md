@@ -345,6 +345,11 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `Arc<DataObject>` directly to avoid cloning invalidated source data before re-caching;
   mutants over `crates/viskit-pipeline/src/pipeline.rs` on 2026-11-29: 73 tested in 39s,
   50 caught, 23 unviable, none missed.
+- **Done, last**: Antigravity PreToolUse hooks (ADR-0036), on 2026-11-29: added
+  `.agents/hooks.json` and `--antigravity` mode to `scripts/hooks/claude_guard.py` and
+  `scripts/hooks/provenance_guard.py`, registered `.agents/hooks.json` as a rule file in
+  AGENTS.md, `scripts/audit/project.py`, ARCHITECTURE.md §3 and AUDITING.md §2, and
+  verified both Antigravity and Claude Code hook modes from `.agents/`.
 - **Next**: Stage 5 closing checks (T11's full-workspace run) and `0.6.0` (TESTING.md V2).
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden

@@ -87,7 +87,8 @@ workflow runs the gate's tests on macOS and Windows, where the rest of the gate,
 not depend on the platform, is not run.
 
 **Getting round the hooks.** The audit fails while `core.hooksPath` is not `scripts/hooks`.
-In Claude Code, [`.claude/settings.json`](.claude/settings.json) runs
+In Claude Code, [`.claude/settings.json`](.claude/settings.json), and in Antigravity,
+[`.agents/hooks.json`](.agents/hooks.json) (passing `--antigravity`, ADR-0036), run
 `scripts/hooks/claude_guard.py` before every tool's call, reading the shell command any
 names, which blocks, as a convenience, skipping the hooks, `--no-verify` abbreviated
 included, a change to `core.hooksPath`, git's configuration changed by `-c`,
@@ -99,7 +100,7 @@ way can pass the guard. The backstop is the audit: each commit not yet pushed, a
 GitHub each commit a push brought (`COMMIT_RANGE`), is held to `commit_msg_check.py
 --commits`, and every commit message to the project's rules.
 
-**Forbidden sources.** The same file runs `scripts/hooks/provenance_guard.py` before every
+**Forbidden sources.** The same configuration files run `scripts/hooks/provenance_guard.py` before every
 Read, Grep, Glob, WebFetch, WebSearch, NotebookEdit, Bash and MCP tool call, a terminal's
 or a browser's among them, reading every string of the call's input, which blocks a path,
 URL or command naming a source AGENTS.md S1 forbids: OpenVDB but at a tag from `v12.0.0` on, OpenFOAM, and the names in the owner's local
