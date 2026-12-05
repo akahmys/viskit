@@ -357,7 +357,17 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
   `the_hash_is_at_most_half_full_and_finds_every_key` not to call `to_usize` itself, 0
   exclusions in `.cargo/mutants.toml`); workspace and internal dependencies raised to
   `0.6.0` (TESTING.md V1, V2) with `CHANGELOG.md` updated (V3).
-- **Next**: later items (§2), each held until a use asks for it.
+- **Done, last**: refactoring of `viskit-filters` (PLANNING.md §7), on 2026-12-06, the
+  first of a refactoring the owner asked for on 2026-12-05 before viskit is published:
+  `grid::poly_cells` lists a `PolyData`'s cells for `Clip` and `Slice`,
+  `gather::image_triangles` builds the triangles `Contour` and `Slice` cut from an
+  `ImageData`, and `Threshold`'s two kinds share `output_grid`. No test changed. Mutants
+  over the six files: 637, of which 550 caught, 81 unviable and 6 timed out, each of
+  the 6 caught under the patient timeout; none missed.
+- **Next**: the rest of the refactoring (`viskit-render`'s pipelines, shared test helpers,
+  the mutation run's downloads, the gate's path for an empty workspace, ADR-0036, the
+  packages' examples, this section), then 0.6.1, fixing what a review of 0.6.0 found,
+  then preparing viskit to be published.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on
   2026-11-07, passed every job: the gate on Linux, skipping V9, the list of forbidden
   sources and the oracle, and the tests on macOS and Windows. Pull requests are opened by

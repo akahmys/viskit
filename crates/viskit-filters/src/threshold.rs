@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 use viskit_core::{
-    Association, CellArray, CellType, DataArray, ImageData, Points, UnstructuredGrid,
+    Association, Attributes, CellArray, CellType, DataArray, ImageData, Points, UnstructuredGrid,
 };
 
 use crate::gather::{gather_attributes, gather_points, resolve_scalar, scalar_as_f64};
@@ -163,13 +163,8 @@ impl Threshold {
         let (kept_points, old_to_new) = compact_points(&used);
         let (cells, types) = gather_unstructured_cells(input, &kept_cells, &old_to_new)?;
         let points = gather_points(input.points(), &kept_points)?;
-        let point_data = gather_attributes(input.point_data(), &kept_points)?;
-        let cell_data = gather_attributes(input.cell_data(), &kept_cells)?;
-        let out = UnstructuredGrid::new(points, cells, types)?
-            .with_point_data(point_data)?
-            .with_cell_data(cell_data)?
-            .with_field_data(input.field_data().clone());
-        Ok(out)
+        let attributes = [input.point_data(), input.cell_data(), input.field_data()];
+        output_grid((points, cells, types), attributes, &kept_points, &kept_cells)
     }
 
     fn threshold_image(&self, input: &ImageData) -> Result<UnstructuredGrid, Error> {
@@ -191,13 +186,8 @@ impl Threshold {
         let (kept_points, old_to_new) = compact_points(&used);
         let (cells, types) = gather_image_cells(&topo, &kept_cells, &old_to_new)?;
         let points = image_points_f64(input, &kept_points)?;
-        let point_data = gather_attributes(input.point_data(), &kept_points)?;
-        let cell_data = gather_attributes(input.cell_data(), &kept_cells)?;
-        let out = UnstructuredGrid::new(points, cells, types)?
-            .with_point_data(point_data)?
-            .with_cell_data(cell_data)?
-            .with_field_data(input.field_data().clone());
-        Ok(out)
+        let attributes = [input.point_data(), input.cell_data(), input.field_data()];
+        output_grid((points, cells, types), attributes, &kept_points, &kept_cells)
     }
 }
 
@@ -215,6 +205,21 @@ impl Filter<ImageData> for Threshold {
     fn execute(&self, input: &ImageData) -> Result<UnstructuredGrid, Error> {
         self.threshold_image(input)
     }
+}
+
+/// The grid of `points`, `cells` and `types` that kept `kept_points` and `kept_cells` of
+/// an input whose point, cell and field data are `attributes`: the point and cell data
+/// gathered at what was kept, the field data whole.
+fn output_grid(
+    (points, cells, types): (Points, CellArray, Arc<[CellType]>),
+    [point_data, cell_data, field_data]: [&Attributes; 3],
+    kept_points: &[usize],
+    kept_cells: &[usize],
+) -> Result<UnstructuredGrid, Error> {
+    Ok(UnstructuredGrid::new(points, cells, types)?
+        .with_point_data(gather_attributes(point_data, kept_points)?)?
+        .with_cell_data(gather_attributes(cell_data, kept_cells)?)?
+        .with_field_data(field_data.clone()))
 }
 
 fn check_finite(bound: f64) -> Result<(), Error> {

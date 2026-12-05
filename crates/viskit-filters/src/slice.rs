@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use rayon::prelude::*;
-use viskit_core::{CellArray, CellType, DataArray, ImageData, Points, PolyData, UnstructuredGrid};
+use viskit_core::{CellArray, DataArray, ImageData, Points, PolyData, UnstructuredGrid};
 
-use crate::gather::{EdgeSample, from_u64, gather_attributes, interpolate_attributes};
-use crate::grid::{ImageTopology, IndexedCell, image_points_f64};
+use crate::gather::{EdgeSample, from_u64, gather_attributes, image_triangles};
+use crate::grid::{ImageTopology, IndexedCell, image_points_f64, poly_cells};
 use crate::marching_cubes::{EDGES, TABLE};
 use crate::slice_mesh::{SliceMeshInput, slice_indexed_cells};
 use crate::{Error, Filter, Plane};
@@ -99,19 +99,7 @@ fn slice_unstructured(
 }
 
 fn slice_polydata(input: &PolyData, plane: &Plane, offsets: &[f64]) -> Result<PolyData, Error> {
-    let mut cells = Vec::with_capacity(input.n_cells());
-    for c in input.verts().iter() {
-        cells.push(IndexedCell { cell_type: CellType::PolyVertex, points: c });
-    }
-    for c in input.lines().iter() {
-        cells.push(IndexedCell { cell_type: CellType::PolyLine, points: c });
-    }
-    for c in input.polys().iter() {
-        cells.push(IndexedCell { cell_type: CellType::Polygon, points: c });
-    }
-    for c in input.strips().iter() {
-        cells.push(IndexedCell { cell_type: CellType::TriangleStrip, points: c });
-    }
+    let cells = poly_cells(input);
     slice_indexed_cells(&SliceMeshInput {
         points: input.points(),
         point_data: input.point_data(),
@@ -195,17 +183,7 @@ fn slice_image_3d(image: &ImageData, plane: &Plane, offsets: &[f64]) -> Result<P
             &mut source_cells,
         );
     }
-    let n_tris = source_cells.len();
-    let off: Vec<i64> = (0..=n_tris).map(|t| i64::try_from(t * 3).unwrap_or(i64::MAX)).collect();
-    let points = Points::new(DataArray::F64(Arc::from(coords)))?;
-    let polys = CellArray::new(Arc::from(off), Arc::from(connectivity))?;
-    let point_data = interpolate_attributes(image.point_data(), &samples)?;
-    let cell_data = gather_attributes(image.cell_data(), &source_cells)?;
-    let empty = CellArray::empty;
-    Ok(PolyData::new(points, empty(), empty(), polys, empty())?
-        .with_point_data(point_data)?
-        .with_cell_data(cell_data)?
-        .with_field_data(image.field_data().clone()))
+    image_triangles(image, coords, connectivity, &samples, &source_cells)
 }
 
 fn extract_image_slice(

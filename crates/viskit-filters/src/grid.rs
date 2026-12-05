@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use rayon::prelude::*;
-use viskit_core::{CellType, DataArray, ImageData, Points};
+use viskit_core::{CellType, DataArray, ImageData, Points, PolyData};
 
 use crate::gather::from_u64;
 use crate::{Error, Plane};
@@ -12,6 +12,22 @@ use crate::{Error, Plane};
 pub(crate) struct IndexedCell<'a> {
     pub(crate) cell_type: CellType,
     pub(crate) points: &'a [i64],
+}
+
+/// The cells of `input` in VTK's order, its vertices, lines, polygons and strips, each as
+/// the cell type that holds any number of points of its kind.
+pub(crate) fn poly_cells(input: &PolyData) -> Vec<IndexedCell<'_>> {
+    let mut cells = Vec::with_capacity(input.n_cells());
+    let buckets = [
+        (input.verts(), CellType::PolyVertex),
+        (input.lines(), CellType::PolyLine),
+        (input.polys(), CellType::Polygon),
+        (input.strips(), CellType::TriangleStrip),
+    ];
+    for (bucket, cell_type) in buckets {
+        cells.extend(bucket.iter().map(|points| IndexedCell { cell_type, points }));
+    }
+    cells
 }
 
 /// Dimension-aware cell corner topology across 0D–3D `ImageData` grids.

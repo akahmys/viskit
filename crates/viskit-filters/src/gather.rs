@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use rayon::prelude::*;
-use viskit_core::{Array, Association, Attribute, Attributes, DataArray, Points};
+use viskit_core::{
+    Array, Association, Attribute, Attributes, CellArray, DataArray, ImageData, Points, PolyData,
+};
 
 use crate::{Error, ScalarSource};
 
@@ -246,6 +248,32 @@ pub(crate) fn interpolate_attributes(
     }
     copy_active_roles(attrs, &mut out)?;
     Ok(out)
+}
+
+/// The triangles cut from the cells of `image` as a `PolyData`: their points at `coords`,
+/// three values each, each interpolated from `image`'s point data by its edge sample in
+/// `samples`; `connectivity` three points to a triangle; each triangle's cell data that of
+/// the cell of `image` it was cut from, in `source_cells`; and `image`'s field data
+/// (ADR-0030, ADR-0031).
+pub(crate) fn image_triangles(
+    image: &ImageData,
+    coords: Vec<f64>,
+    connectivity: Vec<i64>,
+    samples: &[EdgeSample],
+    source_cells: &[usize],
+) -> Result<PolyData, Error> {
+    let n_tris = source_cells.len();
+    let offsets: Vec<i64> =
+        (0..=n_tris).map(|t| i64::try_from(t * 3).unwrap_or(i64::MAX)).collect();
+    let points = Points::new(DataArray::F64(Arc::from(coords)))?;
+    let polys = CellArray::new(Arc::from(offsets), Arc::from(connectivity))?;
+    let point_data = interpolate_attributes(image.point_data(), samples)?;
+    let cell_data = gather_attributes(image.cell_data(), source_cells)?;
+    let empty = CellArray::empty;
+    Ok(PolyData::new(points, empty(), empty(), polys, empty())?
+        .with_point_data(point_data)?
+        .with_cell_data(cell_data)?
+        .with_field_data(image.field_data().clone()))
 }
 
 /// Convex combination sample of up to 8 original points (ADR-0032).

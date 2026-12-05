@@ -1,13 +1,9 @@
 //! `Contour`: Marching Cubes triangle isosurface extraction from 3D `ImageData`.
 
-use std::sync::Arc;
-
 use rayon::prelude::*;
-use viskit_core::{Association, CellArray, DataArray, ImageData, Points, PolyData};
+use viskit_core::{Association, DataArray, ImageData, PolyData};
 
-use crate::gather::{
-    EdgeSample, from_u64, gather_attributes, interpolate_attributes, resolve_scalar, scalar_as_f64,
-};
+use crate::gather::{EdgeSample, from_u64, image_triangles, resolve_scalar, scalar_as_f64};
 use crate::marching_cubes::{EDGES, TABLE};
 use crate::{Error, Filter, ScalarSource};
 
@@ -107,18 +103,7 @@ fn contour_image(
         connectivity.extend_from_slice(&part.connectivity);
         source_cells.extend_from_slice(&part.source_cells);
     }
-    let n_tris = source_cells.len();
-    let offsets: Vec<i64> =
-        (0..=n_tris).map(|t| i64::try_from(t * 3).unwrap_or(i64::MAX)).collect();
-    let points = Points::new(DataArray::F64(Arc::from(coords)))?;
-    let polys = CellArray::new(Arc::from(offsets), Arc::from(connectivity))?;
-    let point_data = interpolate_attributes(image.point_data(), &samples)?;
-    let cell_data = gather_attributes(image.cell_data(), &source_cells)?;
-    let empty = CellArray::empty;
-    Ok(PolyData::new(points, empty(), empty(), polys, empty())?
-        .with_point_data(point_data)?
-        .with_cell_data(cell_data)?
-        .with_field_data(image.field_data().clone()))
+    image_triangles(image, coords, connectivity, &samples, &source_cells)
 }
 
 fn extract_iso(image: &ImageData, scalars: &DataArray, iso: f64, base_vertex: usize) -> IsoMesh {

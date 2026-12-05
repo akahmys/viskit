@@ -16,7 +16,7 @@ use crate::gather::{
     WeightedSample, blend_attributes, blend_data_array, gather_attributes, len_f64, resolve_scalar,
     scalar_as_f64,
 };
-use crate::grid::{ImageTopology, IndexedCell, image_points_f64, mesh_distances};
+use crate::grid::{ImageTopology, IndexedCell, image_points_f64, mesh_distances, poly_cells};
 use crate::marching_cubes::VOXEL_TO_HEX;
 use crate::{Error, Filter, Plane, ScalarSource};
 
@@ -190,20 +190,7 @@ fn clip_unstructured(input: &UnstructuredGrid, clip: &Clip) -> Result<Unstructur
 }
 
 fn clip_polydata(input: &PolyData, clip: &Clip) -> Result<PolyData, Error> {
-    let mut cells = Vec::with_capacity(input.n_cells());
-    for c in input.verts().iter() {
-        cells.push(IndexedCell { cell_type: CellType::PolyVertex, points: c });
-    }
-    for c in input.lines().iter() {
-        cells.push(IndexedCell { cell_type: CellType::PolyLine, points: c });
-    }
-    for c in input.polys().iter() {
-        cells.push(IndexedCell { cell_type: CellType::Polygon, points: c });
-    }
-    for c in input.strips().iter() {
-        cells.push(IndexedCell { cell_type: CellType::TriangleStrip, points: c });
-    }
-    clip_to_polydata(input, &cells, clip)
+    clip_to_polydata(input, &poly_cells(input), clip)
 }
 
 fn clip_cell_chunk(
