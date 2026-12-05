@@ -1,8 +1,11 @@
 //! Integration, reference, manifold and determinism tests for `Plane` and `Slice` (ADR-0031).
 
+pub mod common;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use common::{cross, dot, norm, points_f64, sub};
 use rayon::ThreadPoolBuilder;
 use viskit_core::{
     Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
@@ -12,27 +15,6 @@ use viskit_filters::{Contour, Filter, Plane, ScalarSource, Slice};
 
 const PLANE_TOL: f64 = 1e-11;
 const FLOAT_TOL: f64 = 1e-6;
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn points_f64(poly: &PolyData) -> Vec<[f64; 3]> {
-    let DataArray::F64(flat) = poly.points().data() else { panic!("expected F64 points") };
-    flat.as_chunks::<3>().0.to_vec()
-}
 
 fn points_f32_as_f64(poly: &PolyData) -> Vec<[f64; 3]> {
     let DataArray::F32(flat) = poly.points().data() else { panic!("expected F32 points") };

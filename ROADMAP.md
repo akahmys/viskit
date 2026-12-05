@@ -367,8 +367,10 @@ Overwritten at the end of every unit of work (PLANNING.md §1). History is in gi
 - **Done, last**: `viskit-render`'s two pipelines, the triangles' and the march's, built
   by one `render_pipeline`, on 2026-12-06, no test changed; its 48 mutants in
   `renderer.rs`: 33 caught, 15 unviable, none missed.
-- **Next**: the rest of the refactoring (shared test helpers,
-  the mutation run's downloads, the gate's path for an empty workspace, ADR-0036, the
+- **Done, last**: the vector arithmetic and point reading repeated across the tests of
+  `viskit-filters` and of `viskit-render` moved into each crate's `tests/common`, on
+  2026-12-06; no test's name or body changed, the list of tests is the same.
+- **Next**: the rest of the refactoring (the mutation run's downloads, the gate's path for an empty workspace, ADR-0036, the
   packages' examples, this section), then 0.6.1, fixing what a review of 0.6.0 found,
   then preparing viskit to be published.
 - **Unresolved**: the gate's first run on GitHub Actions, on commit 9a2d12e on

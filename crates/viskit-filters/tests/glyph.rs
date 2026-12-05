@@ -1,7 +1,10 @@
 //! Integration, reference and determinism tests for `Glyph` (ADR-0033).
 
+pub mod common;
+
 use std::sync::Arc;
 
+use common::points_as_f64;
 use rayon::ThreadPoolBuilder;
 use viskit_core::{
     Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
@@ -11,21 +14,6 @@ use viskit_filters::{Filter, Glyph, ScalarSource, ScaleMode, VectorSource};
 
 const TOL: f64 = 1e-10;
 const FLOAT_TOL: f64 = 1e-5;
-
-fn points_as_f64(points: &Points) -> Vec<[f64; 3]> {
-    match points.data() {
-        DataArray::F64(flat) => flat.as_chunks::<3>().0.to_vec(),
-        DataArray::F32(flat) => flat.as_chunks::<3>().0.iter().map(|&p| p.map(f64::from)).collect(),
-        DataArray::I8(_)
-        | DataArray::I16(_)
-        | DataArray::I32(_)
-        | DataArray::I64(_)
-        | DataArray::U8(_)
-        | DataArray::U16(_)
-        | DataArray::U32(_)
-        | DataArray::U64(_) => panic!("unexpected point array"),
-    }
-}
 
 fn mixed_bucket_source(f32_pts: bool) -> PolyData {
     let raw = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0];

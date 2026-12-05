@@ -8,6 +8,8 @@
 //! cell's cubic found by cutting where its derivative is zero and bisecting. It finds
 //! values by searches of the volume's leaves and tiles, not by the shader's tables.
 
+pub mod common;
+
 mod png;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +17,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use brodo::view::GridView;
+use common::{cross, dot, sub, unit};
 use viskit_core::{
     CellArray, DataArray, DataObject, ImageData, LEAF_VALUES, MultiBlock, Points, PolyData,
     SparseVolume, Tile, UnstructuredGrid,
@@ -31,23 +34,6 @@ struct View {
     position: V3,
     up: V3,
     scale: f64,
-}
-
-fn sub(a: V3, b: V3) -> V3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: V3, b: V3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: V3, b: V3) -> V3 {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-
-fn unit(v: V3) -> V3 {
-    let l = dot(v, v).sqrt();
-    v.map(|c| c / l)
 }
 
 /// The camera's frame in f64: the direction of projection, and the image's right and up,

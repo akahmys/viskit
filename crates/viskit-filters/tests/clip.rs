@@ -1,8 +1,11 @@
 //! Integration, reference, conformance and determinism tests for `Clip` (ADR-0032).
 
+pub mod common;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use common::{cross, dot, points_as_f64, sub};
 use rayon::ThreadPoolBuilder;
 use viskit_core::{
     Array, Association, Attribute, Attributes, CellArray, CellType, DataArray, ImageData, Points,
@@ -12,33 +15,6 @@ use viskit_filters::{Clip, Contour, Error, Filter, Plane, ScalarSource};
 
 const TOL: f64 = 1e-10;
 const FLOAT_TOL: f64 = 1e-5;
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn points_as_f64(points: &Points) -> Vec<[f64; 3]> {
-    match points.data() {
-        DataArray::F64(flat) => flat.as_chunks::<3>().0.to_vec(),
-        DataArray::F32(flat) => flat.as_chunks::<3>().0.iter().map(|&p| p.map(f64::from)).collect(),
-        DataArray::I8(_)
-        | DataArray::I16(_)
-        | DataArray::I32(_)
-        | DataArray::I64(_)
-        | DataArray::U8(_)
-        | DataArray::U16(_)
-        | DataArray::U32(_)
-        | DataArray::U64(_) => panic!("unexpected point array"),
-    }
-}
 
 fn ug_points_f64(ug: &UnstructuredGrid) -> Vec<[f64; 3]> {
     points_as_f64(ug.points())

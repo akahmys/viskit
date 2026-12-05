@@ -1,12 +1,15 @@
 //! The Image tier's computed check (TESTING.md §1, ADR-0022): what is drawn at each pixel
 //! centre, against the triangles' coverage, colour and nearer depth there computed in f64.
 
+pub mod common;
+
 mod png;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
+use common::{cross, dot, sub, unit};
 use viskit_core::{
     Array, Attribute, Attributes, CellArray, DataArray, DataObject, ImageData, MultiBlock, Points,
     PolyData,
@@ -96,23 +99,6 @@ fn draw_actors(
         scene.add(actor);
     }
     Renderer::headless().unwrap().draw(&scene, width, height).unwrap()
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-
-fn unit(v: [f64; 3]) -> [f64; 3] {
-    let l = dot(v, v).sqrt();
-    v.map(|c| c / l)
 }
 
 /// A corner in pixels, `x` from the left and `y` from the top, and its distance along the

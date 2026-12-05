@@ -1,35 +1,17 @@
 //! Integration, reference, manifold and determinism tests for `Contour` (ADR-0030).
 
+pub mod common;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use common::{cross, dot, norm, points_f64, sub};
 use rayon::ThreadPoolBuilder;
 use viskit_core::{Array, Association, Attribute, Attributes, DataArray, ImageData, PolyData};
 use viskit_filters::{Contour, Error, Filter, ScalarSource};
 
 const PLANE_TOL: f64 = 1e-12;
 const FLOAT_TOL: f64 = 1e-6;
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn points_f64(poly: &PolyData) -> Vec<[f64; 3]> {
-    let DataArray::F64(flat) = poly.points().data() else { panic!("expected F64 points") };
-    flat.as_chunks::<3>().0.to_vec()
-}
 
 fn manifold_stats(poly: &PolyData) -> (usize, usize, usize, f64, f64) {
     let pts = points_f64(poly);
