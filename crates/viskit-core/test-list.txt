@@ -20,6 +20,7 @@ lib viskit_core cells::tests::fixed_cell_types_have_their_point_counts
 lib viskit_core cells::tests::offsets_ending_before_the_connectivity_are_refused
 lib viskit_core cells::tests::offsets_not_starting_at_0_are_refused
 lib viskit_core cells::tests::the_cells_given_are_read_back
+lib viskit_core image::tests::a_zero_dimension_gives_no_point_whatever_the_order
 lib viskit_core image::tests::arrays_hold_one_tuple_per_point_or_cell
 lib viskit_core image::tests::cells_are_counted_as_vtk_counts_them
 lib viskit_core image::tests::dimensions_whose_points_overflow_are_refused

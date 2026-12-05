@@ -28,10 +28,15 @@ impl ImageData {
     ///
     /// [`Error::ImageTooLarge`] if the number of points overflows a `usize`.
     pub fn new(dimensions: [usize; 3], origin: [f64; 3], spacing: [f64; 3]) -> Result<Self, Error> {
-        let points = dimensions
-            .iter()
-            .try_fold(1_usize, |product, &n| product.checked_mul(n))
-            .ok_or(Error::ImageTooLarge(dimensions))?;
+        // A zero dimension gives no point, whatever the others, before any product overflows.
+        let points = if dimensions.contains(&0) {
+            0
+        } else {
+            dimensions
+                .iter()
+                .try_fold(1_usize, |product, &n| product.checked_mul(n))
+                .ok_or(Error::ImageTooLarge(dimensions))?
+        };
         let cells = dimensions
             .iter()
             .map(|&n| if n == 0 { 0 } else { n.saturating_sub(1).max(1) })
@@ -154,6 +159,15 @@ mod tests {
     fn dimensions_whose_points_overflow_are_refused() {
         let dimensions = [usize::MAX, 2, 1];
         assert_eq!(image(dimensions), Err(Error::ImageTooLarge(dimensions)));
+    }
+
+    #[test]
+    fn a_zero_dimension_gives_no_point_whatever_the_order() -> Result<(), Error> {
+        for dimensions in [[0, usize::MAX, 2], [usize::MAX, 2, 0], [2, 0, usize::MAX]] {
+            let image = image(dimensions)?;
+            assert_eq!((image.n_points(), image.n_cells()), (0, 0), "{dimensions:?}");
+        }
+        Ok(())
     }
 
     #[test]

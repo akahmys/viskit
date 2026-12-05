@@ -35,8 +35,11 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
     2026-12-06.
   - `mutants.yml`'s downloads tried three times, a minute apart (ADR-0037, accepted by
     the owner on 2026-12-06), shown to retry by run 47581198351.
-- **Next**: 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit to be
-  published.
+- **Done, last**: the first fix of 0.6.1, on 2026-12-06: `ImageData::new` gives no point
+  when a dimension is 0, whatever the order, as it refused `[usize::MAX, 2, 0]` and took
+  `[0, usize::MAX, 2]`; its 18 mutants in `image.rs`: 15 caught, 3 unviable.
+- **Next**: the rest of 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit
+  to be published.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
