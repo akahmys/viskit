@@ -44,6 +44,9 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   `[-1, 1e-154, 0]` gave `NaN`; and a vector is scaled by its largest component before
   its length is taken, so that `[1e200, 0, 0]` is placed and `[0, 1e-200, 0]` faces +Y.
   Its 184 mutants in `glyph.rs`: 171 caught, 13 unviable.
+- **Done, last**: `Pipeline::set_filter` and `set_input` refuse a handle whose output kind
+  is not the node's, as `set_filter`'s rustdoc promised, on 2026-12-06; a handle of
+  another pipeline had passed. Its 75 mutants in `pipeline.rs`: 52 caught, 23 unviable.
 - **Next**: the rest of 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit
   to be published.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose

@@ -272,6 +272,13 @@ impl Pipeline {
                 found: In::KIND,
             });
         }
+        if entry.output_kind != Out::KIND {
+            return Err(Error::TypeMismatch {
+                node: node.id,
+                expected: entry.output_kind,
+                found: Out::KIND,
+            });
+        }
         *op = Arc::new(TypedOp { filter, _marker: PhantomData });
         entry.revision += 1;
         entry.cache = None;
@@ -283,8 +290,8 @@ impl Pipeline {
     /// # Errors
     ///
     /// Returns [`Error::MissingNode`] if either node does not exist, [`Error::NotFilter`] if
-    /// `node` is not a filter, [`Error::TypeMismatch`] if `In` does not match `node`'s
-    /// expected input kind, or [`Error::CycleDetected`] if the connection would create a cycle.
+    /// `node` is not a filter, [`Error::TypeMismatch`] if `In` or `Out` differs from `node`'s
+    /// input/output dataset kind, or [`Error::CycleDetected`] if the connection would create a cycle.
     pub fn set_input<In: Dataset, Out: Dataset>(
         &mut self,
         node: Node<Out>,
@@ -301,6 +308,13 @@ impl Pipeline {
                 node: node.id,
                 expected: expected_input,
                 found: In::KIND,
+            });
+        }
+        if target.output_kind != Out::KIND {
+            return Err(Error::TypeMismatch {
+                node: node.id,
+                expected: target.output_kind,
+                found: Out::KIND,
             });
         }
         if !self.nodes.contains_key(input.id.0) {
@@ -581,7 +595,7 @@ fn run_task(id: NodeId, exec: ExecTask) -> Result<Arc<DataObject>, Error> {
 mod tests {
     use super::*;
     use viskit_core::{Array, Association, Attribute, Attributes, DataArray, ImageData, PolyData};
-    use viskit_filters::{Contour, Plane, ScalarSource, Slice};
+    use viskit_filters::{Clip, Contour, Plane, ScalarSource, Slice};
 
     fn unit_image(val: f64) -> ImageData {
         let mut pd = Attributes::new();
@@ -612,6 +626,29 @@ mod tests {
         assert!(format!("{a:?}").contains("Node"));
         assert!(format!("{pipe:?}").contains("node_count: 2"));
         assert_eq!(Request::new(), Request::default());
+    }
+
+    #[test]
+    fn a_handle_of_another_output_kind_is_refused() {
+        // Two pipelines built alike give their second nodes the same id: a `Node<PolyData>` of
+        // one names the other's node, whose output is an `UnstructuredGrid`.
+        let plane = Plane::from_origin_normal([0.5; 3], [1.0, 0.0, 0.0]).expect("p");
+        let mut sliced = Pipeline::new();
+        let src = sliced.add_source(unit_image(1.0));
+        let cut = sliced.add_filter(src, Slice::plane(plane)).expect("cut");
+        let mut clipped = Pipeline::new();
+        let other_src = clipped.add_source(unit_image(1.0));
+        let clip = clipped.add_filter(other_src, Clip::plane(plane)).expect("clip");
+        assert_eq!(cut.id(), clip.id());
+        let mismatch = Err(Error::TypeMismatch {
+            node: clip.id(),
+            expected: "UnstructuredGrid",
+            found: "PolyData",
+        });
+        assert_eq!(clipped.set_filter::<ImageData, _, _>(cut, Slice::plane(plane)), mismatch);
+        assert_eq!(clipped.set_input(cut, other_src), mismatch);
+        assert_eq!(clipped.set_filter::<ImageData, _, _>(clip, Clip::plane(plane)), Ok(()));
+        assert_eq!(clipped.set_input(clip, other_src), Ok(()));
     }
 
     #[test]
