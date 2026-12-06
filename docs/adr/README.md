@@ -68,3 +68,4 @@ A record is `Proposed` until the human accepts it.
 | [0036](0036-antigravity-pretooluse-hooks.md) | Antigravity runs the same PreToolUse guard hooks through `.agents/hooks.json` |
 | [0037](0037-the-mutation-runs-downloads-are-tried-three-times.md) | The mutation run's downloads are tried three times |
 | [0038](0038-deduplicate-audit-gate-and-ci-workflows.md) | Deduplicate the audit gate, CI workflows and rule documents |
+| [0039](0039-release-1-0-0.md) | Release viskit 1.0.0 |

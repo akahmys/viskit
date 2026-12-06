@@ -16,13 +16,11 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: pre-1.0 fixes for `Screen::resize` and `write_vtm`, on 2026-12-06:
-  `Screen::resize` / `Screen::resize_async` and `Screen::draw` / `draw_async` now wrap
-  surface configuration in `scoped_async` and return `Result<(), Error>`, `Screen` selects
-  a supported alpha mode (`Opaque` preferred, else first offered or `Auto`), and
-  `write_vtm` refuses paths with no extension via `Error::PathName` before creating a
-  directory. T11 over `screen.rs` and `vtm.rs`: 42 mutants tested, none missed.
-- **Next**: cutting `1.0.0` (ADR for V5, version bump, public repo and crates.io publish).
+- **Done, last**: 1.0.0 release prepared (ADR-0039, TESTING.md V5), on 2026-12-06: bumped
+  all six workspace crates to `1.0.0`, finalized `CHANGELOG.md`, and verified the full
+  compliance gate and `cargo publish --workspace --dry-run`.
+- **Next**: owner publishes the repository, pushes tag `v1.0.0` / GitHub Release, and runs
+  `cargo publish` in layer order (TESTING.md V4).
 - **Unresolved**: one edge case measured on 2026-12-06: a `PolyData` point beyond `f32`'s
   range is drawn as nothing, its triangles dropped without an error (a triangle reaching
   `1e39` drew none of its pixels).

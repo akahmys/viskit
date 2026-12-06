@@ -4,7 +4,12 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
-## Unreleased
+## 1.0.0 (2026-12-06)
+
+First stable release across all six workspace crates (`viskit-core`, `viskit-io`,
+`viskit-brodo`, `viskit-filters`, `viskit-render`, `viskit-pipeline`), as decided by the
+owner (ADR-0039). Semantic versioning and `cargo-semver-checks` (TESTING.md V2, V9) now
+hold across all public APIs. The minimum Rust version stays 1.98 (ADR-0005).
 
 ### Breaking
 
@@ -14,6 +19,12 @@ recorded here (V6).
   the first offered mode or `Auto`.
 - `viskit-io`: `write_vtm` refuses a path with no extension (where the dataset directory
   would share the `.vtm` file path) with `Error::PathName` before creating any directory.
+
+### Changed
+
+- All six crates carry crates.io `keywords` and `categories` metadata (TESTING.md V8),
+  updated `Cargo.lock` (`pin-project-lite` 0.2.19), and cleaned internal allocations and
+  duplication across the workspace.
 
 ## 0.6.1 (2026-12-06)
 
