@@ -16,14 +16,15 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: `viskit-filters` deduplication refactoring (PLANNING.md §7), on
-  2026-12-06, no test changed: unified `Lerp` into `Blend` in `gather.rs`, shared
-  `all_image_points_f64` in `grid.rs` across `clip.rs`, `glyph.rs` and `slice.rs`, and
-  extracted shared 3D Marching Cubes (`extract_image_surfaces`) into `marching_cubes.rs`
-  for `slice.rs` and `contour.rs` (removing `contour.rs`'s intermediate `IsoMesh` copy).
-  T11 over all 7 changed files: 786 mutants tested (515 across `gather.rs`, `grid.rs`,
-  `clip.rs`, `glyph.rs`, `slice.rs`, `contour.rs` + 271 in `marching_cubes.rs`), none
-  missed.
+- **Done, last**: low-priority `viskit-io` and `viskit-render` cleanup refactoring
+  (PLANNING.md §7), on 2026-12-06, no test changed: eliminated the double match and dead
+  arms in `vtm.rs` and `read/vtm.rs`, replaced `File::cells`'s `format!` calls with static
+  literals in `file.rs`, collapsed `Gpu::draw_bytes` to a single command encoder and
+  `queue.submit()` via `draw_to_view_async` (removing `draw_to_view`), and replaced
+  `Actor::new`'s full point-array copy with zero-allocation `point_at` in `scene.rs`.
+  T11 over all 6 changed files: 0 missed (117 in `vtm.rs`/`read/vtm.rs`/`file.rs`/`scene.rs`
+  + `renderer.rs` first pass, 0 missed in the first four; 72 in `renderer.rs`/`screen.rs`,
+  none missed).
 - **Next**: preparing viskit to be published.
 - **Unresolved**: for 0.7 (ADR-0027, amended), as the owner decided on 2026-12-05:
   `Screen::resize` and the reconfigure in `Screen::draw` configure the surface outside an

@@ -115,14 +115,16 @@ impl Gpu {
         &self.queue
     }
 
-    /// Draws `scene` into `colour` of `width` by `height` pixels and submits the command
-    /// buffer, awaiting error scopes asynchronously (ADR-0028).
+    /// Draws `scene` into `colour` of `width` by `height` pixels, runs `after_pass` on the
+    /// same command encoder, and submits the command buffer once, awaiting error scopes
+    /// asynchronously (ADR-0028).
     pub(crate) async fn draw_to_view_async(
         &self,
         scene: &Scene,
         colour: &wgpu::TextureView,
         width: u32,
         height: u32,
+        after_pass: impl FnOnce(&mut wgpu::CommandEncoder),
     ) -> Result<(), Error> {
         let (vertices, marched) = scene.prepare(width, height);
         let count =
@@ -135,22 +137,11 @@ impl Gpu {
             let drawn = Drawn { vertices: &vertices, count, surfaces: &groups };
             let depth_view = depth.create_view(&Default::default());
             self.pass(&mut encoder, colour, &depth_view, &drawn, scene.background());
+            after_pass(&mut encoder);
             self.queue.submit([encoder.finish()]);
             Ok(())
         })
         .await
-    }
-
-    /// Draws `scene` into `colour` of `width` by `height` pixels and submits the command
-    /// buffer.
-    pub(crate) fn draw_to_view(
-        &self,
-        scene: &Scene,
-        colour: &wgpu::TextureView,
-        width: u32,
-        height: u32,
-    ) -> Result<(), Error> {
-        pollster::block_on(self.draw_to_view_async(scene, colour, width, height))
     }
 
     /// Draws `scene` to a texture of this GPU's format and reads its bytes back, 4 per
@@ -171,14 +162,16 @@ impl Gpu {
         let target =
             scoped(&self.device, || Ok(Target::new(&self.device, self.format, size, row)))?;
         let colour_view = target.colour.create_view(&Default::default());
-        self.draw_to_view(scene, &colour_view, width, height)?;
-        let buffer = scoped(&self.device, || {
-            let mut encoder = self.device.create_command_encoder(&Default::default());
-            target.copy(&mut encoder, size, row);
-            self.queue.submit([encoder.finish()]);
-            Ok(target.read)
-        })?;
-        scoped(&self.device, || self.read(&buffer, width, row))
+        pollster::block_on(self.draw_to_view_async(
+            scene,
+            &colour_view,
+            width,
+            height,
+            |encoder| {
+                target.copy(encoder, size, row);
+            },
+        ))?;
+        scoped(&self.device, || self.read(&target.read, width, row))
     }
 
     /// The bind group of a surface's march: its parameters and its tables.

@@ -150,9 +150,12 @@ impl<'a> File<'a> {
     /// leading 0.
     pub(crate) fn cells(&mut self, cells: &'a CellArray) -> Result<(), Error> {
         let offsets = cells.offsets().get(1..).unwrap_or_default();
-        let int64 = "type=\"Int64\" Name=";
-        self.element(4, &format!("{int64}\"connectivity\""), Block::Int64(cells.connectivity()))?;
-        self.element(4, &format!("{int64}\"offsets\""), Block::Int64(offsets))
+        self.element(
+            4,
+            "type=\"Int64\" Name=\"connectivity\"",
+            Block::Int64(cells.connectivity()),
+        )?;
+        self.element(4, "type=\"Int64\" Name=\"offsets\"", Block::Int64(offsets))
     }
 
     /// The `types` array: each cell's VTK number, as `UInt8`.

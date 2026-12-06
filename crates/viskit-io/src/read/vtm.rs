@@ -104,20 +104,27 @@ fn dataset(
         }
         path.push(part);
     }
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default();
-    if !matches!(extension, "vtu" | "vtp" | "vti") {
-        return Err(Error::Unsupported { what: "extension", value: extension.into() });
+    enum Kind {
+        Vtu,
+        Vtp,
+        Vti,
     }
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default();
+    let kind = match extension {
+        "vtu" => Kind::Vtu,
+        "vtp" => Kind::Vtp,
+        "vti" => Kind::Vti,
+        other => return Err(Error::Unsupported { what: "extension", value: other.into() }),
+    };
     // Links resolved, so that a link may not lead out of `canonical_dir`.
     let path = path.canonicalize()?;
     if !path.starts_with(canonical_dir) {
         return Err(refused());
     }
     let input = std::fs::File::open(&path)?;
-    Ok(match extension {
-        "vtu" => read_in(input, budget, "UnstructuredGrid", vtu::grid)?.into(),
-        "vtp" => read_in(input, budget, "PolyData", vtp::poly)?.into(),
-        "vti" => read_in(input, budget, "ImageData", vti::image)?.into(),
-        other => return Err(Error::Unsupported { what: "extension", value: other.into() }),
+    Ok(match kind {
+        Kind::Vtu => read_in(input, budget, "UnstructuredGrid", vtu::grid)?.into(),
+        Kind::Vtp => read_in(input, budget, "PolyData", vtp::poly)?.into(),
+        Kind::Vti => read_in(input, budget, "ImageData", vti::image)?.into(),
     })
 }

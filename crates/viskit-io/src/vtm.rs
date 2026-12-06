@@ -96,6 +96,18 @@ impl Tree<'_> {
         push_line(&mut self.xml, depth, text);
     }
 
+    fn write_leaf(
+        &mut self,
+        extension: &str,
+        write: impl FnOnce(fs::File) -> Result<(), Error>,
+    ) -> Result<String, Error> {
+        let file_name = format!("{}_{}.{extension}", self.stem, self.datasets);
+        let file = fs::File::create(self.directory.join(&file_name))?;
+        write(file)?;
+        self.datasets += 1;
+        Ok(file_name)
+    }
+
     /// The element of `block`, the `index`-th of its siblings: a `Block` opened, its
     /// multiblock returned for its children to be walked, or a `DataSet` whose dataset is
     /// written to a file of its own.
@@ -106,26 +118,23 @@ impl Tree<'_> {
         block: &'b Block,
     ) -> Result<Option<&'b MultiBlock>, Error> {
         let name = escape(block.name())?;
-        let extension = match block.data() {
+        let file_name = match block.data() {
             DataObject::Multi(inner) => {
                 self.line(depth, &format!("<Block index=\"{index}\" name=\"{name}\">"));
                 return Ok(Some(inner));
             }
-            DataObject::Image(_) => "vti",
-            DataObject::Poly(_) => "vtp",
-            DataObject::Unstructured(_) => "vtu",
+            DataObject::Image(image) => {
+                self.write_leaf("vti", |file| write_vti(image, self.options, file))?
+            }
+            DataObject::Poly(data) => {
+                self.write_leaf("vtp", |file| write_vtp(data, self.options, file))?
+            }
+            DataObject::Unstructured(grid) => {
+                self.write_leaf("vtu", |file| write_vtu(grid, self.options, file))?
+            }
             // Refused before the walk began, by `sparse_refused`.
             DataObject::Sparse(_) => return Err(Error::NotWritten("SparseVolume")),
         };
-        let file_name = format!("{}_{}.{extension}", self.stem, self.datasets);
-        let file = fs::File::create(self.directory.join(&file_name))?;
-        match block.data() {
-            DataObject::Image(image) => write_vti(image, self.options, file)?,
-            DataObject::Poly(data) => write_vtp(data, self.options, file)?,
-            DataObject::Unstructured(grid) => write_vtu(grid, self.options, file)?,
-            DataObject::Multi(_) | DataObject::Sparse(_) => {}
-        }
-        self.datasets += 1;
         let relative = escape(&format!("{}/{file_name}", self.stem))?;
         let element = format!("<DataSet index=\"{index}\" name=\"{name}\" file=\"{relative}\"/>");
         self.line(depth, &element);

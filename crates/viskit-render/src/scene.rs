@@ -42,14 +42,14 @@ impl Actor {
         if !poly.strips().is_empty() {
             return Err(Error::Strips);
         }
-        let points = points(poly.points().data());
+        let data = poly.points().data();
         let mut corners = Vec::with_capacity(3 * poly.polys().len());
         for (index, cell) in poly.polys().iter().enumerate() {
             if cell.len() != 3 {
                 return Err(Error::Polygon { index, points: cell.len() });
             }
             for &id in cell {
-                let found = usize::try_from(id).ok().and_then(|p| Some((p, *points.get(p)?)));
+                let found = usize::try_from(id).ok().and_then(|p| Some((p, point_at(data, p)?)));
                 let Some((point, corner)) = found else {
                     debug_assert!(found.is_some(), "PolyData::new holds every id to a point");
                     continue;
@@ -76,13 +76,11 @@ impl Actor {
     }
 }
 
-/// The points as f64, which F32's convert to without loss.
-fn points(data: &DataArray) -> Vec<[f64; 3]> {
+/// The `index`-th point as f64, which F32 converts to without loss.
+fn point_at(data: &DataArray, index: usize) -> Option<[f64; 3]> {
     match data {
-        DataArray::F32(values) => {
-            values.as_chunks::<3>().0.iter().map(|p| p.map(f64::from)).collect()
-        }
-        DataArray::F64(values) => values.as_chunks::<3>().0.to_vec(),
+        DataArray::F32(values) => values.as_chunks::<3>().0.get(index).map(|p| p.map(f64::from)),
+        DataArray::F64(values) => values.as_chunks::<3>().0.get(index).copied(),
         // Points::new holds points to F32 or F64.
         DataArray::I8(_)
         | DataArray::I16(_)
@@ -91,7 +89,7 @@ fn points(data: &DataArray) -> Vec<[f64; 3]> {
         | DataArray::U8(_)
         | DataArray::U16(_)
         | DataArray::U32(_)
-        | DataArray::U64(_) => Vec::new(),
+        | DataArray::U64(_) => None,
     }
 }
 

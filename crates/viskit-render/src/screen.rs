@@ -197,7 +197,7 @@ impl Backend {
         match (self, frame) {
             (Self::Surface { gpu, .. }, Frame::Surface(texture)) => {
                 let view = texture.texture.create_view(&Default::default());
-                gpu.draw_to_view_async(scene, &view, width, height).await?;
+                gpu.draw_to_view_async(scene, &view, width, height, |_| {}).await?;
                 gpu.queue().present(texture);
                 Ok(())
             }
