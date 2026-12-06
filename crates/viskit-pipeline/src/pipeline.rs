@@ -469,8 +469,11 @@ impl Pipeline {
         &mut self,
         computed: Vec<(NodeId, CacheKey, Result<Arc<DataObject>, Error>)>,
     ) -> Result<(), Error> {
-        for (id, key, result) in computed {
-            let output = result?;
+        let ready: Vec<(NodeId, CacheKey, Arc<DataObject>)> = computed
+            .into_iter()
+            .map(|(id, key, result)| Ok((id, key, result?)))
+            .collect::<Result<_, Error>>()?;
+        for (id, key, output) in ready {
             let entry = self.nodes.get_mut(id.0).ok_or(Error::MissingNode(id))?;
             entry.output_revision += 1;
             entry.cache = Some(CachedOutput { key, output });

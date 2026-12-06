@@ -23,11 +23,12 @@ use crate::Error;
 /// and of each dataset refuse.
 pub fn read_vtm(path: impl AsRef<Path>, options: &ReadOptions) -> Result<MultiBlock, Error> {
     let path = path.as_ref();
-    let dir = path.parent().unwrap_or_else(|| Path::new(""));
+    let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
     let file = std::fs::File::open(path)?;
+    let canonical_dir = dir.canonicalize()?;
     let mut budget = Budget::new(options);
     read_in(file, &mut budget, "vtkMultiBlockDataSet", |_, element, budget| {
-        blocks(element, dir, budget)
+        blocks(element, dir, &canonical_dir, budget)
     })
 }
 
@@ -49,7 +50,12 @@ impl<'d, 'i> Frame<'d, 'i> {
 
 /// The tree of the `vtkMultiBlockDataSet` element, walked with a stack of frames, each
 /// block's children before the next block.
-fn blocks(element: Node<'_, '_>, dir: &Path, budget: &mut Budget) -> Result<MultiBlock, Error> {
+fn blocks(
+    element: Node<'_, '_>,
+    dir: &Path,
+    canonical_dir: &Path,
+    budget: &mut Budget,
+) -> Result<MultiBlock, Error> {
     tree::only_attributes(element, &[])?;
     let mut stack = vec![Frame::new(element, String::new())?];
     let mut root = None;
@@ -75,7 +81,7 @@ fn blocks(element: Node<'_, '_>, dir: &Path, budget: &mut Budget) -> Result<Mult
         } else {
             tree::only_attributes(node, &["index", "name", "file"])?;
             tree::only_children(node, &[])?;
-            let data = dataset(tree::attribute(node, "file")?, dir, budget)?;
+            let data = dataset(tree::attribute(node, "file")?, dir, canonical_dir, budget)?;
             top.blocks.push(name, data);
         }
     }
@@ -83,8 +89,13 @@ fn blocks(element: Node<'_, '_>, dir: &Path, budget: &mut Budget) -> Result<Mult
 }
 
 /// The dataset in the file `file` names, relative to `dir`, read by its extension; a file
-/// that is not within `dir` once links are resolved is refused.
-fn dataset(file: &str, dir: &Path, budget: &mut Budget) -> Result<DataObject, Error> {
+/// that is not within `canonical_dir` once links are resolved is refused.
+fn dataset(
+    file: &str,
+    dir: &Path,
+    canonical_dir: &Path,
+    budget: &mut Budget,
+) -> Result<DataObject, Error> {
     let refused = || Error::Unsupported { what: "file", value: file.into() };
     let mut path = PathBuf::from(dir);
     for part in file.split('/') {
@@ -97,17 +108,16 @@ fn dataset(file: &str, dir: &Path, budget: &mut Budget) -> Result<DataObject, Er
     if !matches!(extension, "vtu" | "vtp" | "vti") {
         return Err(Error::Unsupported { what: "extension", value: extension.into() });
     }
-    // Both made canonical, links resolved, so that a link may not lead out of `dir`.
-    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    // Links resolved, so that a link may not lead out of `canonical_dir`.
     let path = path.canonicalize()?;
-    if !path.starts_with(dir.canonicalize()?) {
+    if !path.starts_with(canonical_dir) {
         return Err(refused());
     }
-    let input = |path: &Path| std::fs::File::open(path);
+    let input = std::fs::File::open(&path)?;
     Ok(match extension {
-        "vtu" => read_in(input(&path)?, budget, "UnstructuredGrid", vtu::grid)?.into(),
-        "vtp" => read_in(input(&path)?, budget, "PolyData", vtp::poly)?.into(),
-        "vti" => read_in(input(&path)?, budget, "ImageData", vti::image)?.into(),
+        "vtu" => read_in(input, budget, "UnstructuredGrid", vtu::grid)?.into(),
+        "vtp" => read_in(input, budget, "PolyData", vtp::poly)?.into(),
+        "vti" => read_in(input, budget, "ImageData", vti::image)?.into(),
         other => return Err(Error::Unsupported { what: "extension", value: other.into() }),
     })
 }

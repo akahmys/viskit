@@ -48,7 +48,7 @@ impl Blocks {
         let leaves = regions.leaves().iter().map(|&o| (o, Attributes::new())).collect();
         let tiles = regions.tiles().iter().map(|&(l, o, _)| (l, o, Attributes::new())).collect();
         let mut blocks = Self { leaves, tiles };
-        blocks.add(view, name)?;
+        blocks.push_values(view, regions.tiles(), name)?;
         Ok(blocks)
     }
 
@@ -70,15 +70,24 @@ impl Blocks {
         if !(leaves_alike && tiles_alike) {
             return Err(Error::Topology(name.to_owned()));
         }
+        self.push_values(view, regions.tiles(), name)
+    }
+
+    fn push_values<T: Value>(
+        &mut self,
+        view: &GridView<'_, T>,
+        tiles: &[(TileLevel, Coord, T)],
+        name: &str,
+    ) -> Result<(), Error> {
         let mut arrays = Vec::with_capacity(self.leaves.len());
         for n in (0_u32..).take(self.leaves.len()) {
-            arrays.push(array(name, view.leaf(n)?.to_vec())?);
+            arrays.push(array(name, view.leaf(n)?)?);
         }
         for ((_, data), a) in self.leaves.iter_mut().zip(arrays) {
             push::<T>(data, a)?;
         }
-        for ((_, _, data), &(_, _, value)) in self.tiles.iter_mut().zip(regions.tiles()) {
-            push::<T>(data, array(name, vec![value])?)?;
+        for ((_, _, data), &(_, _, value)) in self.tiles.iter_mut().zip(tiles) {
+            push::<T>(data, array(name, &[value])?)?;
         }
         Ok(())
     }
@@ -114,7 +123,7 @@ fn corner(v: Coord) -> [f64; 3] {
 }
 
 /// The values as an array named `name`.
-fn array<T: Value>(name: &str, values: Vec<T>) -> Result<Array, Error> {
+fn array<T: Value>(name: &str, values: &[T]) -> Result<Array, Error> {
     Ok(Array::new(name, T::COMPONENTS, T::data(values))?)
 }
 

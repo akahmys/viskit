@@ -242,32 +242,41 @@ fn build_instance(
     Some(GlyphInstance { input_point: idx, pos, scale, rot })
 }
 
-fn transform_points(
+fn fill_transformed<T: Copy + Default + Send>(
     source_pts: &[[f64; 3]],
     instances: &[GlyphInstance],
-    f32_out: bool,
-) -> Result<Points, Error> {
+    convert: impl Fn(f64) -> T + Sync,
+) -> Vec<T> {
     let sp_len = source_pts.len();
-    let mut flat_f64 = vec![0.0_f64; instances.len() * sp_len * 3];
-    flat_f64.par_chunks_exact_mut(sp_len * 3).zip(instances.par_iter()).for_each(|(dst, inst)| {
+    let mut flat = vec![T::default(); instances.len() * sp_len * 3];
+    flat.par_chunks_exact_mut(sp_len * 3).zip(instances.par_iter()).for_each(|(dst, inst)| {
         for (k, &s) in source_pts.iter().enumerate() {
             let r = &inst.rot;
             let base = k * 3;
             for axis in 0..3 {
                 let rot_c = r[axis][0] * s[0] + r[axis][1] * s[1] + r[axis][2] * s[2];
-                dst[base + axis] = inst.pos[axis] + inst.scale * rot_c;
+                dst[base + axis] = convert(inst.pos[axis] + inst.scale * rot_c);
             }
         }
     });
+    flat
+}
+
+fn transform_points(
+    source_pts: &[[f64; 3]],
+    instances: &[GlyphInstance],
+    f32_out: bool,
+) -> Result<Points, Error> {
     if f32_out {
         #[expect(
             clippy::cast_possible_truncation,
             reason = "preserving Float32 input point storage"
         )]
-        let flat_f32: Vec<f32> = flat_f64.into_iter().map(|v| v as f32).collect();
-        Ok(Points::new(DataArray::F32(Arc::from(flat_f32)))?)
+        let flat = fill_transformed(source_pts, instances, |v| v as f32);
+        Ok(Points::new(DataArray::F32(Arc::from(flat)))?)
     } else {
-        Ok(Points::new(DataArray::F64(Arc::from(flat_f64)))?)
+        let flat = fill_transformed(source_pts, instances, |v| v);
+        Ok(Points::new(DataArray::F64(Arc::from(flat)))?)
     }
 }
 

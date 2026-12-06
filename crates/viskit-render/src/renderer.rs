@@ -184,24 +184,37 @@ impl Gpu {
     /// The bind group of a surface's march: its parameters and its tables.
     fn bind(&self, marched: &Marched<'_>) -> wgpu::BindGroup {
         let surface = marched.surface;
-        let words = |w: Vec<u32>| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
-        let floats = |f: &[f32]| words(f.iter().map(|f| f.to_bits()).collect());
-        let contents = [
-            (marched.params.clone(), wgpu::BufferUsages::UNIFORM),
-            (words(surface.hash.clone()), wgpu::BufferUsages::STORAGE),
-            (words(surface.blocks.clone()), wgpu::BufferUsages::STORAGE),
-            (floats(&surface.leaves), wgpu::BufferUsages::STORAGE),
-            (floats(&surface.tiles), wgpu::BufferUsages::STORAGE),
+        let words = |w: &[u32]| {
+            let mut out = Vec::with_capacity(w.len() * 4);
+            for &word in w {
+                out.extend_from_slice(&word.to_le_bytes());
+            }
+            out
+        };
+        let floats = |f: &[f32]| {
+            let mut out = Vec::with_capacity(f.len() * 4);
+            for &val in f {
+                out.extend_from_slice(&val.to_le_bytes());
+            }
+            out
+        };
+        let hash = words(&surface.hash);
+        let blocks = words(&surface.blocks);
+        let leaves = floats(&surface.leaves);
+        let tiles = floats(&surface.tiles);
+        let contents: [(&[u8], wgpu::BufferUsages); 5] = [
+            (&marched.params, wgpu::BufferUsages::UNIFORM),
+            (&hash, wgpu::BufferUsages::STORAGE),
+            (&blocks, wgpu::BufferUsages::STORAGE),
+            (&leaves, wgpu::BufferUsages::STORAGE),
+            (&tiles, wgpu::BufferUsages::STORAGE),
         ];
         let buffers: Vec<wgpu::Buffer> = contents
             .into_iter()
-            .map(|(mut bytes, usage)| {
+            .map(|(bytes, usage)| {
                 // A binding holds at least one word.
-                if bytes.is_empty() {
-                    bytes.extend([0; 4]);
-                }
-                let descriptor =
-                    wgpu::util::BufferInitDescriptor { label: None, contents: &bytes, usage };
+                let contents = if bytes.is_empty() { &[0_u8; 4][..] } else { bytes };
+                let descriptor = wgpu::util::BufferInitDescriptor { label: None, contents, usage };
                 self.device.create_buffer_init(&descriptor)
             })
             .collect();

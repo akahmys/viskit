@@ -121,25 +121,28 @@ impl Scene {
     /// march is given. The depths span the triangles' corners and the surfaces' boxes.
     pub(crate) fn prepare(&self, width: u32, height: u32) -> (Vec<Vertex>, Vec<Marched<'_>>) {
         let aspect = f64::from(width) / f64::from(height);
-        let mut triangles = Vec::new();
+        let mut projected = Vec::new();
         let mut surfaces = Vec::new();
         for actor in &self.actors {
             match &actor.kind {
                 Kind::Triangles { corners, colours } => {
-                    triangles.extend(corners.as_chunks::<3>().0.iter().zip(colours));
+                    projected.reserve(corners.len());
+                    for (t, &colour) in corners.as_chunks::<3>().0.iter().zip(colours) {
+                        for &c in t {
+                            projected.push((self.camera.project(c, aspect), colour));
+                        }
+                    }
                 }
                 Kind::Surface(surface) => surfaces.push(surface.as_ref()),
             }
         }
-        let projected: Vec<([f64; 3], [u8; 3])> = triangles
-            .into_iter()
-            .flat_map(|(t, &colour)| t.map(|c| (self.camera.project(c, aspect), colour)))
-            .collect();
         let boxes =
             surfaces.iter().flat_map(|s| s.corners()).map(|c| self.camera.project(c, aspect)[2]);
-        let distances = projected.iter().map(|(p, _)| p[2]).chain(boxes);
-        let near = distances.clone().fold(f64::INFINITY, f64::min);
-        let far = distances.fold(f64::NEG_INFINITY, f64::max);
+        let (near, far) = projected
+            .iter()
+            .map(|(p, _)| p[2])
+            .chain(boxes)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), d| (lo.min(d), hi.max(d)));
         let depth = Depth::new(near, far);
         let vertices = projected
             .into_iter()

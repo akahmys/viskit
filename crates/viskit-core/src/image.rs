@@ -28,29 +28,26 @@ impl ImageData {
     ///
     /// [`Error::ImageTooLarge`] if the number of points overflows a `usize`.
     pub fn new(dimensions: [usize; 3], origin: [f64; 3], spacing: [f64; 3]) -> Result<Self, Error> {
-        // A zero dimension gives no point, whatever the others, before any product overflows.
-        let points = if dimensions.contains(&0) {
-            0
+        // A zero dimension gives no point or cell, whatever the others, before any product overflows.
+        let (points, cells) = if dimensions.contains(&0) {
+            (0, 0)
         } else {
-            dimensions
+            let points = dimensions
                 .iter()
                 .try_fold(1_usize, |product, &n| product.checked_mul(n))
-                .ok_or(Error::ImageTooLarge(dimensions))?
+                .ok_or(Error::ImageTooLarge(dimensions))?;
+            let cells = dimensions.iter().map(|&n| n.saturating_sub(1).max(1)).product();
+            (points, cells)
         };
-        let cells = dimensions
-            .iter()
-            .map(|&n| if n == 0 { 0 } else { n.saturating_sub(1).max(1) })
-            .product();
-        let none = Attributes::new();
         Ok(Self {
             dimensions,
             origin,
             spacing,
             points,
             cells,
-            point_data: none.clone(),
-            cell_data: none.clone(),
-            field_data: none,
+            point_data: Attributes::new(),
+            cell_data: Attributes::new(),
+            field_data: Attributes::new(),
         })
     }
 

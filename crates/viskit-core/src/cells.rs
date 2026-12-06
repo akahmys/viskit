@@ -98,7 +98,9 @@ impl TryFrom<u8> for CellType {
             CellType::Wedge,
             CellType::Pyramid,
         ];
-        TYPES.into_iter().find(|t| t.id() == id).ok_or(Error::CellType(id))
+        id.checked_sub(1)
+            .and_then(|i| TYPES.get(usize::from(i)).copied())
+            .ok_or(Error::CellType(id))
     }
 }
 

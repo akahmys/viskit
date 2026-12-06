@@ -307,12 +307,16 @@ fn march(at: vec3<f32>) -> vec3<f32> {
 // one value, other than iso.
 fn region_passed(ri: vec3<i32>) -> bool {
     let r0 = region(ri);
-    if !is_constant(r0) || constant(r0) == p.values.x {
+    if !is_constant(r0) {
+        return false;
+    }
+    let c0 = constant(r0);
+    if c0 == p.values.x {
         return false;
     }
     for (var i = 1; i < 8; i++) {
         let e = region(ri + corner(i));
-        if !is_constant(e) || constant(e) != constant(r0) {
+        if !is_constant(e) || constant(e) != c0 {
             return false;
         }
     }

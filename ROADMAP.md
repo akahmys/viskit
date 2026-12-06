@@ -16,15 +16,19 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: deduplicated the audit gate, CI workflows and rule documents (ADR-0038),
-  on 2026-12-06: `mutants.yml` builds `cargo-mutants` once in `plan` and shares the binary;
-  `verify_compliance.sh` caches `cargo metadata`, shares one JSON clippy pass between Rules
-  2 and 3, batches `WASM_CRATES` clippy, and reuses one `leak_input.py` dump under `target/`;
-  `source.py`, `leak_input.py`, `workspace.py` and `pre-commit` drop redundant reads and
-  `git ls-files` calls; `mutants.py`'s `count()` passes `--all-features`; and `CODING.md`,
-  `TESTING.md`, `AUDITING.md` and `.betterleaks.toml` are aligned.
-- **Next**: slim non-rule docs (`ARCHITECTURE.md`, `README.md`, `crates/viskit-filters/README.md`)
-  and refactor redundant allocations and duplicated filter/render code across crates.
+- **Done, last**: workspace deduplication and allocation refactoring (PLANNING.md §7), on
+  2026-12-06, no test changed: trimmed `ARCHITECTURE.md §8` and `viskit-filters/README.md`
+  duplication; bounded `SparseVolume::new` overlap levels to `max_level`, indexed
+  `CellType::try_from` directly and short-circuited 0-dim `ImageData::new`; removed
+  `Blocks::new`'s second `view.regions()` pass and `view.leaf(n)?.to_vec()` copy in
+  `viskit-brodo`; pre-allocated `compress.rs`, used static slices in `read/vtp.rs`, and
+  canonicalized `dir` once in `read_vtm`; eliminated per-frame `Gpu::bind` clones,
+  `Scene::prepare`'s double projection and `march.wgsl`'s repeated tile reads; wrote
+  `Glyph` `f32` points directly in parallel via `fill_transformed`; and made
+  `Pipeline::commit_level_results` atomic on error. T11 over all 12 changed Rust files:
+  481 mutants tested (118 in core/brodo/io + 177 in render/pipeline + 186 in `glyph.rs`),
+  none missed.
+- **Next**: preparing viskit to be published.
 - **Unresolved**: for 0.7 (ADR-0027, amended), as the owner decided on 2026-12-05:
   `Screen::resize` and the reconfigure in `Screen::draw` configure the surface outside an
   error scope, so its error is not returned, and the alpha mode is `Opaque` whatever the
@@ -35,10 +39,6 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   - `write_vtm` given a path with no extension makes the directory of that name, writes
     the datasets into it, and then fails with `Error::Io` creating the `.vtm` file over
     the directory, leaving the datasets. A stem holding `<` and `&` writes and reads back.
-  - `SparseVolume::new` records each leaf's enclosing cubes at every level even with no
-    tile: 65,536 leaves took 70 ms.
-  - `viskit-brodo`'s `Blocks::new` reads the view's regions, and its `add` reads them
-    again; a vector array is collected through `flatten` into an `Arc<[T]>`.
   - A `PolyData` point beyond `f32`'s range is drawn as nothing, its triangles dropped
     without an error: a triangle reaching `1e39` drew none of its pixels.
   - Rustdoc: `ScaleMode::Off` does not say that a `scale_factor` not above 0 or not finite

@@ -24,7 +24,7 @@ mod sealed {
         /// The attribute the array is active as.
         const ATTRIBUTE: Attribute;
         /// The values, components interleaved.
-        fn data(values: Vec<Self>) -> DataArray;
+        fn data(values: &[Self]) -> DataArray;
     }
 
     macro_rules! scalar {
@@ -32,7 +32,7 @@ mod sealed {
             impl ToArray for $t {
                 const COMPONENTS: usize = 1;
                 const ATTRIBUTE: Attribute = Attribute::Scalars;
-                fn data(values: Vec<Self>) -> DataArray {
+                fn data(values: &[Self]) -> DataArray {
                     DataArray::$variant(Arc::from(values))
                 }
             }
@@ -44,8 +44,12 @@ mod sealed {
             impl ToArray for [$t; 3] {
                 const COMPONENTS: usize = 3;
                 const ATTRIBUTE: Attribute = Attribute::Vectors;
-                fn data(values: Vec<Self>) -> DataArray {
-                    DataArray::$variant(values.into_iter().flatten().collect())
+                fn data(values: &[Self]) -> DataArray {
+                    let mut flat = Vec::with_capacity(values.len() * 3);
+                    for v in values {
+                        flat.extend_from_slice(v);
+                    }
+                    DataArray::$variant(Arc::from(flat))
                 }
             }
         };

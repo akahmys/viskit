@@ -40,13 +40,13 @@ pub(crate) fn poly(
 ) -> Result<PolyData, Error> {
     tree::only_attributes(element, &[])?;
     tree::only_children(element, &["FieldData", "Piece"])?;
+    const ALLOWED: [&str; 5] =
+        ["NumberOfPoints", "NumberOfVerts", "NumberOfLines", "NumberOfPolys", "NumberOfStrips"];
+    const CHILDREN: [&str; 7] =
+        ["PointData", "CellData", "Points", "Verts", "Lines", "Polys", "Strips"];
     let piece = tree::one(element, "Piece")?.ok_or(Error::Missing("Piece"))?;
-    let counts = KINDS.map(|(_, count)| count);
-    let allowed: Vec<&str> = std::iter::once("NumberOfPoints").chain(counts).collect();
-    tree::only_attributes(piece, &allowed)?;
-    let mut children = vec!["PointData", "CellData", "Points"];
-    children.extend(KINDS.map(|(kind, _)| kind));
-    tree::only_children(piece, &children)?;
+    tree::only_attributes(piece, &ALLOWED)?;
+    tree::only_children(piece, &CHILDREN)?;
     let n_points: usize = tree::number_or(piece, "NumberOfPoints", None)?;
     let points = points(file, tree::one(piece, "Points")?, n_points, budget)?;
     let [verts, lines, polys, strips] = KINDS;

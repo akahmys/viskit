@@ -94,6 +94,7 @@ impl SparseVolume {
         if Some(values.len()) != leaves.len().checked_mul(LEAF_VALUES) {
             return Err(Error::LeafValues { leaves: leaves.len(), values: values.len() });
         }
+        let max_level = tiles.iter().map(|t| t.edge.trailing_zeros()).max().unwrap_or(LEAF_LOG2);
         let cubes = leaves
             .iter()
             .map(|&o| (LEAF_LOG2, o))
@@ -101,12 +102,12 @@ impl SparseVolume {
         // Two aligned cubes share a voxel only when one holds the other.
         let (mut held, mut around) = (BTreeSet::new(), BTreeSet::new());
         for (level, origin) in cubes {
-            let inside = (level..32).any(|l| held.contains(&(l, align(origin, l))));
+            let inside = (level..=max_level).any(|l| held.contains(&(l, align(origin, l))));
             if inside || around.contains(&(level, origin)) {
                 return Err(Error::Overlap(origin));
             }
             held.insert((level, origin));
-            around.extend((level + 1..32).map(|l| (l, align(origin, l))));
+            around.extend((level + 1..=max_level).map(|l| (l, align(origin, l))));
         }
         Ok(Self { background, leaves, values, tiles })
     }

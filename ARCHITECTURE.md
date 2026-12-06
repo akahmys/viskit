@@ -316,23 +316,15 @@ Built in Stage 5 (ADR-0035):
 | XML `.pvtu` and other parallel pieces | yes | held | held |
 | VTKHDF `.vtkhdf` | held: HDF5 is C, and needs an exception to CODING.md Rule 12 | held | held |
 
-- XML data in all three encodings is read: `ascii`, `binary` (base64) and `appended`
-  (raw or base64), with headers of `UInt32` or `UInt64`, either byte order, and zlib or
-  LZ4 or no compression (docs/formats.md §7); LZMA is refused until a use asks for it
-  (ADR-0013). XML is parsed by `roxmltree`, appended data cut out first.
-- Writing defaults to `appended` raw, `UInt64` headers, little-endian, with compression
-  chosen by the caller (none, zlib or LZ4).
-- Offsets and connectivity are read as `Int32` or `Int64`, and held as `i64` (§5.3).
+- Format details — XML encodings, headers, compression, image extent/direction limits,
+  and deterministic output — live in [docs/formats.md](docs/formats.md) (§2 to §8). XML is
+  parsed by `roxmltree`, appended data cut out first (ADR-0013).
 - Legacy binary is big-endian; the reader swaps bytes.
 - The public API reads into viskit's types and writes from them; the lower layers (XML
   elements, arrays before decoding) are private (ADR-0008).
 - Every reader takes a limit on what it allocates, set by the caller with no default, so
   a hostile file cannot exhaust memory (ADR-0013).
-- An image is read only when its extent starts at 0 and its direction is the identity,
-  which is all `ImageData` holds (ADR-0013).
-- Same input, same bytes: writers are deterministic.
-- Testing (P5): each writer's files are read back by VTK's Python with the same values;
-  files written by VTK are kept as golden inputs to the readers; readers are fuzzed.
+- Verified against VTK as the oracle (§2, P5; TESTING.md T13) and fuzzed (TESTING.md T6).
 
 ## 9. Drawing (`viskit-render`, built in part)
 

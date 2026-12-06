@@ -4,7 +4,7 @@ Deterministic parallel filters over viskit's datasets. Each filter implements [`
 holding only its parameters and taking an input dataset by shared reference without mutable
 pipeline state.
 
-Currently built (ADR-0029, ADR-0030, ADR-0031, ADR-0032, ADR-0033, ADR-0034):
+Filters:
 
 - [`Threshold`] extracts cells of an `UnstructuredGrid` or `ImageData` whose values pass a
   scalar predicate (`Threshold::between`, `Threshold::below`, `Threshold::above`),

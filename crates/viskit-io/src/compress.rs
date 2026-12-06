@@ -60,7 +60,7 @@ impl WriteOptions {
 ///
 /// [`Error::TooLarge`] if the values' bytes overflow a `u64`.
 pub(crate) fn compressed(block: Block<'_>, compression: Compression) -> Result<Vec<u8>, Error> {
-    let mut raw = Vec::new();
+    let mut raw = Vec::with_capacity(usize::try_from(block.bytes()?).unwrap_or(0));
     block.write_values(&mut raw)?;
     let pieces: Vec<Vec<u8>> = raw
         .chunks(PIECE)
@@ -71,13 +71,16 @@ pub(crate) fn compressed(block: Block<'_>, compression: Compression) -> Result<V
         })
         .collect();
     let count = |n: usize| u64::try_from(n).map_err(|_| Error::TooLarge(block.len()));
-    let mut header = vec![count(pieces.len())?, count(PIECE)?, count(raw.len() % PIECE)?];
-    for piece in &pieces {
-        header.push(count(piece.len())?);
+    let payload_len: usize = pieces.iter().map(Vec::len).sum();
+    let mut out = Vec::with_capacity((3 + pieces.len()) * 8 + payload_len);
+    for word in [count(pieces.len())?, count(PIECE)?, count(raw.len() % PIECE)?] {
+        out.extend_from_slice(&word.to_le_bytes());
     }
-    let mut out: Vec<u8> = header.iter().flat_map(|n| n.to_le_bytes()).collect();
+    for piece in &pieces {
+        out.extend_from_slice(&count(piece.len())?.to_le_bytes());
+    }
     for piece in pieces {
-        out.extend(piece);
+        out.extend_from_slice(&piece);
     }
     Ok(out)
 }
