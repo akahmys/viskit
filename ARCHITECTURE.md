@@ -380,16 +380,19 @@ Built in Stage 5 (ADR-0035):
 - Built (ADR-0027): `Screen` opens a wgpu surface on anything convertible to
   `wgpu::SurfaceTarget<'static>` (a `winit` window in an `Arc`, or a canvas) without
   knowing `winit`, picks the first of `Bgra8Unorm` and `Rgba8Unorm` the surface offers
-  (refusing others by name), presents `Fifo` opaque, and draws a `Scene` by the same pass
-  as `Renderer::draw`. A side of zero leaves it unconfigured, where `Screen::draw` draws
-  nothing and returns `Ok`; a surface lost or out of date is reconfigured and tried once
-  more. The windowed viewer is `crates/viskit-render/examples/view.rs`, with `winit` as a
-  dev-dependency of `viskit-render` alone.
-- Built (ADR-0028): `Screen::new_async` and `Screen::draw_async` expose the async
-  surface constructor and draw pass required on WebGPU/WebAssembly (`Screen::new` and
-  `Screen::draw` block through `pollster::block_on`); `crates/viskit-render/examples/web.rs`
-  and `web.html` attach `Screen` directly to a `<canvas>` via `SurfaceTarget::Canvas` and
-  draw a synthetic sphere SDF `SparseVolume` isosurface and `ImageData` slice.
+  (refusing others by name), prefers `Opaque` alpha mode (falling back to the first
+  offered mode, or `Auto`), presents `Fifo`, configures the surface inside an error scope
+  returning `Result<(), Error>`, and draws a `Scene` by the same pass as `Renderer::draw`.
+  A side of zero leaves it unconfigured, where `Screen::draw` draws nothing and returns
+  `Ok`; a surface lost or out of date is reconfigured and tried once more. The windowed
+  viewer is `crates/viskit-render/examples/view.rs`, with `winit` as a dev-dependency of
+  `viskit-render` alone.
+- Built (ADR-0028): `Screen::new_async`, `Screen::resize_async` and `Screen::draw_async`
+  expose the async surface constructor, reconfigure and draw pass required on
+  WebGPU/WebAssembly (`Screen::new`, `Screen::resize` and `Screen::draw` block through
+  `pollster::block_on`); `crates/viskit-render/examples/web.rs` and `web.html` attach
+  `Screen` directly to a `<canvas>` via `SurfaceTarget::Canvas` and draw a synthetic
+  sphere SDF `SparseVolume` isosurface and `ImageData` slice.
 - Interaction (orbit, pan, zoom) is a small trait over input events, outside the
   renderer.
 

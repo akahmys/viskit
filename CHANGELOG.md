@@ -4,6 +4,17 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## Unreleased
+
+### Breaking
+
+- `viskit-render`: `Screen::resize` now returns `Result<(), Error>`, wrapping surface
+  configuration in an error scope (and `Screen::resize_async` is added for async and
+  WebAssembly callers). `Screen` chooses `Opaque` alpha mode when offered, falling back to
+  the first offered mode or `Auto`.
+- `viskit-io`: `write_vtm` refuses a path with no extension (where the dataset directory
+  would share the `.vtm` file path) with `Error::PathName` before creating any directory.
+
 ## 0.6.1 (2026-12-06)
 
 Fixes what a review of 0.6.0 found. The API is unchanged. The minimum Rust version stays

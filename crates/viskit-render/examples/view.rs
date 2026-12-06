@@ -390,10 +390,10 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
-                if let Some(screen) = &mut self.screen {
-                    screen.resize(size.width, size.height);
+                match self.screen.as_mut().map_or(Ok(()), |s| s.resize(size.width, size.height)) {
+                    Ok(()) => self.request_redraw(),
+                    Err(err) => self.fail(event_loop, format!("cannot resize screen: {err}")),
                 }
-                self.request_redraw();
             }
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
                 self.dragging = state == ElementState::Pressed;

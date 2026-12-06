@@ -19,8 +19,8 @@ use crate::{Error, write_vti, write_vtp, write_vtu};
 /// # Errors
 ///
 /// [`Error::NotWritten`] if the tree holds a `SparseVolume`, which no VTK file holds, and
-/// then nothing is written; [`Error::PathName`] if `path` has no file name in UTF-8,
-/// [`Error::Io`] if making the
+/// then nothing is written; [`Error::PathName`] if `path` has no file name in UTF-8 or no
+/// extension (so its dataset directory would share `path`), [`Error::Io`] if making the
 /// directory or writing a file fails, and the errors of [`write_vtu`], [`write_vtp`] and
 /// [`write_vti`] for a dataset in the tree.
 pub fn write_vtm(
@@ -35,6 +35,9 @@ pub fn write_vtm(
         .and_then(|stem| stem.to_str())
         .ok_or_else(|| Error::PathName(path.to_path_buf()))?;
     let directory = path.with_file_name(stem);
+    if directory == path {
+        return Err(Error::PathName(path.to_path_buf()));
+    }
     fs::create_dir_all(&directory)?;
     let mut tree = Tree { xml: String::new(), stem, directory, options, datasets: 0 };
     tree.line(
@@ -150,6 +153,16 @@ mod tests {
     fn a_path_with_no_file_name_is_refused() {
         let made = write_vtm(&MultiBlock::new(), &WriteOptions::default(), "/");
         assert!(matches!(made, Err(Error::PathName(p)) if p == Path::new("/")));
+    }
+
+    #[test]
+    fn a_path_with_no_extension_is_refused_without_creating_directory() {
+        let base = std::env::temp_dir().join(format!("viskit-vtm-no-ext-{}", std::process::id()));
+        let target = base.join("no_extension");
+        drop(fs::remove_dir_all(&base));
+        let made = write_vtm(&MultiBlock::new(), &WriteOptions::default(), &target);
+        assert!(matches!(made, Err(Error::PathName(p)) if p == target));
+        assert!(!target.exists());
     }
 
     #[cfg(unix)]

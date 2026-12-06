@@ -16,26 +16,16 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: crates.io publication preparation, on 2026-12-06: added `keywords` and
-  `categories` to all six `crates/*/Cargo.toml` manifests (TESTING.md V8), updated yanked
-  `pin-project-lite` (`0.2.17` to `0.2.19`) in `Cargo.lock`, polished `README.md`,
-  `crates/viskit-render/README.md` and `crates/viskit-pipeline/README.md`, completed the
-  three pending rustdoc notes (`ScaleMode::Off`, `Screen::new`/`new_async`/`resize`,
-  `Error::TooLarge`), and verified `cargo doc --workspace --no-deps --all-features`
-  (`-D warnings`) and `cargo publish --workspace --dry-run` across all six crates.
-- **Next**: preparing viskit to be published.
-- **Unresolved**: for 0.7 (ADR-0027, amended), as the owner decided on 2026-12-05:
-  `Screen::resize` and the reconfigure in `Screen::draw` configure the surface outside an
-  error scope, so its error is not returned, and the alpha mode is `Opaque` whatever the
-  surface offers; returning the error changes `resize`'s signature.
-- **Unresolved**: the review's Low findings on 0.6.0, left for a use or a later version,
-  as the owner decided on 2026-12-05; measured on 2026-12-06 by a probe outside the
-  repository, in release builds, or read from the code:
-  - `write_vtm` given a path with no extension makes the directory of that name, writes
-    the datasets into it, and then fails with `Error::Io` creating the `.vtm` file over
-    the directory, leaving the datasets. A stem holding `<` and `&` writes and reads back.
-  - A `PolyData` point beyond `f32`'s range is drawn as nothing, its triangles dropped
-    without an error: a triangle reaching `1e39` drew none of its pixels.
+- **Done, last**: pre-1.0 fixes for `Screen::resize` and `write_vtm`, on 2026-12-06:
+  `Screen::resize` / `Screen::resize_async` and `Screen::draw` / `draw_async` now wrap
+  surface configuration in `scoped_async` and return `Result<(), Error>`, `Screen` selects
+  a supported alpha mode (`Opaque` preferred, else first offered or `Auto`), and
+  `write_vtm` refuses paths with no extension via `Error::PathName` before creating a
+  directory. T11 over `screen.rs` and `vtm.rs`: 42 mutants tested, none missed.
+- **Next**: cutting `1.0.0` (ADR for V5, version bump, public repo and crates.io publish).
+- **Unresolved**: one edge case measured on 2026-12-06: a `PolyData` point beyond `f32`'s
+  range is drawn as nothing, its triangles dropped without an error (a triangle reaching
+  `1e39` drew none of its pixels).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

@@ -23,6 +23,7 @@ lib viskit_io read::vti::tests::an_extent_from_0_gives_the_dimensions_and_no_dir
 lib viskit_io vti::tests::an_origin_or_spacing_not_finite_is_refused
 lib viskit_io vti::tests::the_extent_starts_at_0_and_an_empty_axis_is_0_to_minus_1
 lib viskit_io vtm::tests::a_file_name_not_in_utf8_is_refused
+lib viskit_io vtm::tests::a_path_with_no_extension_is_refused_without_creating_directory
 lib viskit_io vtm::tests::a_path_with_no_file_name_is_refused
 lib viskit_io vtp::tests::strips_are_written_before_polygons
 lib viskit_io vtu::tests::a_name_xml_does_not_allow_is_refused

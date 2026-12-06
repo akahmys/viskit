@@ -484,23 +484,29 @@ mod browser {
         }
         let app_ref = Rc::clone(app);
         wasm_bindgen_futures::spawn_local(async move {
-            while let Some((screen, scene)) = take_draw_work(&app_ref) {
-                let result = screen.draw_async(&scene).await;
+            while let Some((mut screen, scene, resize)) = take_draw_work(&app_ref) {
+                let result = match resize {
+                    Some((w, h)) => match screen.resize_async(w, h).await {
+                        Ok(()) => screen.draw_async(&scene).await,
+                        Err(err) => Err(err),
+                    },
+                    None => screen.draw_async(&scene).await,
+                };
                 finish_draw_step(&app_ref, screen, result);
             }
         });
     }
 
-    fn take_draw_work(app: &Rc<RefCell<WebApp>>) -> Option<(Screen, Scene)> {
+    type DrawWork = (Screen, Scene, Option<(u32, u32)>);
+
+    fn take_draw_work(app: &Rc<RefCell<WebApp>>) -> Option<DrawWork> {
         let mut state = app.borrow_mut();
         if state.failed || !state.dirty {
             state.drawing = false;
             return None;
         }
-        let mut screen = state.screen.take()?;
-        if let Some((width, height)) = state.pending_resize.take() {
-            screen.resize(width, height);
-        }
+        let screen = state.screen.take()?;
+        let resize = state.pending_resize.take();
         if state.slice_dirty || state.slice_actor.is_none() {
             match state.model.slice_actor() {
                 Ok(actor) => {
@@ -514,13 +520,13 @@ mod browser {
         match state.model.scene(slice) {
             Ok(scene) => {
                 state.dirty = false;
-                Some((screen, scene))
+                Some((screen, scene, resize))
             }
             Err(err) => fail_draw(&mut state, screen, &err),
         }
     }
 
-    fn fail_draw(state: &mut WebApp, screen: Screen, message: &str) -> Option<(Screen, Scene)> {
+    fn fail_draw(state: &mut WebApp, screen: Screen, message: &str) -> Option<DrawWork> {
         state.failed = true;
         state.drawing = false;
         state.status.set_text_content(Some(&format!("draw error: {message}")));

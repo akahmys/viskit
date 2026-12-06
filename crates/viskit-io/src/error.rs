@@ -37,8 +37,9 @@ pub enum Error {
     /// A dataset of a kind no VTK file holds, by the kind's name: a `SparseVolume`.
     #[error("a {0} is not written: no VTK file holds one")]
     NotWritten(&'static str),
-    /// A path had no file name, or one not in UTF-8, which no `.vtm` file can name.
-    #[error("the path {0:?} has no file name in UTF-8")]
+    /// A path had no file name in UTF-8 or no extension (so a `.vtm` file and its dataset
+    /// directory would share the same path).
+    #[error("the path {0:?} has no valid .vtm file name in UTF-8")]
     PathName(std::path::PathBuf),
     /// An array's byte count or the appended section's offset overflowed `u64`.
     #[error("an array of {0} values is too large to write")]

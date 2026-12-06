@@ -4,7 +4,7 @@
 #[cfg(test)]
 use std::sync::{Arc, Mutex};
 
-use crate::renderer::Gpu;
+use crate::renderer::{Gpu, scoped_async};
 use crate::{Error, Scene};
 
 /// A surface on a window or canvas to draw scenes onto (ADR-0027).
@@ -12,6 +12,7 @@ use crate::{Error, Scene};
 pub struct Screen {
     backend: Backend,
     format: wgpu::TextureFormat,
+    alpha_mode: wgpu::CompositeAlphaMode,
     config: Option<wgpu::SurfaceConfiguration>,
 }
 
@@ -44,13 +45,15 @@ impl Screen {
             .map_err(|e| Error::NoAdapter(e.to_string()))?;
         let capabilities = surface.get_capabilities(&adapter);
         let format = choose_format(&capabilities.formats)?;
+        let alpha_mode = choose_alpha_mode(&capabilities.alpha_modes);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
             .map_err(|e| Error::NoAdapter(e.to_string()))?;
         let gpu = Gpu::from_device_async(device, queue, format).await?;
-        let mut screen = Self { backend: Backend::Surface { surface, gpu }, format, config: None };
-        screen.resize(width, height);
+        let mut screen =
+            Self { backend: Backend::Surface { surface, gpu }, format, alpha_mode, config: None };
+        screen.resize_async(width, height).await?;
         Ok(screen)
     }
 
@@ -74,15 +77,33 @@ impl Screen {
         pollster::block_on(Self::new_async(target, width, height))
     }
 
+    /// Reconfigures the surface asynchronously for `width` by `height` physical pixels, for
+    /// WebAssembly and async callers (ADR-0028); a side of zero leaves it unconfigured until
+    /// the next non-zero resize, and a side above the device's `max_texture_dimension_2d` is
+    /// clamped to that limit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Gpu`] if wgpu reports an error while configuring the surface.
+    pub async fn resize_async(&mut self, width: u32, height: u32) -> Result<(), Error> {
+        let max = self.backend.max_texture_dimension_2d();
+        let config = surface_config(self.format, self.alpha_mode, width, height, max);
+        if let Some(config) = &config {
+            self.backend.configure_surface_async(config).await?;
+        }
+        self.config = config;
+        Ok(())
+    }
+
     /// Reconfigures the surface for `width` by `height` physical pixels; a side of zero
     /// leaves it unconfigured until the next non-zero resize, and a side above the device's
     /// `max_texture_dimension_2d` is clamped to that limit.
-    pub fn resize(&mut self, width: u32, height: u32) {
-        let max = self.backend.max_texture_dimension_2d();
-        self.config = surface_config(self.format, width, height, max);
-        if let Some(config) = &self.config {
-            self.backend.configure_surface(config);
-        }
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Gpu`] if wgpu reports an error while configuring the surface.
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), Error> {
+        pollster::block_on(self.resize_async(width, height))
     }
 
     /// Draws `scene` to the surface and presents it asynchronously, for WebAssembly and
@@ -101,7 +122,7 @@ impl Screen {
         let Some(config) = &self.config else {
             return Ok(());
         };
-        let Some(frame) = self.acquire(config)? else {
+        let Some(frame) = self.acquire(config).await? else {
             return Ok(());
         };
         self.backend.draw_and_present(scene, frame, config.width, config.height).await
@@ -123,13 +144,13 @@ impl Screen {
     }
 
     /// Acquires the next surface texture, reconfiguring once on `Lost` or `Outdated`.
-    fn acquire(&self, config: &wgpu::SurfaceConfiguration) -> Result<Option<Frame>, Error> {
+    async fn acquire(&self, config: &wgpu::SurfaceConfiguration) -> Result<Option<Frame>, Error> {
         match self.backend.next_frame() {
             AcquireOutcome::Frame(frame) => Ok(Some(frame)),
             AcquireOutcome::Skip => Ok(None),
             AcquireOutcome::Fail(msg) => Err(Error::Gpu(msg.into())),
             AcquireOutcome::Retry(_) => {
-                self.backend.configure_surface(config);
+                self.backend.configure_surface_async(config).await?;
                 match self.backend.next_frame() {
                     AcquireOutcome::Frame(frame) => Ok(Some(frame)),
                     AcquireOutcome::Skip => Ok(None),
@@ -168,14 +189,26 @@ impl Backend {
         }
     }
 
-    fn configure_surface(&self, config: &wgpu::SurfaceConfiguration) {
+    async fn configure_surface_async(
+        &self,
+        config: &wgpu::SurfaceConfiguration,
+    ) -> Result<(), Error> {
         match self {
-            Self::Surface { surface, gpu } => surface.configure(gpu.device(), config),
+            Self::Surface { surface, gpu } => {
+                scoped_async(gpu.device(), || {
+                    surface.configure(gpu.device(), config);
+                    Ok(())
+                })
+                .await
+            }
             #[cfg(test)]
             Self::Mock(mock) => {
-                if let Ok(mut m) = mock.lock() {
-                    m.configured.push((config.width, config.height));
+                let mut guard = mock.lock().map_err(|_| Error::Gpu("mock locked".into()))?;
+                if let Some(msg) = guard.configure_error.take() {
+                    return Err(Error::Gpu(msg.into()));
                 }
+                guard.configured.push((config.width, config.height));
+                Ok(())
             }
         }
     }
@@ -234,9 +267,20 @@ fn choose_format(formats: &[wgpu::TextureFormat]) -> Result<wgpu::TextureFormat,
         .ok_or_else(|| Error::NoFormat(formats.iter().map(|f| format!("{f:?}")).collect()))
 }
 
+/// `Opaque` when the surface offers it, otherwise the first offered mode, or `Auto` if
+/// `modes` is empty.
+fn choose_alpha_mode(modes: &[wgpu::CompositeAlphaMode]) -> wgpu::CompositeAlphaMode {
+    if modes.contains(&wgpu::CompositeAlphaMode::Opaque) {
+        wgpu::CompositeAlphaMode::Opaque
+    } else {
+        modes.first().copied().unwrap_or(wgpu::CompositeAlphaMode::Auto)
+    }
+}
+
 /// The surface configuration for `width` by `height` pixels, or `None` when a side is zero.
 fn surface_config(
     format: wgpu::TextureFormat,
+    alpha_mode: wgpu::CompositeAlphaMode,
     width: u32,
     height: u32,
     max: u32,
@@ -252,7 +296,7 @@ fn surface_config(
         height: height.min(max),
         present_mode: wgpu::PresentMode::Fifo,
         desired_maximum_frame_latency: 2,
-        alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+        alpha_mode,
         view_formats: Vec::new(),
     })
 }
@@ -295,6 +339,7 @@ mod tests {
     pub(super) struct MockSurface {
         pub(super) max_dim: u32,
         pub(super) outcomes: VecDeque<AcquireOutcome>,
+        pub(super) configure_error: Option<&'static str>,
         pub(super) configured: Vec<(u32, u32)>,
         pub(super) presented: Vec<(u32, u32)>,
     }
@@ -307,6 +352,7 @@ mod tests {
             Arc::new(Mutex::new(Self {
                 max_dim,
                 outcomes: outcomes.into_iter().collect(),
+                configure_error: None,
                 configured: Vec::new(),
                 presented: Vec::new(),
             }))
@@ -323,9 +369,10 @@ mod tests {
             let mut screen = Self {
                 backend: Backend::Mock(mock),
                 format: wgpu::TextureFormat::Bgra8Unorm,
+                alpha_mode: wgpu::CompositeAlphaMode::Opaque,
                 config: None,
             };
-            screen.resize(width, height);
+            screen.resize(width, height).expect("mock resize");
             screen
         }
     }
@@ -350,13 +397,17 @@ mod tests {
             assert_eq!(guard.outcomes.len(), 1);
         }
 
-        screen.resize(800, 600);
+        screen.resize(800, 600)?;
         assert_eq!(mock.lock().expect("lock").configured, vec![(800, 600)]);
 
-        screen.resize(5000, 6000);
+        screen.resize(5000, 6000)?;
         assert_eq!(mock.lock().expect("lock").configured, vec![(800, 600), (4096, 4096)]);
 
-        screen.resize(0, 600);
+        mock.lock().expect("lock").configure_error = Some("configure failed");
+        assert_eq!(screen.resize(1024, 768), Err(Error::Gpu("configure failed".into())));
+        assert_eq!(mock.lock().expect("lock").configured, vec![(800, 600), (4096, 4096)]);
+
+        screen.resize(0, 600)?;
         screen.draw(&scene)?;
         {
             let guard = mock.lock().expect("lock");
@@ -423,11 +474,20 @@ mod tests {
         let scene = empty_scene();
         let mock = MockSurface::new(
             4096,
-            [AcquireOutcome::Frame(Frame::Mock), AcquireOutcome::Fail("surface validation error")],
+            [
+                AcquireOutcome::Frame(Frame::Mock),
+                AcquireOutcome::Retry("surface lost"),
+                AcquireOutcome::Fail("surface validation error"),
+            ],
         );
         let screen = Screen::mock(Arc::clone(&mock), 800, 600);
         pollster::block_on(screen.draw_async(&scene))?;
         assert_eq!(mock.lock().expect("lock").presented, vec![(800, 600)]);
+        mock.lock().expect("lock").configure_error = Some("reconfigure failed");
+        assert_eq!(
+            pollster::block_on(screen.draw_async(&scene)),
+            Err(Error::Gpu("reconfigure failed".into()))
+        );
         assert_eq!(
             pollster::block_on(screen.draw_async(&scene)),
             Err(Error::Gpu("surface validation error".into()))
@@ -456,12 +516,21 @@ mod tests {
     }
 
     #[test]
+    fn choose_alpha_mode_prefers_opaque_then_first_then_auto() {
+        use wgpu::CompositeAlphaMode::{Auto, Inherit, Opaque, PreMultiplied};
+        assert_eq!(choose_alpha_mode(&[PreMultiplied, Opaque]), Opaque);
+        assert_eq!(choose_alpha_mode(&[PreMultiplied, Inherit]), PreMultiplied);
+        assert_eq!(choose_alpha_mode(&[]), Auto);
+    }
+
+    #[test]
     fn surface_config_leaves_zero_sides_unconfigured_and_clamps_to_max() {
         let f = wgpu::TextureFormat::Bgra8Unorm;
-        assert!(surface_config(f, 0, 100, 4096).is_none());
-        assert!(surface_config(f, 100, 0, 4096).is_none());
-        assert!(surface_config(f, 100, 100, 0).is_none());
-        let config = surface_config(f, 800, 600, 4096).expect("non-zero config");
+        let alpha = wgpu::CompositeAlphaMode::PreMultiplied;
+        assert!(surface_config(f, alpha, 0, 100, 4096).is_none());
+        assert!(surface_config(f, alpha, 100, 0, 4096).is_none());
+        assert!(surface_config(f, alpha, 100, 100, 0).is_none());
+        let config = surface_config(f, alpha, 800, 600, 4096).expect("non-zero config");
         assert_eq!(
             (
                 config.format,
@@ -471,16 +540,9 @@ mod tests {
                 config.present_mode,
                 config.alpha_mode,
             ),
-            (
-                f,
-                wgpu::SurfaceColorSpace::Auto,
-                800,
-                600,
-                wgpu::PresentMode::Fifo,
-                wgpu::CompositeAlphaMode::Opaque,
-            )
+            (f, wgpu::SurfaceColorSpace::Auto, 800, 600, wgpu::PresentMode::Fifo, alpha,)
         );
-        let clamped = surface_config(f, 5000, 6000, 4096).expect("clamped config");
+        let clamped = surface_config(f, alpha, 5000, 6000, 4096).expect("clamped config");
         assert_eq!((clamped.width, clamped.height), (4096, 4096));
     }
 
