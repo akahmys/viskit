@@ -1,6 +1,6 @@
 # viskit-pipeline
 
-Cached, pull-based DAG execution over `viskit-filters` (ARCHITECTURE.md §7, ADR-0035).
+Cached, pull-based DAG execution over `viskit-filters` (viskit's ARCHITECTURE.md §7).
 
 Nodes live in a `slotmap` arena addressed by [`NodeId`] with compile-time typed handles
 ([`Node`]). [`Pipeline::update`] and [`Pipeline::update_all`] recompute only stale nodes

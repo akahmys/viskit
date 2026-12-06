@@ -21,7 +21,8 @@ impl Screen {
     ///
     /// Requests an adapter compatible with the surface from wgpu's default and environment
     /// settings (`WGPU_BACKEND` among them). A side of zero leaves the surface unconfigured
-    /// until [`Screen::resize`].
+    /// until [`Screen::resize`]; a side above the device's `max_texture_dimension_2d` is
+    /// clamped to that limit.
     ///
     /// # Errors
     ///
@@ -57,7 +58,8 @@ impl Screen {
     /// adapter compatible with the surface from wgpu's default and environment settings
     /// (`WGPU_BACKEND` among them).
     ///
-    /// A side of zero leaves the surface unconfigured until [`Screen::resize`].
+    /// A side of zero leaves the surface unconfigured until [`Screen::resize`]; a side above
+    /// the device's `max_texture_dimension_2d` is clamped to that limit.
     ///
     /// # Errors
     ///
@@ -73,7 +75,8 @@ impl Screen {
     }
 
     /// Reconfigures the surface for `width` by `height` physical pixels; a side of zero
-    /// leaves it unconfigured until the next non-zero resize.
+    /// leaves it unconfigured until the next non-zero resize, and a side above the device's
+    /// `max_texture_dimension_2d` is clamped to that limit.
     pub fn resize(&mut self, width: u32, height: u32) {
         let max = self.backend.max_texture_dimension_2d();
         self.config = surface_config(self.format, width, height, max);

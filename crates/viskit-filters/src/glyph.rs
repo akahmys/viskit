@@ -27,7 +27,7 @@ pub enum VectorSource {
 /// How [`Glyph`] scales its template `PolyData` at each point.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScaleMode {
-    /// Scales uniformly by `scale_factor`.
+    /// Scales uniformly by `scale_factor` (a factor `<= 0` places no glyph).
     Off,
     /// Multiplies `scale_factor` by a single-component `Point` scalar array (`<= 0` skipped).
     Scalar(ScalarSource),

@@ -16,15 +16,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: low-priority `viskit-io` and `viskit-render` cleanup refactoring
-  (PLANNING.md §7), on 2026-12-06, no test changed: eliminated the double match and dead
-  arms in `vtm.rs` and `read/vtm.rs`, replaced `File::cells`'s `format!` calls with static
-  literals in `file.rs`, collapsed `Gpu::draw_bytes` to a single command encoder and
-  `queue.submit()` via `draw_to_view_async` (removing `draw_to_view`), and replaced
-  `Actor::new`'s full point-array copy with zero-allocation `point_at` in `scene.rs`.
-  T11 over all 6 changed files: 0 missed (117 in `vtm.rs`/`read/vtm.rs`/`file.rs`/`scene.rs`
-  + `renderer.rs` first pass, 0 missed in the first four; 72 in `renderer.rs`/`screen.rs`,
-  none missed).
+- **Done, last**: crates.io publication preparation, on 2026-12-06: added `keywords` and
+  `categories` to all six `crates/*/Cargo.toml` manifests (TESTING.md V8), updated yanked
+  `pin-project-lite` (`0.2.17` to `0.2.19`) in `Cargo.lock`, polished `README.md`,
+  `crates/viskit-render/README.md` and `crates/viskit-pipeline/README.md`, completed the
+  three pending rustdoc notes (`ScaleMode::Off`, `Screen::new`/`new_async`/`resize`,
+  `Error::TooLarge`), and verified `cargo doc --workspace --no-deps --all-features`
+  (`-D warnings`) and `cargo publish --workspace --dry-run` across all six crates.
 - **Next**: preparing viskit to be published.
 - **Unresolved**: for 0.7 (ADR-0027, amended), as the owner decided on 2026-12-05:
   `Screen::resize` and the reconfigure in `Screen::draw` configure the surface outside an
@@ -38,9 +36,6 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
     the directory, leaving the datasets. A stem holding `<` and `&` writes and reads back.
   - A `PolyData` point beyond `f32`'s range is drawn as nothing, its triangles dropped
     without an error: a triangle reaching `1e39` drew none of its pixels.
-  - Rustdoc: `ScaleMode::Off` does not say that a `scale_factor` not above 0 or not finite
-    places no glyph; `Screen::new` and `resize` do not say that a side is cut to the
-    device's largest texture; `Error::TooLarge`'s says less than its writers' rustdoc.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

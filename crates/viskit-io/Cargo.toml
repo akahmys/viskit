@@ -7,6 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+keywords = ["vtk", "vtu", "vtp", "vti", "vtm"]
+categories = ["science", "visualization", "encoding", "parser-implementations"]
 # The package holds its sources, README and licences, never its tests (TESTING.md V8).
 include = ["src/**", "README.md", "LICENSE-APACHE", "LICENSE-MIT"]
 

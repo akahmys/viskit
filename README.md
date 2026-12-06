@@ -3,12 +3,11 @@
 Scientific data in pure Rust, in the style of VTK: grids and meshes with named arrays,
 filters as pure functions, VTK's file formats at the boundary, and drawing with WebGPU.
 
-`viskit-core`, `viskit-io`, `viskit-brodo`, `viskit-filters` and `viskit-render` are
-built in part, and `viskit-pipeline` is built: the data model, VTK XML reading and writing,
-brodo grid conversions, parallel filters, WebGPU drawing and cached filter pipelines.
-[ARCHITECTURE.md](ARCHITECTURE.md) is the map of the whole structure;
-[ROADMAP.md](ROADMAP.md) says which part is built next and what use starts each of the
-rest.
+Six workspace crates cover the core stack: `viskit-core` (data model), `viskit-io` (VTK
+XML reading and writing), `viskit-brodo` (brodo sparse grid conversions), `viskit-filters`
+(deterministic parallel filters), `viskit-render` (WebGPU drawing) and `viskit-pipeline`
+(cached filter pipelines). [ARCHITECTURE.md](ARCHITECTURE.md) is the map of the whole
+structure; [ROADMAP.md](ROADMAP.md) tracks what is built and what may follow.
 
 ## How it is written
 
