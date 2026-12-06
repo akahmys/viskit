@@ -232,6 +232,33 @@ fn nan_corners_skip_only_affected_voxels() {
 }
 
 #[test]
+fn infinite_corners_skip_only_affected_voxels() {
+    // The second voxel has an infinite corner on an edge with -1, at either end of it, (2, 0, 0)
+    // or (2, 1, 0): the voxel goes, and the first's one triangle, cut near (0, 0, 0), stays.
+    for (corner, [at, minus]) in [f64::INFINITY, f64::NEG_INFINITY]
+        .into_iter()
+        .flat_map(|corner| [(corner, [2, 5]), (corner, [5, 2])])
+    {
+        let mut vals = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+        vals[at] = corner;
+        vals[minus] = -1.0;
+        let mut pd = Attributes::new();
+        let si = pd.push(Array::new("s", 1, DataArray::F64(Arc::from(vals))).expect("s"));
+        pd.set_active(Attribute::Scalars, si).expect("active");
+        let img = ImageData::new([3, 2, 2], [0.0; 3], [1.0; 3])
+            .expect("i")
+            .with_point_data(pd)
+            .expect("pd");
+        let poly = Contour::value(ScalarSource::Active(Association::Point), 0.0)
+            .expect("c")
+            .execute(&img)
+            .expect("r");
+        assert!(points_f64(&poly).into_iter().flatten().all(f64::is_finite), "{corner} at {at}");
+        assert_eq!((poly.n_points(), poly.n_cells()), (3, 1), "{corner} at {at}");
+    }
+}
+
+#[test]
 fn negative_spacing_multiple_isos_and_empty_output_preserve_schema() {
     let mut pd = Attributes::new();
     let si = pd.push(

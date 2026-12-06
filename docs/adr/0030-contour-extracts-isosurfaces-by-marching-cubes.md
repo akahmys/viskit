@@ -1,6 +1,6 @@
 # ADR-0030: `Contour` extracts triangle isosurfaces from `ImageData` by Marching Cubes
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-22
 
 ## Context
@@ -86,3 +86,20 @@ and `viskit-io::write_vtp`. [ARCHITECTURE.md](../../ARCHITECTURE.md) §6 and
 [PROVENANCE.md](../../PROVENANCE.md) record the design and references (`MC-LC`, `MC-MON`,
 `VTK-MC`). Gradient-normal generation and `UnstructuredGrid` contouring remain deferred
 until a use calls for them.
+
+## Amendment (2026-12-06)
+
+1. **Non-finite corners.** A voxel with an infinite corner made `Contour` emit non-finite
+   points: on an edge from `+inf` to `-1`, the crossing's `t` was `inf / inf`, so `NaN`,
+   as measured on 2026-12-06. Point 3's skip was widened from a `NaN` corner to any
+   non-finite corner, as the other filters skip them, so that no non-finite point is
+   emitted, as point 3 promised.
+2. **Negative spacing.** Measured on 2026-12-06 with VTK 9.7.2 on a sphere's signed
+   distance on a 12³ grid: the signed volume of `vtkMarchingCubes`' and
+   `vtkContourFilter`'s surface changed sign with the spacing of one axis negated, and
+   came back with two, as the Context's "in index space" said. `Contour` gave the same
+   signs on the four spacings `(1, 1, 1)`, `(-1, 1, 1)`, `(-1, -1, 1)` and `(1, 1, -1)`, so
+   its winding under negative spacing was kept, not corrected as `Clip`'s is (ADR-0032).
+   `oracle_contour_and_slice_wind_as_vtk_on_negative_spacing` holds it to VTK's.
+
+The owner accepted this amendment on 2026-12-06.

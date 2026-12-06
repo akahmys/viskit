@@ -232,7 +232,7 @@ pub trait Filter<Input>: Send + Sync + 'static {
   `Contour::values` (refusing empty or non-finite iso lists) derive all 256 cube cases
   without external tables using Lorensen–Cline cube topology, Montani implicit face
   disambiguation and interior-diagonal ear clipping (`-∇f` winding), merge vertices by
-  exact corner or edge keys, skip voxels with `NaN` corners, drop degenerate triangles and
+  exact corner or edge keys, skip voxels with a non-finite corner, drop degenerate triangles and
   unreferenced vertices, linearly interpolate all `point_data` arrays (rounding integers
   half away from zero), copy `cell_data` from source voxels, preserve all active roles,
   share `field_data`, and compute slices and vertices deterministically in parallel with

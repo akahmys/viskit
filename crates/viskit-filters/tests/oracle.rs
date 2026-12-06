@@ -641,6 +641,122 @@ fn oracle_contour_matches_vtk_sphere_and_noise() {
     check_contour_attr_oracle(&dir);
 }
 
+/// For each `.vti` named, the sign of `vtkContourFilter`'s surface's signed volume at 0 and of
+/// the mean of `vtkCutter`'s triangles' normals along the plane's normal, as `vol slice`.
+const VTK_WINDING_SCRIPT: &str = r#"
+import sys, vtk, numpy as np
+from vtk.util import numpy_support
+ox, oy, oz, nx, ny, nz = (float(v) for v in sys.argv[1:7])
+def triangles(poly):
+    tf = vtk.vtkTriangleFilter(); tf.SetInputData(poly); tf.Update()
+    out = tf.GetOutput()
+    p = numpy_support.vtk_to_numpy(out.GetPoints().GetData()).astype(float)
+    c = numpy_support.vtk_to_numpy(out.GetPolys().GetConnectivityArray()).reshape(-1, 3)
+    return p[c[:, 0]], p[c[:, 1]], p[c[:, 2]]
+for in_p in sys.argv[7:]:
+    r = vtk.vtkXMLImageDataReader(); r.SetFileName(in_p); r.Update()
+    cf = vtk.vtkContourFilter(); cf.SetInputData(r.GetOutput()); cf.SetValue(0, 0.0)
+    cf.ComputeNormalsOff(); cf.Update()
+    a, b, c = triangles(cf.GetOutput())
+    vol = np.sum(np.einsum("ij,ij->i", a, np.cross(b, c))) / 6
+    pl = vtk.vtkPlane(); pl.SetOrigin(ox, oy, oz); pl.SetNormal(nx, ny, nz)
+    cut = vtk.vtkCutter(); cut.SetInputData(r.GetOutput()); cut.SetCutFunction(pl); cut.Update()
+    a, b, c = triangles(cut.GetOutput())
+    along = np.mean(np.sign(np.cross(b - a, c - a) @ np.array([nx, ny, nz])))
+    print(int(np.sign(vol)), int(np.sign(along)))
+"#;
+
+/// A sphere's signed distance on a 12³ grid of `spacing`, centred on the origin.
+fn winding_sphere(spacing: [f64; 3]) -> ImageData {
+    let n = 12_usize;
+    let centre = 5.5;
+    let mut values = Vec::with_capacity(n * n * n);
+    for k in 0..n {
+        for j in 0..n {
+            for i in 0..n {
+                let w = [
+                    (i as f64 - centre) * spacing[0],
+                    (j as f64 - centre) * spacing[1],
+                    (k as f64 - centre) * spacing[2],
+                ];
+                values.push((w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt() - 4.0);
+            }
+        }
+    }
+    let origin = spacing.map(|s| -centre * s);
+    ImageData::new([n; 3], origin, spacing)
+        .expect("image")
+        .with_point_data(build_attrs(n * n * n, "p", &values))
+        .expect("pd")
+}
+
+/// The sign of a surface's signed volume, and of the mean of its triangles' normals along `normal`.
+fn winding(contour: &PolyData, slice: &PolyData, normal: [f64; 3]) -> (i32, i32) {
+    let sign = |v: f64| {
+        if v > 0.0 {
+            1
+        } else if v < 0.0 {
+            -1
+        } else {
+            0
+        }
+    };
+    let tris = |poly: &PolyData| -> Vec<[[f64; 3]; 3]> {
+        let DataArray::F64(flat) = poly.points().data() else { panic!("F64 points") };
+        let p = flat.as_chunks::<3>().0;
+        poly.polys()
+            .iter()
+            .map(|t| [0, 1, 2].map(|k| p[usize::try_from(t[k]).expect("index")]))
+            .collect()
+    };
+    let cross = |a: [f64; 3], b: [f64; 3]| {
+        [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    };
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let vol: f64 = tris(contour).iter().map(|[a, b, c]| dot(*a, cross(*b, *c))).sum();
+    let along: f64 = tris(slice)
+        .iter()
+        .map(|[a, b, c]| f64::from(sign(dot(cross(sub(*b, *a), sub(*c, *a)), normal))))
+        .sum();
+    (sign(vol), sign(along))
+}
+
+#[test]
+#[ignore = "needs VTK's Python"]
+fn oracle_contour_and_slice_wind_as_vtk_on_negative_spacing() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("oracle_winding");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let (origin, normal) = ([0.3, 0.2, 0.1], [0.3, 0.5, 0.8]);
+    let plane = Plane::from_origin_normal(origin, normal).expect("plane");
+    let spacings = [[1.0, 1.0, 1.0], [-1.0, 1.0, 1.0], [-1.0, -1.0, 1.0], [1.0, 1.0, -1.0]];
+    let mut args: Vec<String> = vec!["-I".into(), "-c".into(), VTK_WINDING_SCRIPT.into()];
+    args.extend(origin.into_iter().chain(plane.normal()).map(|v| format!("{v:.17e}")));
+    let mut ours = Vec::new();
+    for (k, spacing) in spacings.into_iter().enumerate() {
+        let img = winding_sphere(spacing);
+        let in_p = dir.join(format!("sphere_{k}.vti"));
+        write_vti(&img, &WriteOptions::default(), File::create(&in_p).expect("c")).expect("w");
+        args.push(in_p.to_str().expect("u").to_owned());
+        let contour = Contour::value(ScalarSource::Active(Association::Point), 0.0)
+            .expect("c")
+            .execute(&img)
+            .expect("contour");
+        let slice = Slice::plane(plane).execute(&img).expect("slice");
+        let (vol, along) = winding(&contour, &slice, plane.normal());
+        assert!(vol != 0 && along != 0, "{spacing:?}: nothing to compare");
+        ours.push(format!("{vol} {along}"));
+    }
+    let run =
+        Command::new(root().join("out/vtk-venv/bin/python")).args(&args).output().expect("vtk");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let vtk: Vec<String> =
+        String::from_utf8_lossy(&run.stdout).lines().map(str::to_owned).collect();
+    assert_eq!(ours, vtk, "the winding on spacings {spacings:?}");
+    // One axis reversed reverses the winding, as in VTK; two restore it.
+    assert_eq!(ours, ["-1 -1", "1 1", "-1 -1", "1 1"]);
+}
+
 const VTK_SLICE_COMPARE_SCRIPT: &str = r#"
 import sys, vtk, numpy as np
 from vtk.util import numpy_support

@@ -51,6 +51,10 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   roots to at least 0, on 2026-12-06, as WGSL's `clamp` with its low above its high gives
   either bound as the backend chooses; that the end is ever negative was not shown, so no
   test fails without it.
+- **Done, last**: `Contour` skips a voxel with any non-finite corner, where an infinite one
+  gave `NaN` points, and its and `Slice`'s winding under negative spacing is held to VTK
+  9.7.2's, which it was found to match (ADR-0030 and ADR-0031, amended), on 2026-12-06. Its
+  138 mutants in `contour.rs`: 127 caught, 11 unviable.
 - **Next**: the rest of 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit
   to be published.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose

@@ -1,6 +1,6 @@
 # ADR-0031: `Slice` cuts `ImageData`, `UnstructuredGrid` and `PolyData` by oriented planes
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-22
 
 ## Context
@@ -85,3 +85,12 @@ The owner accepted all six design points on 2026-11-22:
 output feeds `viskit-render::Actor::new` and whose `PolyData` output feeds
 `viskit-io::write_vtp`. [ARCHITECTURE.md](../../ARCHITECTURE.md) §6 and
 [PROVENANCE.md](../../PROVENANCE.md) record the design and `VTK-CUT`.
+
+## Amendment (2026-12-06)
+
+Measured on 2026-12-06 with VTK 9.7.2: `vtkCutter`'s triangles cut from an `ImageData`
+faced along the plane's normal or against it as the number of axes of negative spacing was
+odd or even, and `Slice` gave the same on the four spacings ADR-0030's amendment lists. Its
+winding under negative spacing was kept, as VTK's, and
+`oracle_contour_and_slice_wind_as_vtk_on_negative_spacing` holds it. The owner accepted
+this amendment on 2026-12-06.

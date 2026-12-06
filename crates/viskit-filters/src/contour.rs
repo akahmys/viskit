@@ -194,7 +194,7 @@ fn read_cube_scalars(
     for (c, slot) in cv.iter_mut().enumerate() {
         let pt = cube_corner_point(base, nx, stride_xy, c);
         let v = scalar_as_f64(scalars, pt);
-        if v.is_nan() {
+        if !v.is_finite() {
             return None;
         }
         *slot = v;
