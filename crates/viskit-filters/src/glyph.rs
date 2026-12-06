@@ -173,21 +173,27 @@ fn resolve_glyph_arrays<'a>(
     Ok((scalar, vector))
 }
 
+/// The shortest-arc rotation taking +X to the unit vector `dir`: `I + K + K² / (1 + c)`, `K`
+/// the cross-product matrix of `X × dir` and `c = dir[0]`. Toward -X, `1 / (1 + c)` is
+/// `(1 - c) / (dir[1]² + dir[2]²)`, which overflows as the squares underflow; there the terms
+/// are `u² (1 - c)`, `u w (1 - c)` and `w² (1 - c)`, `(u, w)` the unit vector along
+/// `(dir[1], dir[2])`, found by scaling by the larger before squaring.
 fn rotation_from_x(dir: [f64; 3]) -> [[f64; 3]; 3] {
-    let n2 = dir[1] * dir[1] + dir[2] * dir[2];
-    let inv = if dir[0].is_sign_negative() {
-        if n2 == 0.0 {
+    let [c, y, z] = dir;
+    let [yy, yz, zz] = if c.is_sign_negative() {
+        let larger = y.abs().max(z.abs());
+        if larger == 0.0 {
             return [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]];
         }
-        (1.0 - dir[0]) / n2
+        let [a, b] = [y / larger, z / larger];
+        let r = (a * a + b * b).sqrt();
+        let [u, w] = [a / r, b / r];
+        [u * u * (1.0 - c), u * w * (1.0 - c), w * w * (1.0 - c)]
     } else {
-        1.0 / (1.0 + dir[0])
+        let inv = 1.0 / (1.0 + c);
+        [y * y * inv, y * z * inv, z * z * inv]
     };
-    [
-        [dir[0], -dir[1], -dir[2]],
-        [dir[1], 1.0 - dir[1] * dir[1] * inv, -dir[1] * dir[2] * inv],
-        [dir[2], -dir[1] * dir[2] * inv, 1.0 - dir[2] * dir[2] * inv],
-    ]
+    [[c, -y, -z], [y, 1.0 - yy, -yz], [z, -yz, 1.0 - zz]]
 }
 
 fn build_instance(
@@ -209,16 +215,19 @@ fn build_instance(
                 scalar_as_f64(vdata, base + 1),
                 scalar_as_f64(vdata, base + 2),
             ];
-            let mag = (vx * vx + vy * vy + vz * vz).sqrt();
-            if !mag.is_finite() {
+            if !(vx.is_finite() && vy.is_finite() && vz.is_finite()) {
                 return None;
             }
-            let r = if mag > 0.0 {
-                rotation_from_x([vx / mag, vy / mag, vz / mag])
+            // Scaled by its largest component first, so that no square overflows or
+            // underflows; the length itself may still overflow, and is then judged as a scale.
+            let larger = vx.abs().max(vy.abs()).max(vz.abs());
+            if larger > 0.0 {
+                let [a, b, c] = [vx / larger, vy / larger, vz / larger];
+                let r = (a * a + b * b + c * c).sqrt();
+                (rotation_from_x([a / r, b / r, c / r]), larger * r)
             } else {
-                IDENTITY_ROT
-            };
-            (r, mag)
+                (IDENTITY_ROT, 0.0)
+            }
         }
         None => (IDENTITY_ROT, 0.0),
     };
@@ -282,12 +291,15 @@ fn replicate_cell_bucket(
         }
     });
     let mut conn = vec![0_i64; n_inst * conn_per];
-    conn.par_chunks_exact_mut(conn_per).enumerate().for_each(|(inst, dst)| {
-        let pt_off = i64::try_from(inst * src_n_pts).unwrap_or(i64::MAX);
-        for (k, slot) in dst.iter_mut().enumerate() {
-            *slot = src_conn[k] + pt_off;
-        }
-    });
+    // Cells of no point have no connectivity to copy, and chunks of none cannot be made.
+    if conn_per > 0 {
+        conn.par_chunks_exact_mut(conn_per).enumerate().for_each(|(inst, dst)| {
+            let pt_off = i64::try_from(inst * src_n_pts).unwrap_or(i64::MAX);
+            for (k, slot) in dst.iter_mut().enumerate() {
+                *slot = src_conn[k] + pt_off;
+            }
+        });
+    }
     Ok(CellArray::new(Arc::from(offsets), Arc::from(conn))?)
 }
 
@@ -405,6 +417,28 @@ mod tests {
         }
         let near = rotation_from_x([1.0 / (1.0 + 1e-12_f64).sqrt(), 1e-6, 0.0]);
         assert!((near[1][1] - 1.0).abs() < 1e-10 && (near[2][2] - 1.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn rotation_toward_minus_x_stays_orthonormal_as_its_yz_part_vanishes() {
+        // The yz part normal, subnormal once squared, subnormal itself, and zero.
+        for yz in [1e-3_f64, 1e-100, 1e-154, 1e-160, 1e-310, 0.0] {
+            for [y, z] in [[yz, 0.0], [0.0, -yz], [yz, yz]] {
+                let d = [-(1.0 - y * y - z * z).sqrt(), y, z];
+                let r = rotation_from_x(d);
+                assert!(r.iter().flatten().all(|v| v.is_finite()), "{d:?}: {r:?}");
+                for c in 0..3 {
+                    assert!((r[c][0] - d[c]).abs() < 1e-12, "{d:?}: {r:?}");
+                }
+                for i in 0..3 {
+                    for j in 0..3 {
+                        let dot: f64 = (0..3).map(|k| r[k][i] * r[k][j]).sum();
+                        let want = if i == j { 1.0 } else { 0.0 };
+                        assert!((dot - want).abs() < 1e-12, "{d:?}: {r:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

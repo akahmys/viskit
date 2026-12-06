@@ -38,6 +38,12 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
 - **Done, last**: the first fix of 0.6.1, on 2026-12-06: `ImageData::new` gives no point
   when a dimension is 0, whatever the order, as it refused `[usize::MAX, 2, 0]` and took
   `[0, usize::MAX, 2]`; its 18 mutants in `image.rs`: 15 caught, 3 unviable.
+- **Done, last**: `Glyph`'s fixes of 0.6.1, on 2026-12-06: a source cell of no point is
+  copied for each instance, as `vtkGlyph3D` 9.7.2 copies it, where it panicked; the
+  rotation toward -X stays finite as its yz part's squares underflow, where
+  `[-1, 1e-154, 0]` gave `NaN`; and a vector is scaled by its largest component before
+  its length is taken, so that `[1e200, 0, 0]` is placed and `[0, 1e-200, 0]` faces +Y.
+  Its 184 mutants in `glyph.rs`: 171 caught, 13 unviable.
 - **Next**: the rest of 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit
   to be published.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose

@@ -279,6 +279,102 @@ fn skips_non_finite_zero_and_negative_scales_and_keeps_zero_vector_identity() {
     assert_eq!(mag_out.n_cells(), 3);
 }
 
+/// One point at the origin carrying `vector` as its active vectors.
+fn one_vector(vector: [f64; 3]) -> PolyData {
+    let mut pd = Attributes::new();
+    let vi = pd.push(Array::new("v", 3, DataArray::F64(Arc::from(vector))).expect("v"));
+    pd.set_active(Attribute::Vectors, vi).expect("v");
+    PolyData::new(
+        Points::new(DataArray::F64(Arc::from([0.0; 3]))).expect("p"),
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::empty(),
+    )
+    .expect("pd")
+    .with_point_data(pd)
+    .expect("d")
+}
+
+#[test]
+fn vectors_near_minus_x_or_of_extreme_length_orient_and_scale_exactly() {
+    // The tip of `arrow_tip_source`, at +X, is placed along each vector's direction.
+    for (vector, want) in [
+        ([-1.0, 1e-154, 0.0], [-1.0, 1e-154, 0.0]),
+        ([-1.0, 0.0, -1e-160], [-1.0, 0.0, -1e-160]),
+        ([1e200, 0.0, 0.0], [1.0, 0.0, 0.0]),
+        ([0.0, 1e200, 0.0], [0.0, 1.0, 0.0]),
+        ([-1e200, 0.0, 1e200], [-0.5_f64.sqrt(), 0.0, 0.5_f64.sqrt()]),
+        ([0.0, 1e-200, 0.0], [0.0, 1.0, 0.0]),
+        ([0.0, 0.0, -1e-310], [0.0, 0.0, -1.0]),
+    ] {
+        let out = Glyph::new(arrow_tip_source())
+            .orient(Some(VectorSource::ActiveVectors))
+            .execute(&one_vector(vector))
+            .expect("glyph");
+        let points = points_as_f64(out.points());
+        assert!(points.iter().flatten().all(|c| c.is_finite()), "{vector:?}: {points:?}");
+        assert_eq!(out.n_cells(), 1, "{vector:?}");
+        for axis in 0..3 {
+            assert!((points[0][axis] - want[axis]).abs() < TOL, "{vector:?}: {:?}", points[0]);
+        }
+    }
+    // The vector's length scales it, though its squares overflow or underflow.
+    for (vector, factor, want) in [
+        ([0.0, 1e-200, 0.0], 1e200, [0.0, 1.0, 0.0]),
+        ([3e200, 4e200, 0.0], 1e-200, [3.0, 4.0, 0.0]),
+    ] {
+        let out = Glyph::new(arrow_tip_source())
+            .orient(Some(VectorSource::ActiveVectors))
+            .scale_mode(ScaleMode::VectorMagnitude)
+            .scale_factor(factor)
+            .expect("factor")
+            .execute(&one_vector(vector))
+            .expect("glyph");
+        let tip = points_as_f64(out.points())[0];
+        for axis in 0..3 {
+            assert!((tip[axis] - want[axis]).abs() < 1e-9, "{vector:?}: {tip:?}");
+        }
+    }
+}
+
+/// A source of `n_points` points at the origin whose every bucket holds one cell of no point.
+fn empty_cell_source(n_points: usize) -> PolyData {
+    let empty = || CellArray::new(Arc::from([0, 0]), Arc::from([])).expect("cell");
+    PolyData::new(
+        Points::new(DataArray::F64(Arc::from(vec![0.0; 3 * n_points]))).expect("p"),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+    )
+    .expect("pd")
+}
+
+#[test]
+fn cells_of_no_point_are_replicated_for_each_instance() {
+    let input = one_vector([1.0, 0.0, 0.0]);
+    let two = PolyData::new(
+        Points::new(DataArray::F64(Arc::from([0.0, 0.0, 0.0, 1.0, 0.0, 0.0]))).expect("p"),
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::empty(),
+        CellArray::empty(),
+    )
+    .expect("pd");
+    for n_points in [1] {
+        for (name, dataset) in [("one point", &input), ("two points", &two)] {
+            let out = Glyph::new(empty_cell_source(n_points)).execute(dataset).expect("glyph");
+            let n_inst = dataset.n_points();
+            assert_eq!(out.n_points(), n_inst * n_points, "{name}, {n_points}");
+            for bucket in [out.verts(), out.lines(), out.polys(), out.strips()] {
+                assert_eq!(bucket.len(), n_inst, "{name}, {n_points}");
+                assert!(bucket.connectivity().is_empty(), "{name}, {n_points}");
+            }
+        }
+    }
+}
+
 #[test]
 fn replicates_all_ten_point_data_types_roles_and_field_data() {
     let big = 9_007_199_254_740_992_i64 + 2048;
