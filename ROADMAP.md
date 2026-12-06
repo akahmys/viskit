@@ -55,8 +55,14 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   gave `NaN` points, and its and `Slice`'s winding under negative spacing is held to VTK
   9.7.2's, which it was found to match (ADR-0030 and ADR-0031, amended), on 2026-12-06. Its
   138 mutants in `contour.rs`: 127 caught, 11 unviable.
-- **Next**: the rest of 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit
-  to be published.
+- **Done, last**: the readers' fixes of 0.6.1 (ADR-0013, amended), on 2026-12-06: refused,
+  an uncompressed base64 block decoding short of its header, a point or cell array whose
+  `NumberOfTuples` is not the piece's, a cell array of more than one component, and a
+  `.vtm`'s dataset reached outside its directory through a link; and counted before they
+  are made, the `Int32` indices widened and the cell types, where a read had allocated
+  1.48 times its least limit. Mutants of the four files: 109, 89 caught, 20 unviable.
+- **Next**: closing 0.6.1 (its closing checks, CHANGELOG.md, the version), then preparing
+  viskit to be published.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

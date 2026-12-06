@@ -120,7 +120,18 @@ pub(crate) fn array(
     let element = tree::value_of(node, "type", &TYPES)?;
     let name = node.attribute("Name").unwrap_or_default();
     let components: usize = tree::number_or(node, "NumberOfComponents", Some(1))?;
-    let tuples: usize = tree::number_or(node, "NumberOfTuples", tuples)?;
+    let stated: Option<usize> = node
+        .attribute("NumberOfTuples")
+        .map(|_| tree::number_or(node, "NumberOfTuples", None))
+        .transpose()?;
+    // The piece sets the tuples of a point or cell array, which may state them only alike.
+    let tuples = match (tuples, stated) {
+        (Some(set), Some(stated)) if stated != set => {
+            return Err(Error::Invalid { what: "NumberOfTuples", value: stated.to_string() });
+        }
+        (Some(set), _) => set,
+        (None, stated) => stated.ok_or(Error::Missing("NumberOfTuples"))?,
+    };
     let count = tuples
         .checked_mul(components)
         .ok_or(Error::Values { array: name.into(), reason: "has too many values" })?;

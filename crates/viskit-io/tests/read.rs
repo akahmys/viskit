@@ -465,3 +465,124 @@ fn one_limit_holds_the_vtm_file_and_its_datasets_together() -> Result<(), Error>
     assert_eq!(read_vtm(dir.join("t.vtm"), &ReadOptions::new(8 * one))?.len(), 4);
     Ok(())
 }
+
+/// An image of no points whose field data holds four `Int16` values in base64, uncompressed,
+/// its header declaring 8 bytes and its block holding `held` of them.
+fn field_base64(held: usize) -> Vec<u8> {
+    use base64::Engine as _;
+    let mut block = 8_u32.to_le_bytes().to_vec();
+    block.extend([1_u8, 0, 2, 0, 3, 0, 4, 0].iter().take(held));
+    let text = base64::engine::general_purpose::STANDARD.encode(block);
+    format!(
+        "<VTKFile type=\"ImageData\" version=\"1.0\" byte_order=\"LittleEndian\">\
+         <ImageData WholeExtent=\"0 -1 0 -1 0 -1\" Origin=\"0 0 0\" Spacing=\"1 1 1\">\
+         <FieldData><DataArray type=\"Int16\" Name=\"f\" NumberOfTuples=\"4\" format=\"binary\">\
+         {text}</DataArray></FieldData><Piece Extent=\"0 -1 0 -1 0 -1\"/></ImageData></VTKFile>"
+    )
+    .into_bytes()
+}
+
+#[test]
+fn a_base64_block_shorter_than_its_header_declares_is_refused() {
+    let image = read_vti(&field_base64(8)[..], &options()).expect("read");
+    assert_eq!(
+        image.field_data().arrays()[0].data(),
+        &viskit_core::DataArray::I16(vec![1, 2, 3, 4].into())
+    );
+    // Two bytes short: its padding decodes to 6 bytes, three values.
+    let read = read_vti(&field_base64(6)[..], &options());
+    assert!(
+        matches!(&read, Err(Error::Values { reason, .. }) if reason.contains("another size")),
+        "{read:?}"
+    );
+}
+
+/// Polygonal data of three points, ascii, whose piece says `polys` polygons, its points'
+/// array carrying `point_attributes` and its offsets `offset_attributes` and `offsets`.
+fn ascii_polys(
+    polys: usize,
+    point_attributes: &str,
+    offset_attributes: &str,
+    offsets: &str,
+) -> Vec<u8> {
+    format!(
+        "<VTKFile type=\"PolyData\" version=\"1.0\" byte_order=\"LittleEndian\"><PolyData>\
+         <Piece NumberOfPoints=\"3\" NumberOfPolys=\"{polys}\"><Points><DataArray \
+         type=\"Float32\" NumberOfComponents=\"3\"{point_attributes} format=\"ascii\">\
+         0 0 0 1 0 0 0 1 0</DataArray></Points><Polys>\
+         <DataArray type=\"Int64\" Name=\"connectivity\" format=\"ascii\">0 1 2 0 1 2 0 1 2 0 1 2</DataArray>\
+         <DataArray type=\"Int64\" Name=\"offsets\"{offset_attributes} format=\"ascii\">{offsets}</DataArray>\
+         </Polys></Piece></PolyData></VTKFile>"
+    )
+    .into_bytes()
+}
+
+#[test]
+fn a_point_or_cell_array_whose_tuples_are_not_the_pieces_is_refused() {
+    let read = |file: Vec<u8>| read_vtp(&file[..], &options());
+    let tuples = |file: Vec<u8>| match read(file) {
+        Err(Error::Invalid { what: "NumberOfTuples", value }) => value,
+        other => panic!("{other:?}"),
+    };
+    // Stated as the piece says, it reads.
+    let polys = read(ascii_polys(4, " NumberOfTuples=\"3\"", " NumberOfTuples=\"4\"", "3 6 9 12"));
+    assert_eq!(polys.expect("read").polys().len(), 4);
+    // One point fewer than the array holds, and one polygon fewer than its offsets.
+    let file = ascii_polys(4, " NumberOfTuples=\"3\"", "", "3 6 9 12");
+    let fewer_points = String::from_utf8(file)
+        .expect("utf8")
+        .replace("NumberOfPoints=\"3\"", "NumberOfPoints=\"2\"");
+    let fewer_points =
+        fewer_points.replace(" 0 1 2 0 1 2 0 1 2 0 1 2<", " 0 1 1 0 1 1 0 1 1 0 1 1<");
+    assert_eq!(tuples(fewer_points.into_bytes()), "3");
+    assert_eq!(tuples(ascii_polys(3, "", " NumberOfTuples=\"4\"", "3 6 9 12")), "4");
+}
+
+#[test]
+fn a_cell_array_of_more_than_one_component_is_refused() {
+    let components = |read: Result<_, Error>| match read {
+        Err(Error::Invalid { what: "NumberOfComponents", value }) => value,
+        other => panic!("{other:?}"),
+    };
+    // Two polygons whose offsets, of two components, would make four.
+    let file = ascii_polys(2, "", " NumberOfComponents=\"2\"", "3 6 9 12");
+    assert_eq!(components(read_vtp(&file[..], &options()).map(drop)), "2");
+    let grid = edited("Name=\"offsets\"", "Name=\"offsets\" NumberOfComponents=\"1\"");
+    assert!(read_vtu(&grid[..], &options()).is_ok());
+    // A grid's types of two components hold twice the bytes the block has, refused as such.
+    let grid = edited("Name=\"types\"", "Name=\"types\" NumberOfComponents=\"2\"");
+    assert!(read_vtu(&grid[..], &options()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_reaching_outside_the_directory_is_refused_and_one_within_it_followed() {
+    let outside = fresh("vtm-link-outside");
+    let image = common::flat_image();
+    let write = |path: std::path::PathBuf| {
+        write_vti(&image, &WriteOptions::default(), std::fs::File::create(path).expect("create"))
+            .expect("write");
+    };
+    write(outside.join("image.vti"));
+    let dir = fresh("vtm-link");
+    std::fs::create_dir(dir.join("sub")).expect("sub");
+    write(dir.join("sub/image.vti"));
+    std::os::unix::fs::symlink(&outside, dir.join("out")).expect("link out");
+    std::os::unix::fs::symlink("sub", dir.join("in")).expect("link in");
+    let read = |file: &str| {
+        let text = format!(
+            "<VTKFile type=\"vtkMultiBlockDataSet\" version=\"1.0\" byte_order=\"LittleEndian\">\
+             <vtkMultiBlockDataSet><DataSet index=\"0\" file=\"{file}\"/></vtkMultiBlockDataSet>\
+             </VTKFile>"
+        );
+        std::fs::write(dir.join("t.vtm"), text).expect("vtm");
+        read_vtm(dir.join("t.vtm"), &options())
+    };
+    let out = read("out/image.vti");
+    assert!(
+        matches!(&out, Err(Error::Unsupported { what: "file", value }) if value == "out/image.vti"),
+        "{out:?}"
+    );
+    let tree = read("in/image.vti").expect("a link within the directory is followed");
+    assert_eq!(tree.blocks()[0].data(), &DataObject::Image(image.clone()));
+}

@@ -82,7 +82,8 @@ fn blocks(element: Node<'_, '_>, dir: &Path, budget: &mut Budget) -> Result<Mult
     root.ok_or(Error::Missing("vtkMultiBlockDataSet"))
 }
 
-/// The dataset in the file `file` names, relative to `dir`, read by its extension.
+/// The dataset in the file `file` names, relative to `dir`, read by its extension; a file
+/// that is not within `dir` once links are resolved is refused.
 fn dataset(file: &str, dir: &Path, budget: &mut Budget) -> Result<DataObject, Error> {
     let refused = || Error::Unsupported { what: "file", value: file.into() };
     let mut path = PathBuf::from(dir);
@@ -93,6 +94,15 @@ fn dataset(file: &str, dir: &Path, budget: &mut Budget) -> Result<DataObject, Er
         path.push(part);
     }
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default();
+    if !matches!(extension, "vtu" | "vtp" | "vti") {
+        return Err(Error::Unsupported { what: "extension", value: extension.into() });
+    }
+    // Both made canonical, links resolved, so that a link may not lead out of `dir`.
+    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    let path = path.canonicalize()?;
+    if !path.starts_with(dir.canonicalize()?) {
+        return Err(refused());
+    }
     let input = |path: &Path| std::fs::File::open(path);
     Ok(match extension {
         "vtu" => read_in(input(&path)?, budget, "UnstructuredGrid", vtu::grid)?.into(),

@@ -115,3 +115,35 @@ private while the fix is made (SECURITY.md), and:
   `viskit-io` the owner approved, measures the peak `roxmltree` reaches on every kind of
   document above and every golden file, and fails if one passes the count, so that a
   version of `roxmltree` that takes more fails the gate.
+
+## Amendment (2026-12-06)
+
+A review of 0.6.0 found four files the readers took that docs/formats.md refused, each
+measured on 2026-12-05. Each was then refused, and docs/formats.md §7 and §8 list them:
+
+1. **Inline base64 shorter than it declared.** A `FieldData` array declaring four tuples,
+   its base64 two bytes short by padding, was read as three values. The decoded bytes of an
+   uncompressed base64 block had to be its header and exactly the bytes it declared;
+   otherwise `Error::Values`.
+2. **A point or cell array whose `NumberOfTuples` disagreed with the piece.** With no other
+   array, a `Piece` of 7 points read 8. An array whose count of tuples the piece set (the
+   points, the cell arrays, point and cell data) was refused when it carried a
+   `NumberOfTuples` that differed, by `Error::Invalid`; `FieldData` still took its count
+   from `NumberOfTuples`. VTK 9.7.2 writes `NumberOfTuples` on such arrays, equal to the
+   piece's, and every golden file was still read.
+3. **A cell array of more than one component.** A `.vtp` whose offsets had two components
+   read four polygons where `NumberOfPolys` said two. `connectivity`, `offsets` and `types`
+   had to have one component; otherwise `Error::Invalid`.
+4. **A `.vtm` reaching outside its directory through a symbolic link.** A link inside the
+   directory to a directory outside let `link/secret.vtu` be read. Before a dataset's file
+   was opened, both its path and the `.vtm` file's directory were made canonical, and a
+   file not inside the directory was refused; a link that stayed inside was followed. The
+   owner chose this on 2026-12-05 over refusing every link.
+
+The bytes a reader allocated beyond its limit, 1.12 times the limit on an appended raw
+file of `Int32` cells as measured on 2026-12-05 and 1.48 times on one of 100,000 triangles
+on 2026-12-06, came from the `Int32` indices widened to `i64` and the cell types converted,
+neither counted; both were then counted before they were made, and an uncompressed base64
+block's header was dropped in place rather than its values copied. The limit's promise was
+unchanged; `a_read_allocates_no_more_than_its_least_limit` holds every golden file and two
+made files to it. The owner accepted this amendment on 2026-12-06.

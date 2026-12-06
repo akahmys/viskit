@@ -131,10 +131,14 @@ impl Reading<'_, '_, '_> {
         if self.number(&first, 0)? != expected {
             return Err(self.values("has a block of another size than its tuples need"));
         }
-        let all = self.decode(src, chars_for(width.saturating_add(expected)))?;
-        all.get(width..)
-            .map(<[u8]>::to_vec)
-            .ok_or_else(|| self.values("has values past the end of the data"))
+        let mut all = self.decode(src, chars_for(width.saturating_add(expected)))?;
+        // Padding may decode to fewer bytes than the characters could hold.
+        if all.len() != width.saturating_add(expected) {
+            return Err(self.values("has a block of another size than its tuples need"));
+        }
+        // The header dropped in place, the values not copied.
+        all.drain(..width);
+        Ok(all)
     }
 
     /// The bytes of a compressed block's header of `count` pieces.

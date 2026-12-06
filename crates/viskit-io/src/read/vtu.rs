@@ -105,26 +105,39 @@ pub(crate) fn cell_arrays(
         }
     }
     let [connectivity, offsets, types] = found;
-    let mut read = |node: Node<'_, '_>, tuples| -> Result<DataArray, Error> {
-        Ok(array::array(file, node, Some(tuples), budget)?.data().clone())
+    // Each holds one value a cell or an index, so of one component.
+    let read = |node: Node<'_, '_>, tuples, budget: &mut Budget| -> Result<DataArray, Error> {
+        let array = array::array(file, node, Some(tuples), budget)?;
+        if array.components() != 1 {
+            let value = array.components().to_string();
+            return Err(Error::Invalid { what: "NumberOfComponents", value });
+        }
+        Ok(array.data().clone())
     };
-    let ends = indices(read(offsets.ok_or(Error::Missing("offsets"))?, n)?, "offsets")?;
+    let offsets = read(offsets.ok_or(Error::Missing("offsets"))?, n, budget)?;
+    let ends = indices(offsets, "offsets", budget)?;
     let last = ends.last().copied().unwrap_or(0);
     let length = usize::try_from(last)
         .map_err(|_| Error::Invalid { what: "offsets", value: last.to_string() })?;
     let connectivity = connectivity.ok_or(Error::Missing("connectivity"))?;
-    let connectivity = indices(read(connectivity, length)?, "connectivity")?;
-    let types = types.map(|node| read(node, n)).transpose()?.map(cell_types).transpose()?;
+    let connectivity = read(connectivity, length, budget)?;
+    let connectivity = indices(connectivity, "connectivity", budget)?;
+    let types = types.map(|node| read(node, n, budget)).transpose()?;
+    let types = types.map(|data| cell_types(data, budget)).transpose()?;
     budget.charge_values(ends.len().saturating_add(1), 8)?;
     let offsets: Arc<[i64]> = std::iter::once(0).chain(ends.iter().copied()).collect();
     Ok((CellArray::new(offsets, connectivity)?, types))
 }
 
-/// Connectivity or offsets, `Int32` or `Int64`, as `i64` (ADR-0004).
-fn indices(data: DataArray, name: &'static str) -> Result<Arc<[i64]>, Error> {
+/// Connectivity or offsets, `Int32` or `Int64`, as `i64` (ADR-0004), `Int32` widened into
+/// values counted in `budget` before they are made.
+fn indices(data: DataArray, name: &'static str, budget: &mut Budget) -> Result<Arc<[i64]>, Error> {
     match data {
         DataArray::I64(values) => Ok(values),
-        DataArray::I32(values) => Ok(values.iter().map(|&v| i64::from(v)).collect()),
+        DataArray::I32(values) => {
+            budget.charge_values(values.len(), size_of::<i64>())?;
+            Ok(values.iter().map(|&v| i64::from(v)).collect())
+        }
         other @ (DataArray::F32(_)
         | DataArray::F64(_)
         | DataArray::I8(_)
@@ -138,10 +151,12 @@ fn indices(data: DataArray, name: &'static str) -> Result<Arc<[i64]>, Error> {
     }
 }
 
-/// Cell types, `UInt8`, each VTK's number of a linear cell (ADR-0006).
-fn cell_types(data: DataArray) -> Result<Arc<[CellType]>, Error> {
+/// Cell types, `UInt8`, each VTK's number of a linear cell (ADR-0006), counted in `budget`
+/// before they are made.
+fn cell_types(data: DataArray, budget: &mut Budget) -> Result<Arc<[CellType]>, Error> {
     match data {
         DataArray::U8(ids) => {
+            budget.charge_values(ids.len(), size_of::<CellType>())?;
             Ok(ids.iter().map(|&id| CellType::try_from(id)).collect::<Result<_, _>>()?)
         }
         other @ (DataArray::F32(_)
