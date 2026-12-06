@@ -39,6 +39,7 @@ node, which can report a cycle that is not there; rename one. Recursion through 
 a trait object, a method called on another receiver or a path is not seen.
 """
 
+import functools
 import re
 import sys
 from pathlib import Path
@@ -70,8 +71,13 @@ UNSAFE = re.compile(r"\bunsafe\b")
 CALL = re.compile(r"(?:(?<![\w.:])|(?<=self\.)|(?<=Self::))(\w+)\s*\(")
 
 
+@functools.lru_cache(maxsize=None)
+def raw_text(path: Path) -> str:
+    return path.read_text()
+
+
 def production(path: Path) -> list[str]:
-    lines = path.read_text().split("\n")
+    lines = raw_text(path).split("\n")
     for i, line in enumerate(lines):
         following = lines[i + 1 : i + 2]
         if line == "#[cfg(test)]" and following and re.match(r"mod tests\b", following[0]):
@@ -154,7 +160,7 @@ def ident_before(text: str, i: int) -> bool:
 
 def code_lines(path: Path) -> list[str]:
     """A file's lines, its strings, characters and comments blanked across lines."""
-    return blank(path.read_text()).split("\n")
+    return code(path).split("\n")
 
 
 def asserts(files: list[Path]) -> list[str]:
@@ -303,9 +309,10 @@ def recursion(crate: Path) -> list[str]:
     return out
 
 
+@functools.lru_cache(maxsize=None)
 def code(path: Path) -> str:
     """A file's text with its strings, characters and comments blanked, positions kept."""
-    return blank(path.read_text())
+    return blank(raw_text(path))
 
 
 def line_of(text: str, at: int) -> int:
@@ -386,7 +393,7 @@ def ignores(files: list[Path]) -> list[str]:
     """T1: each attribute naming `ignore` is `ignore = "needs …"`, under `cfg_attr` or not."""
     out = []
     for path in files:
-        raw = path.read_text()
+        raw = raw_text(path)
         # Found in the code alone; a reason read from the text at the same place.
         text = code(path)
         for m in ATTRIBUTE.finditer(text):
@@ -402,10 +409,15 @@ def ignores(files: list[Path]) -> list[str]:
     return out
 
 
+@functools.lru_cache(maxsize=1)
+def all_committable() -> tuple[Path, ...]:
+    return tuple(committable())
+
+
 def every_target(crate: Path) -> list[Path]:
     """Every `.rs` file of the crate git would commit, by `paths.committable`: a directory
     named as an output's but within `src/` is read, and no build output is."""
-    return sorted(p for p in committable() if p.suffix == ".rs" and crate in p.parents)
+    return sorted(p for p in all_committable() if p.suffix == ".rs" and crate in p.parents)
 
 
 def sources(crate: Path) -> list[Path]:

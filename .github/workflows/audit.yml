@@ -42,11 +42,10 @@ jobs:
           git config core.hooksPath scripts/hooks
       - name: VTK's Python, at the version vtk_oracle.py names, as TESTING.md §3 installs it
         run: |
-          # VTK's rendering modules, which `import vtk` loads, need these libraries (ADR-0010).
-          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libgl1 libxrender1 libx11-6
-          # Mesa's Vulkan drivers, so the Image-tier tests draw on lavapipe, the runner having
-          # no GPU (ADR-0022).
-          sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libvulkan1
+          # VTK's rendering modules (`import vtk`) need GL/X11 libraries (ADR-0010), and Mesa's
+          # Vulkan drivers let Image-tier tests draw on lavapipe without a GPU (ADR-0022).
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends \
+            libgl1 libxrender1 libx11-6 mesa-vulkan-drivers libvulkan1
           # uv 0.11.32, its release archive checked against the SHA-256 its release states
           # (2026-11-10), as betterleaks is above (ADR-0010).
           curl -sSfL -o uv.tar.gz https://github.com/astral-sh/uv/releases/download/0.11.32/uv-x86_64-unknown-linux-gnu.tar.gz

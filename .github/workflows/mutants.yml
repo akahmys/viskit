@@ -36,10 +36,20 @@ jobs:
     outputs:
       shards: ${{ steps.list.outputs.shards }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: list
         env:
           SHARDS: ${{ inputs.shards }}
         run: echo "shards=$(python3 -c 'import json, os; print(json.dumps(list(range(int(os.environ["SHARDS"])))))')" >> "$GITHUB_OUTPUT"
+      # Build cargo-mutants once and share the binary across shards, verdict and patient (ADR-0038).
+      - name: Build cargo-mutants
+        run: |
+          rustup toolchain install
+          cargo install --locked cargo-mutants@27.1.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cargo-mutants-bin
+          path: ~/.cargo/bin/cargo-mutants
 
   shard:
     needs: plan
@@ -51,10 +61,15 @@ jobs:
         k: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cargo-mutants-bin
+          path: ~/.local/bin
       - name: Tools
         run: |
+          chmod +x "$HOME/.local/bin/cargo-mutants"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           rustup toolchain install
-          cargo install --locked cargo-mutants@27.1.0
           # Mesa's Vulkan drivers, so the Image-tier tests draw on lavapipe, the runner having
           # no GPU (ADR-0022).
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libvulkan1
@@ -102,10 +117,15 @@ jobs:
         with:
           pattern: mutants-*
           path: shards
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cargo-mutants-bin
+          path: ~/.local/bin
       - name: Tools
         run: |
+          chmod +x "$HOME/.local/bin/cargo-mutants"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           rustup toolchain install
-          cargo install --locked cargo-mutants@27.1.0
       - name: Every shard's report, together, holding every mutant
         env:
           MUTANTS_ARGS: ${{ inputs.args }}
@@ -146,10 +166,15 @@ jobs:
         with:
           pattern: mutants-*
           path: shards
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cargo-mutants-bin
+          path: ~/.local/bin
       - name: Tools
         run: |
+          chmod +x "$HOME/.local/bin/cargo-mutants"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           rustup toolchain install
-          cargo install --locked cargo-mutants@27.1.0
           # Mesa's Vulkan drivers, so the Image-tier tests draw on lavapipe, the runner having
           # no GPU (ADR-0022).
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libvulkan1

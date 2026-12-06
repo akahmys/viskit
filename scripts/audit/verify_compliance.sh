@@ -28,8 +28,8 @@ UNTRUSTED_INPUT=$(setting UNTRUSTED_INPUT)
 TARGETS=$(setting TARGETS)
 WASM_CRATES=$(setting WASM_CRATES)
 SRC_DIRS=$( (find crates -maxdepth 2 -type d -name src 2>/dev/null; [ -d xtask/src ] && echo xtask/src) | sort | tr '\n' ' ')
-MEMBERS=$(cargo metadata --no-deps --format-version 1 \
-    | python3 -c "import sys,json;print(' '.join(p['name'] for p in json.load(sys.stdin)['packages']))")
+METADATA=$(cargo metadata --no-deps --format-version 1)
+MEMBERS=$(python3 -c "import sys,json;print(' '.join(p['name'] for p in json.load(sys.stdin)['packages']))" <<<"$METADATA")
 
 echo "=== audit ==="
 
@@ -76,11 +76,11 @@ else echo "  PASS"; fi
 echo "[Rule 10] cargo clippy with no default features and with each feature alone..."
 feature_sets=""; ERROR_BEFORE=$ERROR; ERROR=0
 for member in $MEMBERS; do
-    features=$(cargo metadata --no-deps --format-version 1 | python3 -c "
+    features=$(python3 -c "
 import sys, json
 for p in json.load(sys.stdin)['packages']:
     if p['name'] == '$member':
-        print(' '.join(f for f in p['features'] if f != 'default'))")
+        print(' '.join(f for f in p['features'] if f != 'default'))" <<<"$METADATA")
     for set in "" $features; do
         if ! out=$(cargo clippy -p "$member" --all-targets --no-default-features \
                 ${set:+--features "$set"} --quiet -- -D warnings 2>&1); then
@@ -93,18 +93,23 @@ done
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 
 # Rules 2 and 3 apply to production code only, so they run apart from the clippy step above,
-# with every feature, so that a module behind one is read (brodo ADR-0021).
-# The workspace lints fire here too; lint_filter.py keeps each step to its own lints.
+# with every feature, so that a module behind one is read (brodo ADR-0021). One clippy pass
+# collects both lint groups in JSON and `lint_filter.py` filters each step (ADR-0038).
 # Both warn rather than deny their lints and fail if clippy does not finish: a finding
 # that stops the build of one crate would otherwise leave the crates above it unlinted,
 # and the step would pass having checked them not at all (brodo ADR-0002).
 echo "[Rule 2] No panic in production code..."
-if json=$(cargo clippy --workspace --lib --bins --all-features --quiet --message-format=json -- \
+CLIPPY_JSON=""
+if CLIPPY_JSON=$(cargo clippy --workspace --lib --bins --all-features --quiet --message-format=json -- \
         -W clippy::unwrap_used -W clippy::expect_used -W clippy::panic \
-        -W clippy::unreachable -W clippy::todo -W clippy::unimplemented 2>/dev/null); then
+        -W clippy::unreachable -W clippy::todo -W clippy::unimplemented \
+        -W clippy::indexing_slicing 2>/dev/null); then
     python3 scripts/audit/lint_filter.py clippy::unwrap_used clippy::expect_used \
-        clippy::panic clippy::unreachable clippy::todo clippy::unimplemented <<<"$json" || ERROR=1
-else fail "clippy did not finish on the workspace"; fi
+        clippy::panic clippy::unreachable clippy::todo clippy::unimplemented <<<"$CLIPPY_JSON" || ERROR=1
+else
+    CLIPPY_JSON=""
+    fail "clippy did not finish on the workspace"
+fi
 
 echo "[Rules 2, 4, 15, 18, 19] No assert!, unsafe only in the listed module, no recursion without a stated bound, exceptions only for listed lints..."
 python3 scripts/audit/source.py || ERROR=1
@@ -115,10 +120,9 @@ for module in $UNTRUSTED_INPUT; do
     crate=$(cut -d/ -f2 <<<"$module")
     if [ ! -e "$module" ]; then fail "$module (project.py) does not exist"; continue; fi
     if ! grep -qw "$crate" <<<"$MEMBERS"; then fail "$crate (project.py) is not a member"; continue; fi
-    if json=$(cargo clippy -p "$crate" --lib --bins --all-features --quiet --message-format=json -- \
-            -W clippy::indexing_slicing 2>/dev/null); then
+    if [ -n "$CLIPPY_JSON" ]; then
         python3 scripts/audit/lint_filter.py --under "$module" \
-            clippy::indexing_slicing <<<"$json" || ERROR=1
+            clippy::indexing_slicing <<<"$CLIPPY_JSON" || ERROR=1
     else fail "clippy did not finish on $crate"; fi
     checked+=" $module"
 done
@@ -153,11 +157,9 @@ done
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 
 echo "[Wasm] WebAssembly build ($WASM_CRATES) and browser example..."
-wasm_c=""; ERROR_BEFORE=$ERROR; ERROR=0
+wasm_c=""; wasm_flags=(); ERROR_BEFORE=$ERROR; ERROR=0
 for member in $WASM_CRATES; do
-    if ! out=$(cargo clippy -p "$member" --target wasm32-unknown-unknown --quiet -- -D warnings 2>&1); then
-        errors_only <<<"$out"; fail "clippy -p $member --target wasm32-unknown-unknown"
-    fi
+    wasm_flags+=(-p "$member")
     if ! tree=$(cargo tree -p "$member" --target wasm32-unknown-unknown --all-features --edges normal,build \
             --prefix none 2>&1); then
         fail "cargo tree -p $member --target wasm32-unknown-unknown"
@@ -165,6 +167,9 @@ for member in $WASM_CRATES; do
         wasm_c+=" $member"
     fi
 done
+if ! out=$(cargo clippy "${wasm_flags[@]}" --target wasm32-unknown-unknown --quiet -- -D warnings 2>&1); then
+    errors_only <<<"$out"; fail "clippy ($WASM_CRATES) --target wasm32-unknown-unknown"
+fi
 if ! out=$(cargo clippy -p viskit-render --example web --target wasm32-unknown-unknown --quiet -- -D warnings 2>&1); then
     errors_only <<<"$out"; fail "clippy -p viskit-render --example web --target wasm32-unknown-unknown"
 fi
@@ -220,10 +225,13 @@ betterleaks dir . --no-banner --redact -c .betterleaks.toml >/dev/null 2>&1 \
     || fail "betterleaks: run 'betterleaks dir . --no-banner --redact -c .betterleaks.toml'"
 # betterleaks' default allow-list skips paths by name (`node_modules/`, `.svg`, …); read
 # through standard input, every text file git would commit, and every text blob of the
-# history, is scanned whatever its name (brodo ADR-0003).
-everything() { python3 scripts/audit/leak_input.py --tree; python3 scripts/audit/leak_input.py --history; }
-everything | betterleaks stdin --no-banner --redact -c .betterleaks.toml >/dev/null 2>&1 \
-    || fail "a secret or a path outside the project, read through standard input: run 'python3 scripts/audit/leak_input.py --tree | betterleaks stdin'"
+# history, is scanned whatever its name (brodo ADR-0003). Dumped once under `target/` and
+# reused for both `.betterleaks.toml` and `$PERSONAL` (ADR-0038).
+LEAK_DUMP=target/audit-leak-input.tmp
+mkdir -p target
+{ python3 scripts/audit/leak_input.py --tree; python3 scripts/audit/leak_input.py --history; } > "$LEAK_DUMP"
+betterleaks stdin --no-banner --redact -c .betterleaks.toml < "$LEAK_DUMP" >/dev/null 2>&1 \
+    || fail "a secret or a path outside the project, read through standard input: run '(python3 scripts/audit/leak_input.py --tree; python3 scripts/audit/leak_input.py --history) | betterleaks stdin -c .betterleaks.toml'"
 out=$(python3 scripts/audit/paths.py) || { echo "$out"; ERROR=1; }
 # The commits the hooks may have been skipped for: on GitHub those a push brought
 # (`$COMMIT_RANGE`, set by the workflow), here those not yet pushed. Each is held to the
@@ -255,7 +263,7 @@ elif [ ! -f "$PERSONAL" ]; then
 else
     betterleaks dir . --no-banner --redact -c "$PERSONAL" >/dev/null 2>&1 \
         || fail "personal data in the working tree"
-    everything | betterleaks stdin --no-banner --redact -c "$PERSONAL" >/dev/null 2>&1 \
+    betterleaks stdin --no-banner --redact -c "$PERSONAL" < "$LEAK_DUMP" >/dev/null 2>&1 \
         || fail "personal data, read through standard input"
     if git rev-parse --verify -q HEAD >/dev/null; then
         # The history too: a commit made with --no-verify skipped the hooks.
@@ -268,6 +276,7 @@ else
             || fail "personal data in a commit message or author"
     fi
 fi
+rm -f "$LEAK_DUMP"
 [ $ERROR -eq 0 ] && echo "  PASS"
 [ $ERROR_BEFORE -eq 0 ] || ERROR=1
 

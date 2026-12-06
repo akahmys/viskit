@@ -192,7 +192,7 @@ def unsaid(kind: str, where: str) -> Optional[str]:
 
 def count(*args: str) -> int:
     out = subprocess.run(
-        ["cargo", "mutants", "--workspace", "--list", "--no-config", *args],
+        ["cargo", "mutants", "--workspace", "--list", "--no-config", FEATURES, *args],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout
     return len(out.splitlines())

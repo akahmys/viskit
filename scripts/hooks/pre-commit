@@ -16,4 +16,4 @@ for config in .betterleaks.toml "$PERSONAL"; do
     python3 scripts/audit/leak_input.py --staged \
         | betterleaks stdin --no-banner --redact -c "$config"
 done
-python3 scripts/audit/paths.py >/dev/null || { python3 scripts/audit/paths.py; exit 1; }
+out=$(python3 scripts/audit/paths.py) || { echo "$out"; exit 1; }

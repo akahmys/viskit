@@ -16,56 +16,15 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: a refactoring the owner asked for on 2026-12-05 before viskit is
-  published (PLANNING.md §7), on 2026-12-06, no test's name or body changed:
-  - `viskit-filters`: `grid::poly_cells` lists a `PolyData`'s cells for `Clip` and
-    `Slice`, `gather::image_triangles` builds the triangles `Contour` and `Slice` cut from
-    an `ImageData`, and `Threshold`'s two kinds share `output_grid`; its 637 mutants: 550
-    caught, 81 unviable and 6 timed out, each caught under the patient timeout.
-  - `viskit-render`: its two pipelines built by one `render_pipeline`; its 48 mutants in
-    `renderer.rs`: 33 caught, 15 unviable.
-  - The vector arithmetic and point reading repeated across the tests of each of those
-    two crates moved into its `tests/common`.
-  - The gate's path for a workspace with no member removed (ADR-0001, amended).
-  - ADR-0036 amended from Antigravity's hooks page: its `"allow"` delegates rather than
-    approves, and the hook's working directory is not documented.
-  - This section and ARCHITECTURE.md's and README.md's statements of what is built
-    brought up to date.
-  - The packages' examples stay out, as ADR-0028 decided, the owner having chosen so on
-    2026-12-06.
-  - `mutants.yml`'s downloads tried three times, a minute apart (ADR-0037, accepted by
-    the owner on 2026-12-06), shown to retry by run 47581198351.
-- **Done, last**: the first fix of 0.6.1, on 2026-12-06: `ImageData::new` gives no point
-  when a dimension is 0, whatever the order, as it refused `[usize::MAX, 2, 0]` and took
-  `[0, usize::MAX, 2]`; its 18 mutants in `image.rs`: 15 caught, 3 unviable.
-- **Done, last**: `Glyph`'s fixes of 0.6.1, on 2026-12-06: a source cell of no point is
-  copied for each instance, as `vtkGlyph3D` 9.7.2 copies it, where it panicked; the
-  rotation toward -X stays finite as its yz part's squares underflow, where
-  `[-1, 1e-154, 0]` gave `NaN`; and a vector is scaled by its largest component before
-  its length is taken, so that `[1e200, 0, 0]` is placed and `[0, 1e-200, 0]` faces +Y.
-  Its 184 mutants in `glyph.rs`: 171 caught, 13 unviable.
-- **Done, last**: `Pipeline::set_filter` and `set_input` refuse a handle whose output kind
-  is not the node's, as `set_filter`'s rustdoc promised, on 2026-12-06; a handle of
-  another pipeline had passed. Its 75 mutants in `pipeline.rs`: 52 caught, 23 unviable.
-- **Done, last**: the march's shader keeps the upper end of the range it cuts its cubic's
-  roots to at least 0, on 2026-12-06, as WGSL's `clamp` with its low above its high gives
-  either bound as the backend chooses; that the end is ever negative was not shown, so no
-  test fails without it.
-- **Done, last**: `Contour` skips a voxel with any non-finite corner, where an infinite one
-  gave `NaN` points, and its and `Slice`'s winding under negative spacing is held to VTK
-  9.7.2's, which it was found to match (ADR-0030 and ADR-0031, amended), on 2026-12-06. Its
-  138 mutants in `contour.rs`: 127 caught, 11 unviable.
-- **Done, last**: the readers' fixes of 0.6.1 (ADR-0013, amended), on 2026-12-06: refused,
-  an uncompressed base64 block decoding short of its header, a point or cell array whose
-  `NumberOfTuples` is not the piece's, a cell array of more than one component, and a
-  `.vtm`'s dataset reached outside its directory through a link; and counted before they
-  are made, the `Int32` indices widened and the cell types, where a read had allocated
-  1.48 times its least limit. Mutants of the four files: 109, 89 caught, 20 unviable.
-- **Done, last**: 0.6.1 closed on 2026-12-06, its CHANGELOG.md section written and the
-  version set: each fix's mutants run with its unit, none missed; the four readers' fuzz
-  targets run 900 s each, seeded with the golden files, with no finding (T6); finding 12
-  left for 0.7 (ADR-0027, amended) and the Low findings recorded below.
-- **Next**: preparing viskit to be published.
+- **Done, last**: deduplicated the audit gate, CI workflows and rule documents (ADR-0038),
+  on 2026-12-06: `mutants.yml` builds `cargo-mutants` once in `plan` and shares the binary;
+  `verify_compliance.sh` caches `cargo metadata`, shares one JSON clippy pass between Rules
+  2 and 3, batches `WASM_CRATES` clippy, and reuses one `leak_input.py` dump under `target/`;
+  `source.py`, `leak_input.py`, `workspace.py` and `pre-commit` drop redundant reads and
+  `git ls-files` calls; `mutants.py`'s `count()` passes `--all-features`; and `CODING.md`,
+  `TESTING.md`, `AUDITING.md` and `.betterleaks.toml` are aligned.
+- **Next**: slim non-rule docs (`ARCHITECTURE.md`, `README.md`, `crates/viskit-filters/README.md`)
+  and refactor redundant allocations and duplicated filter/render code across crates.
 - **Unresolved**: for 0.7 (ADR-0027, amended), as the owner decided on 2026-12-05:
   `Screen::resize` and the reconfigure in `Screen::draw` configure the surface outside an
   error scope, so its error is not returned, and the alpha mode is `Opaque` whatever the
@@ -82,12 +41,6 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
     again; a vector array is collected through `flatten` into an `Arc<[T]>`.
   - A `PolyData` point beyond `f32`'s range is drawn as nothing, its triangles dropped
     without an error: a triangle reaching `1e39` drew none of its pixels.
-  - Not shown: a voxel and the same hexahedron clipped by a plane and by a scalar gave
-    the same points to the bit; a `NaN` or infinite voxel drew as many pixels of a march
-    as a finite one; a tile of edge 128 at x = 2,147,483,392 drew as one at the origin;
-    the filters on an `ImageData` with a zero dimension returned without a panic.
-  - Not reachable: `renderer.rs`'s `vertices.len() * 16` cannot overflow on `wasm32`, a
-    `Vec` of 16-byte vertices holding at most `isize::MAX` bytes.
   - Rustdoc: `ScaleMode::Off` does not say that a `scale_factor` not above 0 or not finite
     places no glyph; `Screen::new` and `resize` do not say that a side is cut to the
     device's largest texture; `Error::TooLarge`'s says less than its writers' rustdoc.

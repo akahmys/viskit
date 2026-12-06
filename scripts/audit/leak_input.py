@@ -15,7 +15,7 @@ it out of every other scan.
 import subprocess
 import sys
 
-from paths import ROOT, is_text_bytes, text_files
+from paths import ROOT, committable, is_text_bytes
 
 
 def git(*args: str, data: bytes = b"") -> bytes:
@@ -33,7 +33,7 @@ def write(name: str, data: bytes) -> None:
 def main() -> int:
     mode = sys.argv[1:]
     if mode == ["--tree"]:
-        for path in text_files():
+        for path in committable():
             write(str(path.relative_to(ROOT)), path.read_bytes())
     elif mode == ["--staged"]:
         names = git("diff", "--cached", "--name-only", "--diff-filter=d", "-z").split(b"\0")

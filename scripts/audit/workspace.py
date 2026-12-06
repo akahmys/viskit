@@ -191,6 +191,7 @@ def publishing(packages: list[dict]) -> list[str]:
             found = version.group(1) if version else "none"
             workspace = stated.group(1) if stated else "none"
             out.append(f"  the workspace's dependency on {dep.group(1)} states version {found}, not the workspace's {workspace} (V8)")
+    root_licences = {licence: (ROOT / licence).read_bytes() for licence in LICENCES}
     for pkg in packages:
         name = pkg["name"]
         if name in TOOLS:
@@ -198,9 +199,9 @@ def publishing(packages: list[dict]) -> list[str]:
         manifest = Path(pkg["manifest_path"])
         if not PUBLISH_INHERITED.search(manifest.read_text()):
             out.append(f"  {name}: does not declare `publish.workspace = true` (V8)")
-        for licence in LICENCES:
+        for licence, expected in root_licences.items():
             held = manifest.parent / licence
-            if not held.is_file() or held.read_bytes() != (ROOT / licence).read_bytes():
+            if not held.is_file() or held.read_bytes() != expected:
                 out.append(f"  {name}: {licence} is not the root's (V8)")
         listed = subprocess.run(
             ["cargo", "package", "--list", "--allow-dirty", "-p", name],
@@ -254,10 +255,11 @@ def layout() -> list[str]:
         for token in re.split(r"[,\s]+", text):
             if token and "(" not in token and ")" not in token:
                 named.add(token.split("/")[0])
+    tracked = files()
     out = []
-    for root in sorted({f.split("/")[0] for f in files()} - named):
+    for root in sorted({f.split("/")[0] for f in tracked} - named):
         out.append(f"  {root} is at the root and not in ARCHITECTURE.md §3 (L3)")
-    for f in files():
+    for f in tracked:
         script = f.endswith((".py", ".sh")) or os.access(ROOT / f, os.X_OK)
         if script and not f.startswith(SCRIPT_HOMES):
             out.append(f"  {f} is a script outside {', '.join(SCRIPT_HOMES)} (L4)")
