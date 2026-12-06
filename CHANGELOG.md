@@ -4,6 +4,33 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 0.6.1 (2026-12-06)
+
+Fixes what a review of 0.6.0 found. The API is unchanged. The minimum Rust version stays
+1.98 (ADR-0005).
+
+- `viskit-core`: `ImageData::new` gives no point when any dimension is 0, whatever the
+  order; `[usize::MAX, 2, 0]` was refused.
+- `viskit-io`: the `Int32` indices a `.vtu` or `.vtp` reader widens to `i64` and the cell
+  types it converts are counted against the limit before they are made, and a base64
+  block's header is dropped in place, not copied; a `.vtu` of `Int32` cells allocated 1.48
+  times the least limit it read under (docs/formats.md §7, ADR-0013).
+- `viskit-filters`: `Glyph` no longer panics on a source cell of no point, which it copies
+  for each instance as VTK 9.7.2 does; orients toward a vector near -X, such as
+  `[-1, 1e-154, 0]`, which gave `NaN`; and keeps vectors of extreme length, such as
+  `[1e200, 0, 0]`, which it dropped (ADR-0033). `Contour` skips a voxel with an infinite
+  corner, which gave `NaN` points (ADR-0030).
+- `viskit-render`: the isosurface march keeps the range it clamps a root to from inverting,
+  where WGSL's `clamp` may give either bound.
+- `viskit-pipeline`: `set_filter` and `set_input` refuse by `Error::TypeMismatch` a handle,
+  of another pipeline, whose output kind is not the node's, as `set_filter`'s rustdoc
+  promised.
+- Breaking, for files alone, each refused as docs/formats.md §7 and §8 list: an
+  uncompressed base64 block decoding to fewer bytes than its header declares; a point or
+  cell array whose `NumberOfTuples` is not the piece's count; a cell array of more than one
+  component; and a `.vtm`'s dataset reached outside its directory through a symbolic link.
+  VTK 9.7.2 writes none of them.
+
 ## 0.6.0 (2026-11-29)
 
 Closes stage 5, pipeline (ROADMAP.md §2). Nothing breaks a user. The minimum Rust version

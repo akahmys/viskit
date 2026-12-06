@@ -61,8 +61,36 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   `.vtm`'s dataset reached outside its directory through a link; and counted before they
   are made, the `Int32` indices widened and the cell types, where a read had allocated
   1.48 times its least limit. Mutants of the four files: 109, 89 caught, 20 unviable.
-- **Next**: closing 0.6.1 (its closing checks, CHANGELOG.md, the version), then preparing
-  viskit to be published.
+- **Done, last**: 0.6.1 closed on 2026-12-06, its CHANGELOG.md section written and the
+  version set: each fix's mutants run with its unit, none missed; the four readers' fuzz
+  targets run 900 s each, seeded with the golden files, with no finding (T6); finding 12
+  left for 0.7 (ADR-0027, amended) and the Low findings recorded below.
+- **Next**: preparing viskit to be published.
+- **Unresolved**: for 0.7 (ADR-0027, amended), as the owner decided on 2026-12-05:
+  `Screen::resize` and the reconfigure in `Screen::draw` configure the surface outside an
+  error scope, so its error is not returned, and the alpha mode is `Opaque` whatever the
+  surface offers; returning the error changes `resize`'s signature.
+- **Unresolved**: the review's Low findings on 0.6.0, left for a use or a later version,
+  as the owner decided on 2026-12-05; measured on 2026-12-06 by a probe outside the
+  repository, in release builds, or read from the code:
+  - `write_vtm` given a path with no extension makes the directory of that name, writes
+    the datasets into it, and then fails with `Error::Io` creating the `.vtm` file over
+    the directory, leaving the datasets. A stem holding `<` and `&` writes and reads back.
+  - `SparseVolume::new` records each leaf's enclosing cubes at every level even with no
+    tile: 65,536 leaves took 70 ms.
+  - `viskit-brodo`'s `Blocks::new` reads the view's regions, and its `add` reads them
+    again; a vector array is collected through `flatten` into an `Arc<[T]>`.
+  - A `PolyData` point beyond `f32`'s range is drawn as nothing, its triangles dropped
+    without an error: a triangle reaching `1e39` drew none of its pixels.
+  - Not shown: a voxel and the same hexahedron clipped by a plane and by a scalar gave
+    the same points to the bit; a `NaN` or infinite voxel drew as many pixels of a march
+    as a finite one; a tile of edge 128 at x = 2,147,483,392 drew as one at the origin;
+    the filters on an `ImageData` with a zero dimension returned without a panic.
+  - Not reachable: `renderer.rs`'s `vertices.len() * 16` cannot overflow on `wasm32`, a
+    `Vec` of 16-byte vertices holding at most `isize::MAX` bytes.
+  - Rustdoc: `ScaleMode::Off` does not say that a `scale_factor` not above 0 or not finite
+    places no glyph; `Screen::new` and `resize` do not say that a side is cut to the
+    device's largest texture; `Error::TooLarge`'s says less than its writers' rustdoc.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

@@ -1,6 +1,6 @@
 # ADR-0027: The windowed program is an example of `viskit-render`, drawing to a screen it opens on a window
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-11-19 (accepted 2026-11-22)
 
 ## Context
@@ -101,3 +101,22 @@ slice's triangles are uploaded on every frame, and the slice is built again on e
 until a use measures that slow. Which formats Vulkan and Direct3D 12 surfaces offer was
 not measured; a surface offering neither 8-bit format the screen takes is refused, naming
 what it offers, rather than drawn otherwise.
+
+## Amendment (2026-12-06)
+
+The review of 2026-12-05 found, as finding 12, two points of `Screen` that the code of
+0.6.0 shows (`crates/viskit-render/src/screen.rs`):
+
+- `Screen::resize`, and the reconfigure `Screen::draw` makes on a surface lost or out of
+  date, call wgpu's `Surface::configure` outside the error scopes the drawing pass pushes
+  (`renderer.rs`, `push_error_scope` for out-of-memory, validation and internal errors),
+  so an error configuring is not returned by `Screen`; `resize` returns nothing.
+- The surface is configured `CompositeAlphaMode::Opaque` whatever modes it offers, as
+  Decision 2 chose ("opaque"); which modes Vulkan, Direct3D 12 and WebGPU surfaces offer
+  was not measured.
+
+The owner decided on 2026-12-05 that both wait for 0.7, the alpha mode's choice from the
+surface's modes with them: returning the error makes `Screen::resize` return a `Result`, a
+change of its public API and not only a fix, which a PATCH release does not make
+(TESTING.md V2), and the two are changed together. Until then the behaviour of Decision 2
+stands. The item is listed in ROADMAP.md §1.
