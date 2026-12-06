@@ -16,18 +16,14 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: workspace deduplication and allocation refactoring (PLANNING.md §7), on
-  2026-12-06, no test changed: trimmed `ARCHITECTURE.md §8` and `viskit-filters/README.md`
-  duplication; bounded `SparseVolume::new` overlap levels to `max_level`, indexed
-  `CellType::try_from` directly and short-circuited 0-dim `ImageData::new`; removed
-  `Blocks::new`'s second `view.regions()` pass and `view.leaf(n)?.to_vec()` copy in
-  `viskit-brodo`; pre-allocated `compress.rs`, used static slices in `read/vtp.rs`, and
-  canonicalized `dir` once in `read_vtm`; eliminated per-frame `Gpu::bind` clones,
-  `Scene::prepare`'s double projection and `march.wgsl`'s repeated tile reads; wrote
-  `Glyph` `f32` points directly in parallel via `fill_transformed`; and made
-  `Pipeline::commit_level_results` atomic on error. T11 over all 12 changed Rust files:
-  481 mutants tested (118 in core/brodo/io + 177 in render/pipeline + 186 in `glyph.rs`),
-  none missed.
+- **Done, last**: `viskit-filters` deduplication refactoring (PLANNING.md §7), on
+  2026-12-06, no test changed: unified `Lerp` into `Blend` in `gather.rs`, shared
+  `all_image_points_f64` in `grid.rs` across `clip.rs`, `glyph.rs` and `slice.rs`, and
+  extracted shared 3D Marching Cubes (`extract_image_surfaces`) into `marching_cubes.rs`
+  for `slice.rs` and `contour.rs` (removing `contour.rs`'s intermediate `IsoMesh` copy).
+  T11 over all 7 changed files: 786 mutants tested (515 across `gather.rs`, `grid.rs`,
+  `clip.rs`, `glyph.rs`, `slice.rs`, `contour.rs` + 271 in `marching_cubes.rs`), none
+  missed.
 - **Next**: preparing viskit to be published.
 - **Unresolved**: for 0.7 (ADR-0027, amended), as the owner decided on 2026-12-05:
   `Screen::resize` and the reconfigure in `Screen::draw` configure the surface outside an

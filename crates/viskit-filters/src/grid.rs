@@ -87,6 +87,23 @@ impl ImageTopology {
     }
 }
 
+/// Expands all `ImageData` points in index order into explicit `Float64` coordinates.
+pub(crate) fn all_image_points_f64(image: &ImageData) -> Result<Points, Error> {
+    let [nx, ny, _] = image.dimensions();
+    let origin = image.origin();
+    let spacing = image.spacing();
+    let stride_xy = nx * ny;
+    let mut coords = vec![0.0_f64; image.n_points() * 3];
+    coords.par_chunks_exact_mut(3).enumerate().for_each(|(pt, dst)| {
+        let ijk = [pt % nx, (pt / nx) % ny, pt / stride_xy];
+        for axis in 0..3 {
+            let c = u64::try_from(ijk[axis]).unwrap_or(u64::MAX);
+            dst[axis] = origin[axis] + from_u64(c) * spacing[axis];
+        }
+    });
+    Ok(Points::new(DataArray::F64(Arc::from(coords)))?)
+}
+
 /// Expands selected `ImageData` point indices into explicit `Float64` coordinates.
 pub(crate) fn image_points_f64(image: &ImageData, kept_points: &[usize]) -> Result<Points, Error> {
     let [nx, ny, _] = image.dimensions();

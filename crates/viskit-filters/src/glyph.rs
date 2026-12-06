@@ -10,7 +10,7 @@ use viskit_core::{
 };
 
 use crate::gather::{gather_attributes, resolve_scalar, scalar_as_f64};
-use crate::grid::{image_points_f64, mesh_point_xyz};
+use crate::grid::{all_image_points_f64, mesh_point_xyz};
 use crate::{Error, Filter, ScalarSource};
 
 /// Which three-component point array provides orientation vectors for [`Glyph`].
@@ -86,8 +86,7 @@ impl Filter<ImageData> for Glyph {
     type Output = PolyData;
 
     fn execute(&self, input: &ImageData) -> Result<PolyData, Error> {
-        let pt_ids: Vec<usize> = (0..input.n_points()).collect();
-        let points = image_points_f64(input, &pt_ids)?;
+        let points = all_image_points_f64(input)?;
         glyph_dataset(self, &points, input.point_data(), input.field_data(), false)
     }
 }

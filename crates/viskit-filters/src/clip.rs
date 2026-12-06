@@ -16,7 +16,7 @@ use crate::gather::{
     WeightedSample, blend_attributes, blend_data_array, gather_attributes, len_f64, resolve_scalar,
     scalar_as_f64,
 };
-use crate::grid::{ImageTopology, IndexedCell, image_points_f64, mesh_distances, poly_cells};
+use crate::grid::{ImageTopology, IndexedCell, all_image_points_f64, mesh_distances, poly_cells};
 use crate::marching_cubes::VOXEL_TO_HEX;
 use crate::{Error, Filter, Plane, ScalarSource};
 
@@ -136,8 +136,7 @@ fn clip_image_data(image: &ImageData, clip: &Clip) -> Result<UnstructuredGrid, E
         let _ = eval_clip_values(clip, &pts, image.point_data())?;
         return empty_ug(image.point_data(), image.cell_data(), image.field_data());
     }
-    let pt_ids: Vec<usize> = (0..image.n_points()).collect();
-    let points = image_points_f64(image, &pt_ids)?;
+    let points = all_image_points_f64(image)?;
     let dims = image.dimensions();
     let topo = ImageTopology::from_dimensions(dims);
     let sp = image.spacing();
@@ -145,7 +144,7 @@ fn clip_image_data(image: &ImageData, clip: &Clip) -> Result<UnstructuredGrid, E
     let flip = sp[0].is_sign_negative() ^ sp[1].is_sign_negative() ^ sp[2].is_sign_negative();
     let perm = if flip { FLIPPED_VOXEL_TO_HEX } else { VOXEL_TO_HEX };
     let n_cells = image.n_cells();
-    let stride = topo.corners(0).1;
+    let stride = topo.n_corners;
     let mut flat = Vec::with_capacity(n_cells * stride);
     for c in 0..n_cells {
         let (corners, len) = topo.corners(c);

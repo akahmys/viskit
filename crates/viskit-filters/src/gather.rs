@@ -125,82 +125,7 @@ pub(crate) struct EdgeSample {
     pub(crate) t: f64,
 }
 
-trait Lerp: Copy + Default + Send + Sync {
-    fn lerp(a: Self, b: Self, t: f64) -> Self;
-}
-
-impl Lerp for f64 {
-    fn lerp(a: Self, b: Self, t: f64) -> Self {
-        a + t * (b - a)
-    }
-}
-
-impl Lerp for f32 {
-    fn lerp(a: Self, b: Self, t: f64) -> Self {
-        #[expect(clippy::cast_possible_truncation, reason = "interpolating Float32 point data")]
-        let out = (f64::from(a) + t * (f64::from(b) - f64::from(a))) as f32;
-        out
-    }
-}
-
-macro_rules! impl_signed_lerp {
-    ($($t:ty),+) => {
-        $(impl Lerp for $t {
-            fn lerp(a: Self, b: Self, t: f64) -> Self {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "convex combination of valid integers rounds inside target range"
-                )]
-                let out = (f64::from(a) + t * (f64::from(b) - f64::from(a))).round() as Self;
-                out
-            }
-        })+
-    };
-}
-
-macro_rules! impl_unsigned_lerp {
-    ($($t:ty),+) => {
-        $(impl Lerp for $t {
-            fn lerp(a: Self, b: Self, t: f64) -> Self {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "convex combination of non-negative integers rounds inside target range"
-                )]
-                let out = (f64::from(a) + t * (f64::from(b) - f64::from(a))).round() as Self;
-                out
-            }
-        })+
-    };
-}
-
-impl_signed_lerp!(i8, i16, i32);
-impl_unsigned_lerp!(u8, u16, u32);
-
-impl Lerp for i64 {
-    fn lerp(a: Self, b: Self, t: f64) -> Self {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "convex combination saturates at i64 bounds"
-        )]
-        let out = (from_i64(a) + t * (from_i64(b) - from_i64(a))).round() as i64;
-        out
-    }
-}
-
-impl Lerp for u64 {
-    fn lerp(a: Self, b: Self, t: f64) -> Self {
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "convex combination saturates at u64 bounds"
-        )]
-        let out = (from_u64(a) + t * (from_u64(b) - from_u64(a))).round() as u64;
-        out
-    }
-}
-
-fn interpolate_tuples<T: Lerp>(src: &[T], components: usize, samples: &[EdgeSample]) -> Vec<T> {
+fn interpolate_tuples<T: Blend>(src: &[T], components: usize, samples: &[EdgeSample]) -> Vec<T> {
     let mut out = vec![T::default(); samples.len() * components];
     out.par_chunks_exact_mut(components).zip(samples.par_iter()).for_each(|(dst, sample)| {
         let s0 = sample.p0 * components;
@@ -209,7 +134,9 @@ fn interpolate_tuples<T: Lerp>(src: &[T], components: usize, samples: &[EdgeSamp
         } else {
             let s1 = sample.p1 * components;
             for (c, slot) in dst.iter_mut().enumerate() {
-                *slot = T::lerp(src[s0 + c], src[s1 + c], sample.t);
+                let a = src[s0 + c].to_f64();
+                let b = src[s1 + c].to_f64();
+                *slot = T::from_blended(a + sample.t * (b - a));
             }
         }
     });

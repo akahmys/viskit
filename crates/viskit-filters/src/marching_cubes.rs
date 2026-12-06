@@ -4,6 +4,12 @@
 //! implicit face disambiguation (separating `>=` corners on ambiguous faces), and strictly
 //! interior-diagonal ear clipping of the resulting face-edge cycles with `-∇` winding.
 
+use rayon::prelude::*;
+use viskit_core::{ImageData, PolyData};
+
+use crate::Error;
+use crate::gather::{EdgeSample, from_u64, image_triangles};
+
 /// Corner pairs of the 12 cube (`Voxel`) edges, ordered X, Y, then Z (`c0 < c1`).
 pub(crate) const EDGES: [[u8; 2]; 12] = [
     [0, 1],
@@ -204,6 +210,209 @@ const fn build_cell_table<const N: usize>(edges: &[[u8; 2]], faces: &[&[u8]]) ->
         mask += 1;
     }
     table
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum VertexKey {
+    Corner(usize),
+    Edge { axis: u8, p0: usize },
+}
+
+/// Extracts triangle surfaces across `levels` from a 3D `ImageData` whose point scalar field is
+/// given by `value_at(point_index)` (shared by `Contour` and 3D `ImageData` `Slice`).
+pub(crate) fn extract_image_surfaces<F>(
+    image: &ImageData,
+    levels: &[f64],
+    value_at: F,
+) -> Result<PolyData, Error>
+where
+    F: Fn(usize) -> f64 + Sync,
+{
+    let mut coords = Vec::new();
+    let mut samples = Vec::new();
+    let mut connectivity = Vec::new();
+    let mut source_cells = Vec::new();
+    for &level in levels {
+        extract_image_level(
+            image,
+            level,
+            &value_at,
+            &mut coords,
+            &mut samples,
+            &mut connectivity,
+            &mut source_cells,
+        );
+    }
+    image_triangles(image, coords, connectivity, &samples, &source_cells)
+}
+
+fn extract_image_level<F>(
+    image: &ImageData,
+    level: f64,
+    value_at: &F,
+    coords: &mut Vec<f64>,
+    samples: &mut Vec<EdgeSample>,
+    connectivity: &mut Vec<i64>,
+    source_cells: &mut Vec<usize>,
+) where
+    F: Fn(usize) -> f64 + Sync,
+{
+    let nz = image.dimensions()[2];
+    let slabs: Vec<Vec<(usize, [VertexKey; 3])>> =
+        (0..nz - 1).into_par_iter().map(|k| march_slab(image, level, value_at, k)).collect();
+    let total_tris: usize = slabs.iter().map(Vec::len).sum();
+    let mut keys = Vec::with_capacity(total_tris * 3);
+    for slab in &slabs {
+        for &(_, tri) in slab {
+            keys.extend_from_slice(&tri);
+        }
+    }
+    keys.sort_unstable();
+    keys.dedup();
+    let eval: Vec<([f64; 3], EdgeSample)> =
+        keys.par_iter().map(|&key| eval_vertex(image, level, value_at, key)).collect();
+    let base_vertex = samples.len();
+    samples.reserve(eval.len());
+    for (pos, sample) in eval {
+        coords.extend_from_slice(&pos);
+        samples.push(sample);
+    }
+    source_cells.reserve(total_tris);
+    for slab in &slabs {
+        for &(cell_index, tri) in slab {
+            for key in tri {
+                let local = keys.binary_search(&key).unwrap_or_default();
+                connectivity.push(i64::try_from(base_vertex + local).unwrap_or(i64::MAX));
+            }
+            source_cells.push(cell_index);
+        }
+    }
+}
+
+fn march_slab<F>(
+    image: &ImageData,
+    level: f64,
+    value_at: &F,
+    k: usize,
+) -> Vec<(usize, [VertexKey; 3])>
+where
+    F: Fn(usize) -> f64 + Sync,
+{
+    let [nx, ny, _] = image.dimensions();
+    let (cx, cy) = (nx - 1, ny - 1);
+    let stride_xy = nx * ny;
+    let mut out = Vec::new();
+    for j in 0..cy {
+        for i in 0..cx {
+            let base_pt = i + nx * (j + ny * k);
+            let Some(cv) = read_cube_values(value_at, base_pt, nx, stride_xy) else {
+                continue;
+            };
+            let cell = &TABLE[usize::from(cube_mask(&cv, level))];
+            let cell_index = i + cx * (j + cy * k);
+            for tri_idx in 0..usize::from(cell.count) {
+                let e = cell.tris[tri_idx];
+                let va = edge_crossing(e[0], base_pt, nx, stride_xy, &cv, level);
+                let vb = edge_crossing(e[1], base_pt, nx, stride_xy, &cv, level);
+                let vc = edge_crossing(e[2], base_pt, nx, stride_xy, &cv, level);
+                if va != vb && vb != vc {
+                    out.push((cell_index, [va, vb, vc]));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn read_cube_values<F>(value_at: &F, base: usize, nx: usize, stride_xy: usize) -> Option<[f64; 8]>
+where
+    F: Fn(usize) -> f64,
+{
+    let mut cv = [0.0_f64; 8];
+    for (c, slot) in cv.iter_mut().enumerate() {
+        let v = value_at(cube_corner_point(base, nx, stride_xy, c));
+        if !v.is_finite() {
+            return None;
+        }
+        *slot = v;
+    }
+    Some(cv)
+}
+
+fn cube_corner_point(base: usize, nx: usize, stride_xy: usize, corner: usize) -> usize {
+    base + (corner & 1) + ((corner >> 1) & 1) * nx + ((corner >> 2) & 1) * stride_xy
+}
+
+fn cube_mask(cv: &[f64; 8], level: f64) -> u8 {
+    let mut mask = 0_u8;
+    for (c, &v) in cv.iter().enumerate() {
+        if v >= level {
+            mask |= 1_u8 << c;
+        }
+    }
+    mask
+}
+
+fn edge_crossing(
+    edge: u8,
+    base: usize,
+    nx: usize,
+    stride_xy: usize,
+    cv: &[f64; 8],
+    level: f64,
+) -> VertexKey {
+    let [c0, c1] = EDGES[usize::from(edge)];
+    let v0 = cv[usize::from(c0)];
+    let v1 = cv[usize::from(c1)];
+    let t = (level - v0) / (v1 - v0);
+    let p0 = cube_corner_point(base, nx, stride_xy, usize::from(c0));
+    if t <= 0.0 {
+        return VertexKey::Corner(p0);
+    }
+    if t >= 1.0 {
+        return VertexKey::Corner(cube_corner_point(base, nx, stride_xy, usize::from(c1)));
+    }
+    VertexKey::Edge { axis: edge / 4, p0 }
+}
+
+pub(crate) fn grid_coords(point_index: usize, nx: usize, ny: usize) -> [usize; 3] {
+    [point_index % nx, (point_index / nx) % ny, point_index / (nx * ny)]
+}
+
+pub(crate) fn ijk_world_pos(origin: [f64; 3], spacing: [f64; 3], ijk: [usize; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|a| origin[a] + from_u64(u64::try_from(ijk[a]).unwrap_or(u64::MAX)) * spacing[a])
+}
+
+fn eval_vertex<F>(
+    image: &ImageData,
+    level: f64,
+    value_at: &F,
+    key: VertexKey,
+) -> ([f64; 3], EdgeSample)
+where
+    F: Fn(usize) -> f64,
+{
+    let [nx, ny, _] = image.dimensions();
+    let (origin, spacing) = (image.origin(), image.spacing());
+    match key {
+        VertexKey::Corner(p) => (
+            ijk_world_pos(origin, spacing, grid_coords(p, nx, ny)),
+            EdgeSample { p0: p, p1: p, t: 0.0 },
+        ),
+        VertexKey::Edge { axis, p0 } => {
+            let strides = [1, nx, nx * ny];
+            let a = usize::from(axis);
+            let p1 = p0 + strides[a];
+            let t = (level - value_at(p0)) / (value_at(p1) - value_at(p0));
+            let ijk = grid_coords(p0, nx, ny);
+            let pos = [0, 1, 2].map(|d| {
+                let c = from_u64(u64::try_from(ijk[d]).unwrap_or(u64::MAX))
+                    + if d == a { t } else { 0.0 };
+                origin[d] + c * spacing[d]
+            });
+            (pos, EdgeSample { p0, p1, t })
+        }
+    }
 }
 
 #[cfg(test)]
