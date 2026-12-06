@@ -47,6 +47,10 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
 - **Done, last**: `Pipeline::set_filter` and `set_input` refuse a handle whose output kind
   is not the node's, as `set_filter`'s rustdoc promised, on 2026-12-06; a handle of
   another pipeline had passed. Its 75 mutants in `pipeline.rs`: 52 caught, 23 unviable.
+- **Done, last**: the march's shader keeps the upper end of the range it cuts its cubic's
+  roots to at least 0, on 2026-12-06, as WGSL's `clamp` with its low above its high gives
+  either bound as the backend chooses; that the end is ever negative was not shown, so no
+  test fails without it.
 - **Next**: the rest of 0.6.1, fixing what a review of 0.6.0 found, then preparing viskit
   to be published.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose

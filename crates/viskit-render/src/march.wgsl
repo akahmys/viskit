@@ -206,7 +206,9 @@ fn first_root(c: vec4<f32>, h: f32) -> f32 {
     } else if abs(qb) > 0.0 {
         r = vec2<f32>(-qc / qb, 0.0);
     }
-    let cut = clamp(r, vec2<f32>(0.0), vec2<f32>(h));
+    // `clamp` with its low above its high gives either bound, as the backend chooses; `h` is
+    // kept at least 0 so that it cannot.
+    let cut = clamp(r, vec2<f32>(0.0), vec2<f32>(max(h, 0.0)));
     let lo = min(cut.x, cut.y);
     let hi = max(cut.x, cut.y);
     let first = piece(c, 0.0, lo);
