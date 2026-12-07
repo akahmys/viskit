@@ -84,7 +84,16 @@ def attribute_lines(where, data, numpy_support, active=True):
 def describe(path):
     import vtk
 
-    reader = vtk.vtkXMLGenericDataObjectReader()
+    if path.endswith(".vtk"):
+        reader = vtk.vtkGenericDataObjectReader()
+        reader.ReadAllScalarsOn()
+        reader.ReadAllVectorsOn()
+        reader.ReadAllNormalsOn()
+        reader.ReadAllTCoordsOn()
+        reader.ReadAllTensorsOn()
+        reader.ReadAllFieldsOn()
+    else:
+        reader = vtk.vtkXMLGenericDataObjectReader()
     reader.SetFileName(path)
     reader.Update()
     data = reader.GetOutput()

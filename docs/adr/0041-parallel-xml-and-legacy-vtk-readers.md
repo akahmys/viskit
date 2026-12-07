@@ -44,8 +44,9 @@ On 2026-12-07, the owner decided all three points of Stage 7 in the session.
 3. **Semver and verification**:
    - Reuse existing `viskit_io::Error` variants so `1.x` compatibility holds (TESTING.md V9).
    - Extend `scripts/audit/vtk_golden.py` to generate VTK 9.7.2 golden files for parallel
-     and legacy formats (TESTING.md T13), and add `fuzz/` targets for every new reader
-     entry point (TESTING.md T6).
+     and legacy formats and `scripts/audit/vtk_oracle.py` to read `.vtk` via
+     `vtkGenericDataObjectReader` (TESTING.md T13), and add `fuzz/` targets for every new
+     reader entry point (TESTING.md T6).
 
 ## Consequences
 

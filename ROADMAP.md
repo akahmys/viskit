@@ -16,13 +16,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: published viskit `1.1.0` on GitHub and crates.io (all seven crates),
-  answered `Q-013` in ADR-0041, documented `.pvtu`/`.pvtp`/`.pvti` in `docs/formats.md`
-  §9, generated VTK 9.7.2 parallel golden files, and implemented `read_pvtu`, `read_pvtp`
-  and `read_pvti` with fuzz target `read_parallel`.
-- **Next**: Stage 7 — document legacy `.vtk` in `docs/formats.md`, generate VTK 9.7.2
-  legacy golden files, and implement `read_vtk` (ASCII and big-endian binary, pre-5.1 and
-  5.1 cells) with its fuzz target (ADR-0041).
+- **Done, last**: documented legacy `.vtk` in `docs/formats.md` §10, generated 8 VTK 9.7.2
+  legacy golden files (v4.2 and v5.1, ASCII and big-endian binary across
+  `UnstructuredGrid`, `PolyData` and `StructuredPoints`), and implemented `read_vtk` with
+  fuzz target `read_vtk` (ADR-0041).
+- **Next**: Stage 7 closing — retrospective and refactoring (PLANNING.md §7), closing
+  checks chosen by the owner (`T6` fuzzing and `T11` mutants), and version `1.2.0`
+  (TESTING.md V2).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -215,18 +215,20 @@ and perspective scenes verified against `f64` reference checks and golden images
 - [x] Q-013 answered (§3) in ADR-0041: parallel XML readers return a `MultiBlock` of
       pieces (`Source` as block name), and legacy `.vtk` uses a single `read_vtk` entry
       point
-- [ ] `docs/formats.md`: legacy `.vtk` (pre-5.1 and 5.1 cell layouts, ASCII and big-endian
-      binary) stated before code (TESTING.md T13); XML parallel pieces (`.pvtu`, `.pvtp`,
-      `.pvti`) stated in §9 (ADR-0041)
-- [ ] Golden files written by VTK (`scripts/audit/vtk_golden.py`) for legacy `.vtk`;
-      parallel `.pvtu`/`.pvtp`/`.pvti` generated (TESTING.md T13)
-- [ ] `viskit-io`: legacy `.vtk` reader (`StructuredPoints`, `PolyData`,
-      `UnstructuredGrid`, ASCII and big-endian binary) under caller-set allocation limits,
-      listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
+- [x] `docs/formats.md`: legacy `.vtk` (pre-5.1 and 5.1 cell layouts, ASCII and big-endian
+      binary) stated in §10 and XML parallel pieces (`.pvtu`, `.pvtp`, `.pvti`) stated in
+      §9 before code (TESTING.md T13, ADR-0041)
+- [x] Golden files written by VTK (`scripts/audit/vtk_golden.py`) for legacy `.vtk` and
+      parallel `.pvtu`/`.pvtp`/`.pvti` (TESTING.md T13)
+- [x] `viskit-io`: legacy `.vtk` reader (`read_vtk`: `StructuredPoints`, `PolyData`,
+      `UnstructuredGrid`, ASCII and big-endian binary, pre-5.1 and 5.1 cells) under
+      caller-set allocation limits, listed in `UNTRUSTED_INPUT` (CODING.md Rule 3,
+      ADR-0041)
 - [x] `viskit-io`: parallel XML piece readers (`read_pvtu`, `read_pvtp`, `read_pvti`)
       under caller-set allocation limits, resolving piece paths strictly within the parent
       directory, listed in `UNTRUSTED_INPUT` (CODING.md Rule 3, ADR-0041)
-- [ ] Fuzz targets in `fuzz/` for every new reader entry point (TESTING.md T6)
+- [x] Fuzz targets in `fuzz/` for every new reader entry point (`read_parallel`,
+      `read_vtk`; TESTING.md T6)
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 - [ ] The closing checks the owner chooses, T6's (900 s per new target) and T11's runs;
       the version `1.2.0` (TESTING.md V2)

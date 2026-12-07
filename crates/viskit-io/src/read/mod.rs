@@ -5,6 +5,8 @@
 
 mod array;
 mod block;
+mod legacy;
+mod legacy_values;
 mod parallel;
 mod tree;
 mod vti;
@@ -20,6 +22,7 @@ use crate::Error;
 use crate::compress::Compression;
 use block::{Encoding, Order, Width};
 
+pub use legacy::read_vtk;
 pub use parallel::{read_pvti, read_pvtp, read_pvtu};
 pub use vti::read_vti;
 pub use vtm::read_vtm;

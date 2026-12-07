@@ -8,7 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use lines::{grid_lines, image_lines, poly_lines, tree_lines};
-use viskit_io::{Error, ReadOptions, read_vti, read_vtm, read_vtp, read_vtu};
+use viskit_core::DataObject;
+use viskit_io::{Error, ReadOptions, read_vti, read_vtk, read_vtm, read_vtp, read_vtu};
 
 /// A limit far above any golden file's needs.
 const LIMIT: u64 = 1 << 26;
@@ -85,4 +86,23 @@ fn every_golden_image_is_read_as_vtk_reads_it() {
 fn every_golden_tree_is_read_as_vtk_reads_it() {
     let options = ReadOptions::new(LIMIT);
     each_path("tree-", 2, |path| Ok(tree_lines(&read_vtm(path, &options)?)));
+}
+
+#[test]
+fn every_golden_legacy_vtk_is_read_as_vtk_reads_it() {
+    let options = ReadOptions::new(LIMIT);
+    each("legacy-", 8, |bytes| {
+        Ok(match read_vtk(bytes, &options)? {
+            DataObject::Unstructured(g) => grid_lines(&g),
+            DataObject::Poly(p) => poly_lines(&p),
+            DataObject::Image(i) => {
+                let mut l = image_lines(&i);
+                if let Some(first) = l.first_mut() {
+                    *first = "kind vtkStructuredPoints".to_owned();
+                }
+                l
+            }
+            DataObject::Multi(_) | DataObject::Sparse(_) => Vec::new(),
+        })
+    });
 }

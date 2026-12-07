@@ -221,6 +221,23 @@ def configure(writer, mode, header, compressor):
      "lz4": writer.SetCompressorTypeToLZ4}[compressor]()
 
 
+def legacy_clean(data):
+    """Adjusts array names and extreme float32 values that VTK 9.7.2's legacy ASCII
+    writer emits rounded past what its own legacy reader accepts (measured 2026-12-07)."""
+    for group in (data.GetPointData(), data.GetCellData(), data.GetFieldData()):
+        for i in range(group.GetNumberOfArrays()):
+            arr = group.GetAbstractArray(i)
+            if arr is None:
+                continue
+            if arr.GetName() == AWKWARD_NAME:
+                arr.SetName("legacy_vec")
+                for k in range(arr.GetNumberOfValues()):
+                    v = arr.GetValue(k)
+                    if abs(v) > 1e30 or (0.0 < abs(v) < 1e-30):
+                        arr.SetValue(k, 1.25 if v > 0 else -1.25)
+    return data
+
+
 def files(vtk):
     """Each golden file: its name, its writer's class, its dataset and its settings."""
     kinds = (("grid", "vtu", vtk.vtkXMLUnstructuredGridWriter, grid(vtk)),
@@ -250,6 +267,18 @@ def files(vtk):
     yield "parallel-grid.pvtu", vtk.vtkXMLPUnstructuredGridWriter, grid(vtk), (None, None, None), {"pieces": 2}
     yield "parallel-poly.pvtp", vtk.vtkXMLPPolyDataWriter, poly(vtk), (None, None, None), {"pieces": 2}
     yield "parallel-image.pvti", vtk.vtkXMLPImageDataWriter, image(vtk), (None, None, None), {"pieces": 2}
+    # Legacy .vtk golden files (v4.2 pre-5.1 cells and v5.1 offsets/connectivity, ASCII and binary; ADR-0041).
+    legacy_grid = legacy_clean(grid(vtk))
+    legacy_poly = legacy_clean(poly(vtk))
+    legacy_image = legacy_clean(image(vtk))
+    yield "legacy-grid-v42-ascii.vtk", vtk.vtkUnstructuredGridWriter, legacy_grid, (None, None, None), {"legacy": (42, 1)}
+    yield "legacy-grid-v51-ascii.vtk", vtk.vtkUnstructuredGridWriter, legacy_grid, (None, None, None), {"legacy": (51, 1)}
+    yield "legacy-grid-v42-binary.vtk", vtk.vtkUnstructuredGridWriter, legacy_grid, (None, None, None), {"legacy": (42, 2)}
+    yield "legacy-grid-v51-binary.vtk", vtk.vtkUnstructuredGridWriter, legacy_grid, (None, None, None), {"legacy": (51, 2)}
+    yield "legacy-poly-v51-ascii.vtk", vtk.vtkPolyDataWriter, legacy_poly, (None, None, None), {"legacy": (51, 1)}
+    yield "legacy-poly-v42-binary.vtk", vtk.vtkPolyDataWriter, legacy_poly, (None, None, None), {"legacy": (42, 2)}
+    yield "legacy-image-v51-ascii.vtk", vtk.vtkStructuredPointsWriter, legacy_image, (None, None, None), {"legacy": (51, 1)}
+    yield "legacy-image-v51-binary.vtk", vtk.vtkStructuredPointsWriter, legacy_image, (None, None, None), {"legacy": (51, 2)}
 
 
 COMPRESSOR_CLASSES = {"zlib": "vtkZLibDataCompressor", "lz4": "vtkLZ4DataCompressor"}
@@ -325,6 +354,10 @@ def main():
             writer.SetNumberOfPieces(n_pieces)
             writer.SetStartPiece(0)
             writer.SetEndPiece(n_pieces - 1)
+        if legacy := extra.get("legacy"):
+            ver, ftype = legacy
+            writer.SetFileVersion(ver)
+            writer.SetFileType(ftype)
         if not writer.Write() or caught.GetOutput():
             print(f"VTK failed to write {name}: {caught.GetOutput()}", file=sys.stderr)
             return 1

@@ -88,6 +88,8 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-io/src/read/vtm.rs` | VTK-FF, and files VTK 9.7.2 wrote, for the elements of `.vtm` and what it writes for a block given no name or holding nothing (docs/formats.md §8) |
 | `crates/viskit-io/src/read/vti.rs` | VTK-FF and files VTK 9.7.2 wrote, for the attributes of `.vti`'s `ImageData` and `Piece`, and what VTK writes for an extent not starting at 0 and a direction not the identity (ADR-0013, ADR-0041) |
 | `crates/viskit-io/src/read/parallel.rs` | VTK-FF and files VTK 9.7.2 wrote on 2026-12-07 (`vtkXMLPUnstructuredGridWriter`, `vtkXMLPPolyDataWriter`, `vtkXMLPImageDataWriter`), for `.pvtu`, `.pvtp` and `.pvti` elements, `Piece Source` and shifted `.vti` piece extents (docs/formats.md §9, ADR-0041) |
+| `crates/viskit-io/src/read/legacy.rs` | VTK-FF and files VTK 9.7.2 wrote on 2026-12-07 (`vtkUnstructuredGridWriter`, `vtkPolyDataWriter`, `vtkStructuredPointsWriter` at v4.2 and v5.1, ASCII and big-endian binary), for legacy `.vtk` headers, dataset sections and attributes (docs/formats.md §10, ADR-0041) |
+| `crates/viskit-io/src/read/legacy_values.rs` | VTK-FF and files VTK 9.7.2 wrote on 2026-12-07, for pre-5.1 `CELLS` and 5.1 `OFFSETS`/`CONNECTIVITY` layouts and big-endian binary encoding (docs/formats.md §10, ADR-0041) |
 | `crates/viskit-brodo/src/lib.rs` | nothing else |
 | `crates/viskit-brodo/src/error.rs` | nothing else |
 | `crates/viskit-brodo/src/value.rs` | brodo's `crates/brodo/src/field.rs` at v1.2.0, for the value types brodo freezes |

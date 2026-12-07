@@ -281,3 +281,44 @@ origin to `origin[a] + first * spacing[a]` with dimensions `last - first + 1` (A
 `VTKFile` `type` or piece extension, a `Piece` without `Source`, a path leaving the
 parallel file's directory, an unknown child element, a `.vti` piece whose shifted origin
 is not finite, and any error refused by the piece reader.
+
+## 10. Reading legacy `.vtk`
+
+`viskit_io::read_vtk` reads VTK's legacy `.vtk` format (versions `2.0` to `5.1`, `ASCII`
+and big-endian `BINARY`) into a `DataObject` (`ImageData`, `PolyData` or
+`UnstructuredGrid`) under a caller-set allocation limit (`ReadOptions`, ADR-0041).
+
+**Header**: four lines: `# vtk DataFile Version <major>.<minor>` (versions `2.0` through
+`5.1`), a free-form title line, `ASCII` or `BINARY`, and `DATASET <kind>` where `<kind>`
+is `STRUCTURED_POINTS`, `POLYDATA` or `UNSTRUCTURED_GRID`.
+
+**Geometry and topology**:
+
+- `STRUCTURED_POINTS`: `DIMENSIONS nx ny nz`, `SPACING sx sy sz` (or `ASPECT_RATIO`) and
+  `ORIGIN ox oy oz`, in any order.
+- `POLYDATA`: `POINTS n <type>` (`float` or `double`), and optional `VERTICES`, `LINES`,
+  `POLYGONS` and `TRIANGLE_STRIPS`.
+- `UNSTRUCTURED_GRID`: `POINTS n <type>` (`float` or `double`), `CELLS` and `CELL_TYPES n`
+  (linear cell types 1 to 14, ADR-0006).
+- **Cell layouts**: both pre-5.1 (`<KEYWORD> n_cells size` followed by `size` 32-bit
+  integers `[k, p0, ..., p_{k-1}, ...]`) and 5.1 (`<KEYWORD> n_offsets n_conn` followed by
+  `OFFSETS <int_type>` and `CONNECTIVITY <int_type>`) are read into `i64` offsets and
+  connectivity (ADR-0004).
+- `FIELD <name> n_arrays` may appear at dataset level (read into `field_data`) or inside
+  `POINT_DATA` / `CELL_DATA`.
+
+**Attributes** (`POINT_DATA n` and `CELL_DATA n`): `SCALARS name type [numComp]` (with
+`LOOKUP_TABLE default`), `VECTORS name type`, `NORMALS name type`,
+`TEXTURE_COORDINATES name dim type`, `TENSORS name type` and `FIELD name n_arrays`. The
+first `SCALARS`, `VECTORS`, `NORMALS`, `TEXTURE_COORDINATES` or `TENSORS` in each
+association becomes the active array for that role. Element types map as: `float` -> `F32`,
+`double` -> `F64`, `char`/`signed_char` -> `I8`, `unsigned_char` -> `U8`, `short` -> `I16`,
+`unsigned_short` -> `U16`, `int` -> `I32`, `unsigned_int` -> `U32`,
+`long`/`vtktypeint64` -> `I64`, `unsigned_long`/`vtktypeuint64` -> `U64`. In `BINARY`
+mode, numeric values are big-endian.
+
+**Refused**, each by an error naming it (CODING.md Rule 21): a missing or unsupported
+header or version outside `2.0` to `5.1`; an encoding other than `ASCII` or `BINARY`; a
+dataset kind other than the three; an unsupported element type (`bit`, `string`, etc.); a
+custom `LOOKUP_TABLE` other than `default`; truncated or non-numeric values; a read
+exceeding `ReadOptions`' limit; and what the dataset's constructor refuses (ADR-0009).
