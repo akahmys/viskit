@@ -16,11 +16,11 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: added `Actor::scalars(poly, &map)` (active point/cell scalar colouring)
-  and `Actor::lit(bool)` (camera-headlight shading matching `Actor::isosurface`) in
-  `viskit-render` (ADR-0040).
-- **Next**: Stage 6 — implement `Camera::perspective` and shared `OrbitController` in
-  `viskit-render`, updating `examples/view.rs` and `examples/web.rs` (ADR-0040).
+- **Done, last**: added `Camera::perspective` and `OrbitController` (`orbit`, `pan`,
+  `zoom`) to `viskit-render` and shared `OrbitController` across `examples/view.rs` and
+  `examples/web.rs` (ADR-0040).
+- **Next**: Stage 6 closing — retrospective and refactoring (PLANNING.md §7), closing
+  checks chosen by the owner (`T11` mutants run), and version `1.1.0` (TESTING.md V2).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -190,8 +190,9 @@ owner on 2026-12-07.
 - [x] `viskit-render`: scalar-coloured and camera-lit `PolyData` triangles, verified
       against `f64` reference checks and golden images (TESTING.md §1, Image tier;
       ADR-0040)
-- [ ] `viskit-render`: `Camera::perspective` and a small input-agnostic orbit/pan/zoom
+- [x] `viskit-render`: `Camera::perspective` and a small input-agnostic orbit/pan/zoom
       controller (ARCHITECTURE.md §9) shared by `examples/view.rs` and `examples/web.rs`
+      (ADR-0040)
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 - [ ] The closing checks the owner chooses, T11's run; the version `1.1.0` (TESTING.md V2)
 

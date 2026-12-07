@@ -94,6 +94,7 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-render/src/error.rs` | nothing else |
 | `crates/viskit-render/src/image.rs` | nothing else |
 | `crates/viskit-render/src/camera.rs` | VTK-CAM, for what a parallel camera's four values mean |
+| `crates/viskit-render/src/controller.rs` | nothing else |
 | `crates/viskit-render/src/scene.rs` | nothing else |
 | `crates/viskit-render/src/colour.rs` | VTK-CTF, for a colour map's values outside its range; matplotlib's CC0 Viridis and Plasma control points and Moreland (2009), "Diverging Color Maps for Scientific Visualization", for the Cool-Warm anchor colours (ADR-0040) |
 | `crates/viskit-render/src/slice.rs` | nothing else |

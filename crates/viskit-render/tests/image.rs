@@ -14,7 +14,9 @@ use viskit_core::{
     Array, Attribute, Attributes, CellArray, DataArray, DataObject, ImageData, MultiBlock, Points,
     PolyData,
 };
-use viskit_render::{Actor, Axis, Camera, ColourMap, Error, Image, Renderer, Scene};
+use viskit_render::{
+    Actor, Axis, Camera, ColourMap, Error, Image, OrbitController, Renderer, Scene,
+};
 
 type Triangle = [[f64; 3]; 3];
 
@@ -691,6 +693,99 @@ fn a_slice_refuses_what_it_does_not_colour_by_name() {
     // Finite origin and spacing whose cut cell's corner overflows.
     assert_eq!(at(&grid([0.0; 3], [1.0, 1e308, 1.0]), 0.5), Err(Error::GridNotFinite));
     assert_eq!(at(&grid([0.0; 3], [1.0, 1e308, 1.0]), 99.0), Ok(()));
+}
+
+fn unit_square(z: f64, colour: [u8; 3]) -> Actor {
+    let p = poly(&Part {
+        triangles: vec![
+            [[-1.0, -1.0, z], [1.0, -1.0, z], [1.0, 1.0, z]],
+            [[-1.0, -1.0, z], [1.0, 1.0, z], [-1.0, 1.0, z]],
+        ],
+        colour,
+        f32: false,
+    });
+    Actor::new(&p, colour).unwrap()
+}
+
+#[test]
+fn perspective_camera_projects_foreshortened_triangles_and_clips_behind_camera() {
+    let pi = std::f64::consts::PI;
+    for (focal, pos, up, fov, want) in [
+        ([f64::NAN, 0.0, 0.0], [0.0, 0.0, 4.0], [0.0, 1.0, 0.0], 1.0, Error::CameraNotFinite),
+        ([0.0; 3], [0.0, 0.0, 4.0], [0.0, 1.0, 0.0], 0.0, Error::ParallelScale(0.0)),
+        ([0.0; 3], [0.0, 0.0, 4.0], [0.0, 1.0, 0.0], pi, Error::ParallelScale(pi)),
+        ([0.0; 3], [0.0; 3], [0.0, 1.0, 0.0], 1.0, Error::NoDirection),
+        ([0.0; 3], [0.0, 0.0, 4.0], [0.0, 0.0, 1.0], 1.0, Error::ViewUp),
+    ] {
+        assert_eq!(Camera::perspective(focal, pos, up, fov), Err(want));
+    }
+    let cam = Camera::perspective([0.0; 3], [0.0, 0.0, 4.0], [0.0, 1.0, 0.0], pi * 0.5).unwrap();
+    let mut scene = Scene::new(cam.clone(), [0, 0, 0]);
+    scene.add(unit_square(0.0, [40, 200, 60]));
+    scene.add(unit_square(2.0, [220, 50, 50]));
+    let behind = poly(&Part {
+        triangles: vec![[[-10.0, -10.0, 6.0], [10.0, -10.0, 6.0], [0.0, 10.0, 6.0]]],
+        colour: [255, 255, 0],
+        f32: false,
+    });
+    scene.add(Actor::new(&behind, [255, 255, 0]).unwrap());
+    let img = Renderer::headless().unwrap().draw(&scene, 64, 32).unwrap();
+    assert_eq!(img.pixel(32, 16), Some([220, 50, 50, 255]));
+    assert_eq!(img.pixel(26, 16), Some([220, 50, 50, 255]));
+    assert_eq!(img.pixel(20, 16), Some([0, 0, 0, 255]));
+    assert_eq!(img.pixel(32, 10), Some([220, 50, 50, 255]));
+    assert_eq!(img.pixel(32, 4), Some([0, 0, 0, 255]));
+    let straddle = poly(&Part {
+        triangles: vec![[[-1.0, -1.0, 1.0], [1.0, -1.0, 1.0], [0.0, 1.5, 6.0]]],
+        colour: [80, 120, 240],
+        f32: false,
+    });
+    let mut s2 = Scene::new(cam, [0, 0, 0]);
+    s2.add(Actor::new(&straddle, [80, 120, 240]).unwrap());
+    assert_eq!(
+        Renderer::headless().unwrap().draw(&s2, 32, 32).unwrap().pixel(16, 16),
+        Some([80, 120, 240, 255])
+    );
+}
+
+#[test]
+fn orbit_controller_orbits_pans_zooms_and_builds_cameras() {
+    let mut ctrl = OrbitController::from_bounds([0.0, 2.0, 4.0], [4.0, 8.0, 12.0]);
+    for (got, want) in ctrl.focal().into_iter().zip([2.0, 5.0, 8.0]) {
+        assert!((got - want).abs() < 1e-12);
+    }
+    let (init_scale, init_dist) = (ctrl.scale(), ctrl.distance());
+    let c0 = ctrl.parallel_camera().unwrap();
+    assert!(ctrl.perspective_camera(std::f64::consts::FRAC_PI_3).is_ok());
+    assert!(ctrl.perspective_camera(0.0).is_err());
+
+    ctrl.orbit(0.4, 0.2);
+    assert_ne!(ctrl.parallel_camera().unwrap(), c0);
+    ctrl.orbit(0.0, 100.0);
+    assert!(ctrl.parallel_camera().is_ok());
+    ctrl.orbit(0.0, -200.0);
+    assert!(ctrl.parallel_camera().is_ok());
+
+    let before = ctrl.focal();
+    ctrl.pan(3.0, -2.0);
+    let after = ctrl.focal();
+    let moved = [after[0] - before[0], after[1] - before[1], after[2] - before[2]];
+    let len = (moved[0] * moved[0] + moved[1] * moved[1] + moved[2] * moved[2]).sqrt();
+    assert!((len - 3.0_f64.hypot(2.0)).abs() < 1e-12);
+    assert!(moved[2] < 0.0); // negative delta_up moves downward along +Z-up camera
+
+    ctrl.zoom(0.5);
+    assert!((ctrl.scale() - 0.5 * init_scale).abs() < 1e-12);
+    assert!((ctrl.distance() - 0.5 * init_dist).abs() < 1e-12);
+    let kept = (ctrl.scale(), ctrl.distance());
+    for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        ctrl.zoom(bad);
+        assert_eq!((ctrl.scale(), ctrl.distance()), kept);
+    }
+    ctrl.zoom(1e-6);
+    assert!(ctrl.scale() > 0.0 && ctrl.distance() > 0.0);
+    ctrl.zoom(1e9);
+    assert!(ctrl.scale().is_finite() && ctrl.distance().is_finite());
 }
 
 #[test]

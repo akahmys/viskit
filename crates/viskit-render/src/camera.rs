@@ -2,13 +2,20 @@
 
 use crate::Error;
 
+/// Projection parameters of a [`Camera`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Projection {
+    Parallel { scale: f64 },
+    Perspective { tan_half_fov: f64, focal_distance: f64 },
+}
+
 /// Where a scene is seen from, and how it is projected onto the image.
 ///
-/// A parallel projection, as VTK's camera names one: the direction of projection runs
-/// from `position` to `focal_point`, `view_up` (made perpendicular to it) points up the
-/// image, and `parallel_scale` is half the image's height in world units. The image's
-/// right is the direction of projection crossed with the view up. ARCHITECTURE.md §9 has
-/// the rest.
+/// Supports parallel projection ([`Camera::parallel`]) and perspective projection
+/// ([`Camera::perspective`], ADR-0040): the direction of projection runs from `position`
+/// to `focal_point`, `view_up` (made perpendicular to it) points up the image, and the
+/// image's right is the direction of projection crossed with the view up. ARCHITECTURE.md
+/// §9 has the rest.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Camera {
     focal_point: [f64; 3],
@@ -16,7 +23,7 @@ pub struct Camera {
     forward: [f64; 3],
     right: [f64; 3],
     up: [f64; 3],
-    parallel_scale: f64,
+    projection: Projection,
 }
 
 impl Camera {
@@ -34,36 +41,115 @@ impl Camera {
         view_up: [f64; 3],
         parallel_scale: f64,
     ) -> Result<Self, Error> {
-        let values = focal_point.iter().chain(&position).chain(&view_up);
-        if !values.chain([&parallel_scale]).all(|v| v.is_finite()) {
-            return Err(Error::CameraNotFinite);
-        }
+        let b = basis(focal_point, position, view_up, parallel_scale)?;
         if parallel_scale <= 0.0 {
             return Err(Error::ParallelScale(parallel_scale));
         }
-        let forward = unit(sub(focal_point, position)).ok_or(Error::NoDirection)?;
-        let right = unit(cross(forward, view_up)).ok_or(Error::ViewUp)?;
         Ok(Self {
             focal_point,
             position,
-            forward,
-            right,
-            up: cross(right, forward),
-            parallel_scale,
+            forward: b.forward,
+            right: b.right,
+            up: b.up,
+            projection: Projection::Parallel { scale: parallel_scale },
         })
+    }
+
+    /// A camera with a perspective projection whose vertical field of view is
+    /// `fov_y_radians` (ADR-0040).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::CameraNotFinite`] if any value is not finite, [`Error::ParallelScale`] if
+    /// `fov_y_radians` is not strictly between `0` and `π`, [`Error::NoDirection`] if
+    /// `position` and `focal_point` give no direction, and [`Error::ViewUp`] if `view_up`
+    /// is zero or along that direction.
+    pub fn perspective(
+        focal_point: [f64; 3],
+        position: [f64; 3],
+        view_up: [f64; 3],
+        fov_y_radians: f64,
+    ) -> Result<Self, Error> {
+        let b = basis(focal_point, position, view_up, fov_y_radians)?;
+        if !(fov_y_radians > 0.0 && fov_y_radians < std::f64::consts::PI) {
+            return Err(Error::ParallelScale(fov_y_radians));
+        }
+        let tan_half_fov = (0.5 * fov_y_radians).tan();
+        Ok(Self {
+            focal_point,
+            position,
+            forward: b.forward,
+            right: b.right,
+            up: b.up,
+            projection: Projection::Perspective { tan_half_fov, focal_distance: b.distance },
+        })
+    }
+
+    /// Whether this camera uses perspective projection, returning `(tan_half_fov, near_clip)`
+    /// when it does.
+    pub(crate) fn perspective_params(&self) -> Option<(f64, f64)> {
+        match self.projection {
+            Projection::Parallel { .. } => None,
+            Projection::Perspective { tan_half_fov, focal_distance } => {
+                Some((tan_half_fov, focal_distance * 1e-6))
+            }
+        }
+    }
+
+    /// `point` in camera space: right, up, and distance in front of `position`.
+    pub(crate) fn to_view(&self, point: [f64; 3]) -> [f64; 3] {
+        let d = sub(point, self.position);
+        [dot(d, self.right), dot(d, self.up), dot(d, self.forward)]
     }
 
     /// A point in normalised device coordinates, `x` right and `y` up from -1 to 1 across
     /// an image of `aspect` (width over height), and its distance in front of the camera
     /// along the direction of projection.
     pub(crate) fn project(&self, point: [f64; 3], aspect: f64) -> [f64; 3] {
-        let d = sub(point, self.focal_point);
-        [
-            dot(d, self.right) / (self.parallel_scale * aspect),
-            dot(d, self.up) / self.parallel_scale,
-            dot(sub(point, self.position), self.forward),
-        ]
+        match self.projection {
+            Projection::Parallel { scale } => {
+                let d = sub(point, self.focal_point);
+                [
+                    dot(d, self.right) / (scale * aspect),
+                    dot(d, self.up) / scale,
+                    dot(sub(point, self.position), self.forward),
+                ]
+            }
+            Projection::Perspective { tan_half_fov, .. } => {
+                let v = self.to_view(point);
+                let hy = v[2] * tan_half_fov;
+                [v[0] / (hy * aspect), v[1] / hy, v[2]]
+            }
+        }
     }
+}
+
+struct Basis {
+    forward: [f64; 3],
+    right: [f64; 3],
+    up: [f64; 3],
+    distance: f64,
+}
+
+/// Validates camera inputs and returns the orthonormal basis and focal distance.
+fn basis(
+    focal_point: [f64; 3],
+    position: [f64; 3],
+    view_up: [f64; 3],
+    param: f64,
+) -> Result<Basis, Error> {
+    let values = focal_point.iter().chain(&position).chain(&view_up);
+    if !values.chain([&param]).all(|v| v.is_finite()) {
+        return Err(Error::CameraNotFinite);
+    }
+    let delta = sub(focal_point, position);
+    let distance = dot(delta, delta).sqrt();
+    if !(distance > 0.0 && distance.is_finite()) {
+        return Err(Error::NoDirection);
+    }
+    let forward = [delta[0] / distance, delta[1] / distance, delta[2] / distance];
+    let right = unit(cross(forward, view_up)).ok_or(Error::ViewUp)?;
+    Ok(Basis { forward, right, up: cross(right, forward), distance })
 }
 
 /// The camera's frame for an image of `aspect`: the focal point, the direction of
@@ -79,12 +165,18 @@ pub(crate) struct Frame {
 
 impl Camera {
     pub(crate) fn frame(&self, aspect: f64) -> Frame {
-        let width = self.parallel_scale * aspect;
+        let half_height = match self.projection {
+            Projection::Parallel { scale } => scale,
+            Projection::Perspective { tan_half_fov, focal_distance } => {
+                focal_distance * tan_half_fov
+            }
+        };
+        let width = half_height * aspect;
         Frame {
             focal_point: self.focal_point,
             forward: self.forward,
             right: self.right.map(|c| c * width),
-            up: self.up.map(|c| c * self.parallel_scale),
+            up: self.up.map(|c| c * half_height),
         }
     }
 

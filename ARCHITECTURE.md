@@ -343,7 +343,9 @@ Built in Stage 5 (ADR-0035):
   ADR-0040), unlit by default with optional camera-headlight shading (`Actor::lit`,
   `0.2 + 0.8 * |n · d|`, matching `Actor::isosurface`), and a
   `PolyData` holding vertices, lines, strips or a polygon of other than three points is
-  refused, naming it. The camera projects in parallel, as VTK's does: from its position
+  refused, naming it. The camera projects in parallel (`Camera::parallel`), as VTK's does, or in perspective
+  (`Camera::perspective`, vertical field of view in `(0, π)`, clipping triangles behind
+  the camera plane before projection; ADR-0040): from its position
   toward its focal point, its view up made perpendicular up the image, the image's right
   the direction crossed with the view up, and its parallel scale half the image's height
   in world units. The image is the background where no triangle covers a pixel's centre,
@@ -399,8 +401,9 @@ Built in Stage 5 (ADR-0035):
   `pollster::block_on`); `crates/viskit-render/examples/web.rs` and `web.html` attach
   `Screen` directly to a `<canvas>` via `SurfaceTarget::Canvas` and draw a synthetic
   sphere SDF `SparseVolume` isosurface and `ImageData` slice.
-- Interaction (orbit, pan, zoom) is a small trait over input events, outside the
-  renderer.
+- Built (ADR-0040): `OrbitController` holds input-event-agnostic orbit, pan and zoom
+  camera state outside the renderer and is shared by `examples/view.rs` and
+  `examples/web.rs`.
 
 ## 10. brodo (`viskit-brodo`, built in part)
 

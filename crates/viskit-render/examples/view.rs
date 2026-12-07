@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use brodo::view::GridView;
 use viskit_core::{DataObject, LEAF_EDGE, SparseVolume};
-use viskit_render::{Actor, Axis, Camera, ColourMap, Scene, Screen};
+use viskit_render::{Actor, Axis, Camera, ColourMap, OrbitController, Scene, Screen};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -19,8 +19,6 @@ use winit::window::{Window, WindowAttributes, WindowId};
 
 /// Radians turned per logical pixel dragged.
 const ORBIT_SENSITIVITY: f64 = 0.008;
-/// Maximum pitch angle from the horizontal plane, keeping view up off the view direction.
-const MAX_ELEVATION: f64 = 1.55;
 /// Scale multiplier per scroll line.
 const ZOOM_BASE: f64 = 0.9;
 
@@ -159,36 +157,19 @@ fn value_range(volume: &SparseVolume) -> [f64; 2] {
 struct ViewState {
     bounds_min: [f64; 3],
     bounds_max: [f64; 3],
-    focal: [f64; 3],
-    azimuth: f64,
-    elevation: f64,
-    distance: f64,
-    scale: f64,
-    min_scale: f64,
-    max_scale: f64,
+    controller: OrbitController,
     axis: Axis,
     slice_at: f64,
 }
 
 impl ViewState {
     fn new(bounds_min: [f64; 3], bounds_max: [f64; 3]) -> Self {
-        let focal = [0, 1, 2].map(|i| 0.5 * (bounds_min[i] + bounds_max[i]));
-        let extent = [0, 1, 2].map(|i| (bounds_max[i] - bounds_min[i]).max(1.0));
-        let diagonal =
-            (extent[0] * extent[0] + extent[1] * extent[1] + extent[2] * extent[2]).sqrt();
-        let scale = 0.6 * diagonal;
         let axis = Axis::Z;
         let slice_at = centre_slice(bounds_min, bounds_max, axis);
         Self {
             bounds_min,
             bounds_max,
-            focal,
-            azimuth: 0.7,
-            elevation: 0.45,
-            distance: diagonal,
-            scale,
-            min_scale: scale * 1e-3,
-            max_scale: scale * 1e3,
+            controller: OrbitController::from_bounds(bounds_min, bounds_max),
             axis,
             slice_at,
         }
@@ -196,15 +177,12 @@ impl ViewState {
 
     /// Turns the camera about its focal point from a pointer drag in pixels.
     fn orbit(&mut self, dx: f64, dy: f64) {
-        self.azimuth -= dx * ORBIT_SENSITIVITY;
-        self.elevation =
-            (self.elevation + dy * ORBIT_SENSITIVITY).clamp(-MAX_ELEVATION, MAX_ELEVATION);
+        self.controller.orbit(dx * ORBIT_SENSITIVITY, dy * ORBIT_SENSITIVITY);
     }
 
     /// Changes the parallel scale from a wheel scroll in lines (positive zooms in).
     fn zoom(&mut self, scroll_lines: f64) {
-        self.scale =
-            (self.scale * ZOOM_BASE.powf(scroll_lines)).clamp(self.min_scale, self.max_scale);
+        self.controller.zoom(ZOOM_BASE.powf(scroll_lines));
     }
 
     /// Chooses the slice's axis and places it at the centre of the bounds along that axis.
@@ -220,14 +198,7 @@ impl ViewState {
     }
 
     fn camera(&self) -> Result<Camera, viskit_render::Error> {
-        let cos_e = self.elevation.cos();
-        let offset = [
-            self.distance * cos_e * self.azimuth.cos(),
-            self.distance * cos_e * self.azimuth.sin(),
-            self.distance * self.elevation.sin(),
-        ];
-        let position = [0, 1, 2].map(|i| self.focal[i] + offset[i]);
-        Camera::parallel(self.focal, position, [0.0, 0.0, 1.0], self.scale)
+        self.controller.parallel_camera()
     }
 }
 
@@ -462,15 +433,15 @@ mod tests {
     #[test]
     fn zoom_changes_scale_and_clamps_to_positive_bounds() {
         let mut state = ViewState::new([0.0, 0.0, 0.0], [16.0, 16.0, 16.0]);
-        let initial = state.scale;
+        let initial = state.controller.scale();
         state.zoom(2.0);
-        assert!(state.scale < initial);
+        assert!(state.controller.scale() < initial);
         state.zoom(-4.0);
-        assert!(state.scale > initial);
+        assert!(state.controller.scale() > initial);
         state.zoom(100_000.0);
-        assert!(state.scale > 0.0 && state.camera().is_ok());
+        assert!(state.controller.scale() > 0.0 && state.camera().is_ok());
         state.zoom(-100_000.0);
-        assert!(state.scale.is_finite() && state.camera().is_ok());
+        assert!(state.controller.scale().is_finite() && state.camera().is_ok());
     }
 
     #[test]

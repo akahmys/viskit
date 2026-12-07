@@ -217,10 +217,7 @@ impl Scene {
                     for (t, cs) in corners.as_chunks::<3>().0.iter().zip(colours.as_chunks::<3>().0)
                     {
                         let shade = if *lit { triangle_shade(*t, forward) } else { 1.0 };
-                        let tri = std::array::from_fn(|i| {
-                            (self.camera.project(t[i], aspect), cs[i].map(|c| f64::from(c) * shade))
-                        });
-                        projected.extend(clip_triangle(tri));
+                        project_triangle(&self.camera, *t, *cs, shade, aspect, &mut projected);
                     }
                 }
                 Kind::Surface(surface) => surfaces.push(surface.as_ref()),
@@ -290,6 +287,38 @@ impl Depth {
 
     fn of(&self, distance: f64) -> f64 {
         if self.span > 0.0 { (distance - self.near) / self.span } else { 0.5 }
+    }
+}
+
+/// Projects one triangle into NDC and clips it to the view frustum.
+fn project_triangle(
+    camera: &Camera,
+    t: [[f64; 3]; 3],
+    cs: [[u8; 3]; 3],
+    shade: f64,
+    aspect: f64,
+    out: &mut Vec<Projected>,
+) {
+    let colours = cs.map(|c| c.map(|ch| f64::from(ch) * shade));
+    if let Some((tan_half_fov, near_clip)) = camera.perspective_params() {
+        let view: [Projected; 3] = std::array::from_fn(|i| (camera.to_view(t[i]), colours[i]));
+        let clipped = clip_plane(&view, 2, near_clip, true);
+        if clipped.len() < 3 {
+            return;
+        }
+        let ndc: Vec<Projected> = clipped
+            .into_iter()
+            .map(|(v, col)| {
+                let hy = v[2] * tan_half_fov;
+                ([v[0] / (hy * aspect), v[1] / hy, v[2]], col)
+            })
+            .collect();
+        for pair in ndc[1..].windows(2) {
+            out.extend(clip_triangle([ndc[0], pair[0], pair[1]]));
+        }
+    } else {
+        let tri = std::array::from_fn(|i| (camera.project(t[i], aspect), colours[i]));
+        out.extend(clip_triangle(tri));
     }
 }
 

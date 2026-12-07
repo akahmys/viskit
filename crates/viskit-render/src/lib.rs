@@ -2,6 +2,7 @@
 
 mod camera;
 mod colour;
+mod controller;
 mod error;
 mod image;
 mod renderer;
@@ -12,6 +13,7 @@ mod surface;
 
 pub use camera::Camera;
 pub use colour::ColourMap;
+pub use controller::OrbitController;
 pub use error::Error;
 pub use image::Image;
 pub use renderer::Renderer;
