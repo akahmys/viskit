@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="108" fill="#09090B"/>
+  <defs>
+    <linearGradient id="sl-cool-fav" x1="-150" y1="-150" x2="150" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#EC4899"/>
+    </linearGradient>
+    <linearGradient id="sl-warm-fav" x1="-120" y1="120" x2="120" y2="-120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="40%" stop-color="#EC4899"/>
+      <stop offset="76%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+    <radialGradient id="sl-glow-fav" cx="54%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#EC4899" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#EC4899" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(256.0,256.0) scale(1.2200)" fill="none">
+    <circle cx="14" cy="-10" r="172" fill="url(#sl-glow-fav)"/>
+    <circle cx="0" cy="0" r="144" stroke="url(#sl-cool-fav)" stroke-width="28"/>
+    <circle cx="18" cy="-14" r="82" stroke="url(#sl-warm-fav)" stroke-width="16"/>
+    <circle cx="28" cy="-22" r="28" fill="#FBBF24"/>
+  </g>
+</svg>

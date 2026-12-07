@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#09090B"/>
+  <defs>
+    <linearGradient id="sl-cool-dark" x1="-150" y1="-150" x2="150" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#EC4899"/>
+    </linearGradient>
+    <linearGradient id="sl-warm-dark" x1="-120" y1="120" x2="120" y2="-120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="40%" stop-color="#EC4899"/>
+      <stop offset="76%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+    <radialGradient id="sl-glow-dark" cx="54%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#EC4899" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#EC4899" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(256.0,256.0) scale(1.1800)" fill="none">
+    <circle cx="18" cy="-14" r="176" fill="url(#sl-glow-dark)"/>
+    <line x1="0" y1="-164" x2="0" y2="164" stroke="#52525B" stroke-width="2" stroke-dasharray="4 6" opacity="0.72"/>
+    <line x1="-164" y1="0" x2="164" y2="0" stroke="#52525B" stroke-width="2" stroke-dasharray="4 6" opacity="0.72"/>
+    <circle cx="0" cy="0" r="148" stroke="url(#sl-cool-dark)" stroke-width="14.5"/>
+    <ellipse cx="14" cy="-10" rx="112" ry="104" stroke="url(#sl-cool-dark)" stroke-width="10.5" opacity="0.90"/>
+    <ellipse cx="26" cy="-18" rx="76" ry="66" stroke="url(#sl-warm-dark)" stroke-width="7.2" opacity="0.94"/>
+    <ellipse cx="36" cy="-24" rx="40" ry="34" stroke="url(#sl-warm-dark)" stroke-width="4.5"/>
+    <circle cx="38" cy="-26" r="13.5" fill="#FBBF24"/>
+  </g>
+</svg>
