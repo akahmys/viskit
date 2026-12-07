@@ -1,9 +1,15 @@
 //! What is drawn: actors, a camera and a background.
 
-use viskit_core::{DataArray, PolyData};
+use viskit_core::{Array, Attribute, DataArray, PolyData};
 
+use crate::camera::{cross, dot, sub, unit};
+use crate::slice::value as scalar_value;
 use crate::surface::Surface;
-use crate::{Camera, Error};
+use crate::{Camera, ColourMap, Error};
+
+/// The weight of the light that does not depend on the triangle's angle, matching
+/// [`Actor::isosurface`].
+const AMBIENT: f64 = 0.2;
 
 /// What is drawn: triangles unlit, each in one colour, a `PolyData`'s in one colour or a
 /// slice's (ADR-0025); or an isosurface of a sparse volume, lit (ADR-0026).
@@ -19,6 +25,8 @@ enum Kind {
         corners: Vec<[f64; 3]>,
         /// Each corner's RGB colour, one per entry in `corners`.
         colours: Vec<[u8; 3]>,
+        /// Whether triangles are shaded by a headlight at the camera.
+        lit: bool,
     },
     Surface(Box<Surface>),
 }
@@ -33,48 +41,127 @@ impl Actor {
     /// [`Error::PointNotFinite`] at the first point of a triangle with a coordinate that is
     /// not finite.
     pub fn new(poly: &PolyData, colour: [u8; 3]) -> Result<Self, Error> {
-        if !poly.verts().is_empty() {
-            return Err(Error::Vertices);
-        }
-        if !poly.lines().is_empty() {
-            return Err(Error::Lines);
-        }
-        if !poly.strips().is_empty() {
-            return Err(Error::Strips);
-        }
-        let data = poly.points().data();
-        let mut corners = Vec::with_capacity(3 * poly.polys().len());
-        for (index, cell) in poly.polys().iter().enumerate() {
-            if cell.len() != 3 {
-                return Err(Error::Polygon { index, points: cell.len() });
-            }
-            for &id in cell {
-                let found = usize::try_from(id).ok().and_then(|p| Some((p, point_at(data, p)?)));
-                let Some((point, corner)) = found else {
-                    debug_assert!(found.is_some(), "PolyData::new holds every id to a point");
-                    continue;
-                };
-                if !corner.iter().all(|c| c.is_finite()) {
-                    return Err(Error::PointNotFinite(point));
-                }
-                corners.push(corner);
-            }
-        }
+        let (corners, _) = extract_triangles(poly)?;
         let colours = vec![colour; corners.len()];
         Ok(Self::triangles(corners, colours))
     }
 
+    /// An actor drawing `poly`'s triangles coloured through `colour_map` by active point
+    /// scalars, or if absent, by active cell scalars (ADR-0040).
+    ///
+    /// Unlit by default; call [`Actor::lit`] to enable camera-headlight shading.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Vertices`], [`Error::Lines`] or [`Error::Strips`] if `poly` holds any,
+    /// [`Error::Polygon`] at the first polygon of other than three points,
+    /// [`Error::PointNotFinite`] at the first point of a triangle with a coordinate that is
+    /// not finite, [`Error::NoScalars`] if `poly` has neither active point nor cell scalars,
+    /// and [`Error::ScalarComponents`] if the active scalars do not have one component.
+    pub fn scalars(poly: &PolyData, colour_map: &ColourMap) -> Result<Self, Error> {
+        let field = poly_scalars(poly)?;
+        let (corners, point_ids) = extract_triangles(poly)?;
+        let colours = match field {
+            PolyScalars::Point(values) => point_ids
+                .into_iter()
+                .map(|id| colour_map.colour(scalar_value(values, id)))
+                .collect(),
+            PolyScalars::Cell(values) => {
+                let mut out = Vec::with_capacity(corners.len());
+                for cell in 0..corners.len() / 3 {
+                    let colour = colour_map.colour(scalar_value(values, cell));
+                    out.extend([colour; 3]);
+                }
+                out
+            }
+        };
+        Ok(Self::triangles(corners, colours))
+    }
+
+    /// Enables or disables camera-headlight shading on a triangle actor (ADR-0040).
+    ///
+    /// When `lit` is `true`, each triangle's colour is scaled by `0.2 + 0.8 * |n · d|`,
+    /// where `n` is the unit triangle normal and `d` is the camera's direction of
+    /// projection (or by `0.2` for a degenerate triangle), matching [`Actor::isosurface`].
+    /// Has no effect on an isosurface actor, which is always lit.
+    #[must_use]
+    pub fn lit(mut self, lit: bool) -> Self {
+        match &mut self.kind {
+            Kind::Triangles { lit: flag, .. } => *flag = lit,
+            Kind::Surface(_) => {}
+        }
+        self
+    }
+
     /// An actor of the triangles of `corners`, three a triangle, with `colours` one per
-    /// corner.
+    /// corner, unlit by default.
     pub(crate) fn triangles(corners: Vec<[f64; 3]>, colours: Vec<[u8; 3]>) -> Self {
         debug_assert_eq!(corners.len(), colours.len(), "one colour per corner");
-        Self { kind: Kind::Triangles { corners, colours } }
+        Self { kind: Kind::Triangles { corners, colours, lit: false } }
     }
 
     /// An actor drawing `surface`.
     pub(crate) fn surface(surface: Surface) -> Self {
         Self { kind: Kind::Surface(Box::new(surface)) }
     }
+}
+
+/// Active single-component scalars on a `PolyData`'s points or cells.
+enum PolyScalars<'a> {
+    Point(&'a DataArray),
+    Cell(&'a DataArray),
+}
+
+fn poly_scalars(poly: &PolyData) -> Result<PolyScalars<'_>, Error> {
+    if let Some(array) = poly.point_data().active(Attribute::Scalars) {
+        return check_scalars(array).map(PolyScalars::Point);
+    }
+    if let Some(array) = poly.cell_data().active(Attribute::Scalars) {
+        return check_scalars(array).map(PolyScalars::Cell);
+    }
+    Err(Error::NoScalars)
+}
+
+fn check_scalars(array: &Array) -> Result<&DataArray, Error> {
+    if array.components() == 1 {
+        Ok(array.data())
+    } else {
+        Err(Error::ScalarComponents(array.components()))
+    }
+}
+
+/// Validates that `poly` holds only finite triangles and returns their corners and point IDs.
+fn extract_triangles(poly: &PolyData) -> Result<(Vec<[f64; 3]>, Vec<usize>), Error> {
+    if !poly.verts().is_empty() {
+        return Err(Error::Vertices);
+    }
+    if !poly.lines().is_empty() {
+        return Err(Error::Lines);
+    }
+    if !poly.strips().is_empty() {
+        return Err(Error::Strips);
+    }
+    let data = poly.points().data();
+    let mut corners = Vec::with_capacity(3 * poly.polys().len());
+    let mut ids = Vec::with_capacity(3 * poly.polys().len());
+    for (index, cell) in poly.polys().iter().enumerate() {
+        if cell.len() != 3 {
+            return Err(Error::Polygon { index, points: cell.len() });
+        }
+        for &id in cell {
+            let found = usize::try_from(id).ok().and_then(|p| Some((p, point_at(data, p)?)));
+            let Some((point, corner)) = found else {
+                debug_assert!(found.is_some(), "PolyData::new holds every id to a point");
+                continue;
+            };
+            if !corner.iter().all(|c| c.is_finite()) {
+                return Err(Error::PointNotFinite(point));
+            }
+            corners.push(corner);
+            ids.push(point);
+        }
+    }
+    Ok((corners, ids))
 }
 
 /// The `index`-th point as f64, which F32 converts to without loss.
@@ -122,14 +209,16 @@ impl Scene {
         let aspect = f64::from(width) / f64::from(height);
         let mut projected = Vec::new();
         let mut surfaces = Vec::new();
+        let forward = self.camera.forward();
         for actor in &self.actors {
             match &actor.kind {
-                Kind::Triangles { corners, colours } => {
+                Kind::Triangles { corners, colours, lit } => {
                     projected.reserve(corners.len());
                     for (t, cs) in corners.as_chunks::<3>().0.iter().zip(colours.as_chunks::<3>().0)
                     {
+                        let shade = if *lit { triangle_shade(*t, forward) } else { 1.0 };
                         let tri = std::array::from_fn(|i| {
-                            (self.camera.project(t[i], aspect), cs[i].map(f64::from))
+                            (self.camera.project(t[i], aspect), cs[i].map(|c| f64::from(c) * shade))
                         });
                         projected.extend(clip_triangle(tri));
                     }
@@ -202,6 +291,13 @@ impl Depth {
     fn of(&self, distance: f64) -> f64 {
         if self.span > 0.0 { (distance - self.near) / self.span } else { 0.5 }
     }
+}
+
+/// Headlight shading factor for a triangle: `0.2 + 0.8 * |n · forward|`, or `0.2` if
+/// degenerate.
+fn triangle_shade(t: [[f64; 3]; 3], forward: [f64; 3]) -> f64 {
+    let normal = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+    unit(normal).map_or(AMBIENT, |n| AMBIENT + (1.0 - AMBIENT) * dot(n, forward).abs())
 }
 
 /// A projected vertex in NDC (`pos`) paired with its RGB channels in `0.0..=255.0`.

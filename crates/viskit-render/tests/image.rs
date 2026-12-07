@@ -694,6 +694,80 @@ fn a_slice_refuses_what_it_does_not_colour_by_name() {
 }
 
 #[test]
+fn polydata_scalars_colour_points_and_cells_and_refuse_missing_or_vector() {
+    let map = ColourMap::new(vec![(0.0, [20, 40, 220]), (1.0, [220, 200, 20])], [0.0, 1.0], [0; 3])
+        .unwrap();
+    let base = poly(&Part {
+        triangles: vec![
+            [[-1.0, -1.0, 0.0], [1.0, -1.0, 0.0], [1.0, 1.0, 0.0]],
+            [[-1.0, -1.0, 0.0], [1.0, 1.0, 0.0], [-1.0, 1.0, 0.0]],
+        ],
+        colour: [0; 3],
+        f32: false,
+    });
+    assert_eq!(Actor::scalars(&base, &map), Err(Error::NoScalars));
+
+    // Point scalars: linear ramp along X from 0 (x=-1) to 1 (x=1).
+    let mut pd = Attributes::new();
+    let idx = pd.push(
+        Array::new("x", 1, DataArray::F64(Arc::from([0.0, 1.0, 1.0, 0.0, 1.0, 0.0]))).unwrap(),
+    );
+    pd.set_active(Attribute::Scalars, idx).unwrap();
+    let p_poly = base.clone().with_point_data(pd).unwrap();
+    let view = View { focal: [0.0; 3], position: [0.0, 0.0, 5.0], up: [0.0, 1.0, 0.0], scale: 1.0 };
+    let img = draw_actors(view, [0, 0, 0], vec![Actor::scalars(&p_poly, &map).unwrap()], 32, 32);
+    let left = img.pixel(1, 16).unwrap();
+    let right = img.pixel(30, 16).unwrap();
+    assert!(left[2] > 180 && left[0] < 60, "left {left:?}");
+    assert!(right[0] > 180 && right[2] < 60, "right {right:?}");
+
+    // Cell scalars: lower-right triangle = 0.0, upper-left triangle = 1.0.
+    let mut cd = Attributes::new();
+    let idx = cd.push(Array::new("c", 1, DataArray::F64(Arc::from([0.0, 1.0]))).unwrap());
+    cd.set_active(Attribute::Scalars, idx).unwrap();
+    let c_poly = base.clone().with_cell_data(cd).unwrap();
+    let img = draw_actors(view, [0, 0, 0], vec![Actor::scalars(&c_poly, &map).unwrap()], 32, 32);
+    assert_eq!(img.pixel(24, 24), Some([20, 40, 220, 255]));
+    assert_eq!(img.pixel(8, 8), Some([220, 200, 20, 255]));
+
+    // 3-component point/cell scalars refused.
+    let mut vec_pd = Attributes::new();
+    let idx = vec_pd.push(Array::new("v", 3, DataArray::F64(Arc::from([0.0; 18]))).unwrap());
+    vec_pd.set_active(Attribute::Scalars, idx).unwrap();
+    assert_eq!(
+        Actor::scalars(&base.with_point_data(vec_pd).unwrap(), &map),
+        Err(Error::ScalarComponents(3))
+    );
+}
+
+#[test]
+fn lit_triangles_shade_by_camera_headlight() {
+    // One triangle faces the camera (normal = +Z, |n·forward| = 1.0 -> shade = 1.0) and one
+    // tilts 60 degrees around Y (normal = (sqrt(3)/2, 0, 0.5), |n·forward| = 0.5 -> shade = 0.6).
+    let tilted = 3.0_f64.sqrt();
+    let mesh = poly(&Part {
+        triangles: vec![
+            [[-1.0, -1.0, 0.0], [0.0, -1.0, 0.0], [-0.5, 1.0, 0.0]],
+            [[0.0, -1.0, 0.0], [1.0, -1.0, -tilted], [0.5, 1.0, -0.5 * tilted]],
+        ],
+        colour: [200, 150, 100],
+        f32: false,
+    });
+    let view = View { focal: [0.0; 3], position: [0.0, 0.0, 5.0], up: [0.0, 1.0, 0.0], scale: 1.0 };
+    let lit = Actor::new(&mesh, [200, 150, 100]).unwrap().lit(true);
+    let img = draw_actors(view, [0, 0, 0], vec![lit], 32, 32);
+    assert_eq!(img.pixel(8, 16), Some([200, 150, 100, 255]));
+    let shaded = img.pixel(24, 16).unwrap();
+    for (c, want) in [120_u8, 90, 60].into_iter().enumerate() {
+        assert!(shaded[c].abs_diff(want) <= 1, "ch {c}: got {} want {want}", shaded[c]);
+    }
+    // Toggling `.lit(false)` restores flat colour.
+    let unlit = Actor::new(&mesh, [200, 150, 100]).unwrap().lit(true).lit(false);
+    let flat = draw_actors(view, [0, 0, 0], vec![unlit], 32, 32);
+    assert_eq!(flat.pixel(24, 16), Some([200, 150, 100, 255]));
+}
+
+#[test]
 fn preset_colour_maps_match_their_control_points_and_refuse_bad_ranges() {
     let nan = [7, 8, 9];
     let v = ColourMap::viridis([0.0, 4.0], nan).unwrap();

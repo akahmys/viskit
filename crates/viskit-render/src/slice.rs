@@ -199,8 +199,8 @@ fn quad_colours(
     }
 }
 
-/// The value at `index`, as f64; `ImageData` holds one per cell.
-fn value(data: &DataArray, index: usize) -> f64 {
+/// The value at `index`, as f64.
+pub(crate) fn value(data: &DataArray, index: usize) -> f64 {
     let found = match data {
         DataArray::F32(v) => v.get(index).map(|&x| f64::from(x)),
         DataArray::F64(v) => v.get(index).copied(),

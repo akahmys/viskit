@@ -338,7 +338,10 @@ Built in Stage 5 (ADR-0035):
 - Built (ADR-0023): `Renderer::headless` takes the adapter wgpu chooses by default and by
   its environment (`WGPU_BACKEND`), and `Renderer::draw` draws a `Scene` to an `Image` of
   RGBA8 pixels, rows from the top, the API blocking. A `Scene` is a `Camera`, a background
-  and `Actor`s; an `Actor` is a `PolyData`'s triangles in one colour, unlit, and a
+  and `Actor`s; an `Actor` is a `PolyData`'s triangles in one colour (`Actor::new`) or
+  coloured through a `ColourMap` by active point or cell scalars (`Actor::scalars`,
+  ADR-0040), unlit by default with optional camera-headlight shading (`Actor::lit`,
+  `0.2 + 0.8 * |n · d|`, matching `Actor::isosurface`), and a
   `PolyData` holding vertices, lines, strips or a polygon of other than three points is
   refused, naming it. The camera projects in parallel, as VTK's does: from its position
   toward its focal point, its view up made perpendicular up the image, the image's right
