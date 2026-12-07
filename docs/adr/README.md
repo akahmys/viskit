@@ -71,3 +71,4 @@ A record is `Proposed` until the human accepts it.
 | [0039](0039-release-1-0-0.md) | Release viskit 1.0.0 |
 | [0040](0040-viskit-facade-and-stage-6-drawing-usability.md) | `viskit` facade crate and Stage 6 drawing usability |
 | [0041](0041-parallel-xml-and-legacy-vtk-readers.md) | Parallel XML (`.pvtu`, `.pvtp`, `.pvti`) and legacy `.vtk` readers |
+| [0042](0042-python-bindings-live-in-python-outside-the-workspace.md) | Python bindings live in `python/` outside the Rust crates.io workspace |

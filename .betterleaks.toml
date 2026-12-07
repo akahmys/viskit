@@ -26,6 +26,8 @@ paths = [
     '''^fuzz/corpus/''',
     '''^fuzz/artifacts/''',
     '''^fuzz/coverage/''',
+    '''^python/target/''',
+    '''^python/\.pytest_cache/''',
     '''^\.git/''',
     '''^\.claude/settings\.local\.json$''',
 ]

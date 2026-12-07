@@ -16,13 +16,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 7 closed and `1.2.0` release prepared (ADR-0041, TESTING.md V2,
-  V9) on 2026-12-07: bumped all seven workspace crates to `1.2.0`, updated `CHANGELOG.md`,
-  removed redundant `skip_optional_newline` and simplified `Cursor::next_line` during
-  retrospective, verified zero missed mutants across all Stage 7 files (`parallel.rs`,
-  `vti.rs`, `legacy.rs`, `legacy_values.rs`), and verified the full compliance gate.
-- **Next**: tag `v1.2.0`, create GitHub Release and publish `1.2.0` crates; then open
-  Stage 8 (`Q-014`, Python bindings).
+- **Done, last**: `1.2.0` released on GitHub (`v1.2.0`) and published to crates.io (all 7
+  crates) on 2026-12-07; Stage 8 opened with ADR-0042 answering `Q-014` (`python/`
+  standalone `pyo3` + `numpy` workspace outside `crates/`, `maturin` wheel builds, L1/L4
+  updated).
+- **Next**: implement `python/` (`pyo3` + `numpy`) bindings exposing `viskit-core`,
+  `viskit-io`, `viskit-filters`, `viskit-pipeline` and headless `viskit-render`, and build
+  a wheel with `maturin` (Stage 8, ADR-0042).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -245,8 +245,9 @@ finding (TESTING.md T6).
 **Trigger**: using viskit's VTK I/O, filters, pipeline and headless WebGPU drawing from
 Python and NumPy workflows. Opened by the owner on 2026-12-07.
 
-- [ ] Q-014 answered (§3) in an ADR: where the `pyo3` bindings live, how wheels are built,
-      NumPy array exchange and how `CODING.md` L1, Rule 12 and `TESTING.md` V8 apply
+- [x] Q-014 answered (§3) in ADR-0042: `pyo3` + `numpy` bindings live in `python/` as a
+      standalone workspace built with `maturin`; `CODING.md` L1/L4 updated, `Rule 12` and
+      `TESTING.md` V8 kept intact on `crates/`
 - [ ] Python extension exposing `viskit-core`, `viskit-io`, `viskit-filters`,
       `viskit-pipeline` and headless `viskit-render` with NumPy array interop
 - [ ] Python test suite comparing VTK XML round-trips against VTK's Python in
@@ -269,9 +270,7 @@ matching VTK's Python, runs filters and renders headless images to NumPy arrays.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-- **Q-014** (Stage 8): Where should the `pyo3` Python bindings live (`crates/` or a
-  separate directory outside the Rust crates.io workspace), how are wheels built, and how
-  do `CODING.md` L1, Rule 12 and `TESTING.md` V8 apply to them?
+None.
 
 Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
 `f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
@@ -285,7 +284,8 @@ found through a hash of regions of 128 and marched in f32 to within 1e-2 voxel o
 `ColourMap` presets, `Actor::scalars` + `.lit(bool)`, point-scalar slicing,
 `Camera::perspective` and shared `OrbitController` (ADR-0040); Q-013, parallel XML readers
 return `MultiBlock` of named pieces without merging, and legacy `.vtk` uses `read_vtk`
-(ADR-0041).
+(ADR-0041); Q-014, `pyo3` + `numpy` Python bindings live in `python/` outside the crates.io
+workspace and build wheels with `maturin` (ADR-0042).
 
 ## 4. Requests
 

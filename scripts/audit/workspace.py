@@ -64,8 +64,9 @@ PACKAGE_FILES = {"Cargo.toml", "README.md", *LICENCES, "Cargo.toml.orig", "Cargo
 PACKAGE_DIRS = ("src/", "examples/")
 LINTS = re.compile(r"^\[lints\]\s*\nworkspace\s*=\s*true\s*$", re.MULTILINE)
 LAYOUT_TREE = re.compile(r"^## 3\. Repository layout\n.*?^```\n(.*?)^```", re.DOTALL | re.MULTILINE)
-# Where a script may lie (L4); a spike's own code is the spike's (PLANNING.md §3).
-SCRIPT_HOMES = ("scripts/audit/", "scripts/hooks/", "xtask/", "spikes/")
+# Where a script may lie (L4); a spike's own code is the spike's (PLANNING.md §3),
+# and `python/` holds the pyo3 Python bindings and their tests (ADR-0042).
+SCRIPT_HOMES = ("scripts/audit/", "scripts/hooks/", "xtask/", "spikes/", "python/")
 
 
 def metadata() -> dict:

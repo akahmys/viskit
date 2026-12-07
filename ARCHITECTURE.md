@@ -76,6 +76,7 @@ now.
 ├── xtask/                       # project tooling, when there is any
 ├── spikes/                      # throwaway prototypes, never in the build
 ├── fuzz/                        # cargo-fuzz targets, outside the workspace (TESTING.md T6)
+├── python/                      # pyo3 Python bindings, outside the workspace (ADR-0042)
 ├── target/, out/                # build and run output, git-ignored
 ```
 
@@ -106,7 +107,8 @@ viskit-filters      viskit-render     viskit-io     viskit-brodo
   file's.
 - `viskit-io` knows nothing of drawing or filters.
 - `viskit-brodo` is the only crate that depends on brodo; brodo never depends on viskit.
-- Bindings (Python by pyo3, WebAssembly) are thin users of the crates above, held.
+- Bindings are thin users of the crates above: Python (`pyo3` + `numpy`, `python/`,
+  ADR-0042) is next; WebAssembly bindings beyond `viskit-render`'s `web` example are held.
 
 ## 5. Data model (`viskit-core`, built in part)
 

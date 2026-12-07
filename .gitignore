@@ -11,6 +11,11 @@
 /fuzz/corpus/
 /fuzz/artifacts/
 /fuzz/coverage/
+# Python bindings build and test caches (ADR-0042).
+/python/target/
+/python/.pytest_cache/
+__pycache__/
+*.py[cod]
 # proptest's saved failure seeds: T3 breaks code on purpose and leaves them behind
 # (TESTING.md T3); a real finding becomes a named test instead.
 proptest-regressions/
