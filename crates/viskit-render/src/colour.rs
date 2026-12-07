@@ -39,6 +39,62 @@ impl ColourMap {
         Ok(Self { points, low, span, nan })
     }
 
+    /// The perceptually uniform Viridis preset over `range`, colouring a NaN `nan`
+    /// (ADR-0040).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ColourRange`] if `range` is not a finite ascending span.
+    pub fn viridis(range: [f64; 2], nan: [u8; 3]) -> Result<Self, Error> {
+        let points = vec![
+            (0.0, [68, 1, 84]),
+            (0.25, [58, 79, 126]),
+            (0.5, [33, 145, 140]),
+            (0.75, [94, 201, 98]),
+            (1.0, [253, 231, 37]),
+        ];
+        Self::new(points, range, nan)
+    }
+
+    /// The perceptually uniform Plasma preset over `range`, colouring a NaN `nan`
+    /// (ADR-0040).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ColourRange`] if `range` is not a finite ascending span.
+    pub fn plasma(range: [f64; 2], nan: [u8; 3]) -> Result<Self, Error> {
+        let points = vec![
+            (0.0, [13, 8, 135]),
+            (0.25, [107, 4, 167]),
+            (0.5, [203, 65, 145]),
+            (0.75, [250, 162, 56]),
+            (1.0, [240, 249, 33]),
+        ];
+        Self::new(points, range, nan)
+    }
+
+    /// The diverging Cool-Warm preset (Moreland 2009) over `range`, colouring a NaN `nan`
+    /// (ADR-0040).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ColourRange`] if `range` is not a finite ascending span.
+    pub fn coolwarm(range: [f64; 2], nan: [u8; 3]) -> Result<Self, Error> {
+        let points = vec![(0.0, [59, 76, 192]), (0.5, [221, 221, 221]), (1.0, [180, 4, 38])];
+        Self::new(points, range, nan)
+    }
+
+    /// A linear black-to-white grayscale preset over `range`, colouring a NaN `nan`
+    /// (ADR-0040).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ColourRange`] if `range` is not a finite ascending span.
+    pub fn grayscale(range: [f64; 2], nan: [u8; 3]) -> Result<Self, Error> {
+        let points = vec![(0.0, [0, 0, 0]), (1.0, [255, 255, 255])];
+        Self::new(points, range, nan)
+    }
+
     /// The colour of `value`: between the two points around its fraction of the range,
     /// computed in f64 and rounded to 8 bits; the first point's colour at or below the
     /// range, the last's at or above it, as VTK's `vtkColorTransferFunction` clamps; and

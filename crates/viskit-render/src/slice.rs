@@ -34,16 +34,18 @@ impl Actor {
     /// each one. A cell is cut when `at` lies from its lower face on `axis` up to, but not
     /// including, its upper one, so a plane on a face two cells share cuts one of them, and
     /// a plane on a grid's upper face cuts none. Each cut cell is drawn as the rectangle
-    /// where the plane meets it, in `colour_map`'s colour of the cell's value: the active
-    /// scalars of the cell data, one component of any element type, read as f64.
+    /// where the plane meets it, in `colour_map`'s colour of its active scalars (one
+    /// component of any element type, read as f64): active cell scalars colour each
+    /// rectangle uniformly, and if absent, active point scalars are linearly interpolated
+    /// along `axis` to each corner of the rectangle and interpolated across it (ADR-0040).
     ///
     /// # Errors
     ///
     /// [`Error::NotSliced`] at the first dataset of another kind, and, at the first grid
-    /// that has them, [`Error::PointScalars`] if its active scalars are on its points
-    /// only, [`Error::NoScalars`] if it has none, [`Error::ScalarComponents`] if they have
-    /// other than one component, and [`Error::GridNotFinite`] if its origin, its spacing
-    /// or a corner of a rectangle is not finite.
+    /// that has them, [`Error::NoScalars`] if it has neither active cell nor point scalars,
+    /// [`Error::ScalarComponents`] if they have other than one component, and
+    /// [`Error::GridNotFinite`] if its origin, its spacing or a corner of a rectangle is
+    /// not finite.
     pub fn slice(
         data: &DataObject,
         axis: Axis,
@@ -56,7 +58,7 @@ impl Actor {
     }
 }
 
-/// The rectangles cut so far, as two triangles each, and a colour for each triangle.
+/// The rectangles cut so far, as two triangles each, with one colour per corner.
 #[derive(Default)]
 struct Rectangles {
     corners: Vec<[f64; 3]>,
@@ -86,13 +88,28 @@ fn cut(
     Ok(())
 }
 
-/// The active scalars of `grid`'s cells, or why there are none to colour.
-fn scalars(grid: &ImageData) -> Result<&Array, Error> {
-    match grid.cell_data().active(Attribute::Scalars) {
-        Some(array) if array.components() == 1 => Ok(array),
-        Some(array) => Err(Error::ScalarComponents(array.components())),
-        None if grid.point_data().active(Attribute::Scalars).is_some() => Err(Error::PointScalars),
-        None => Err(Error::NoScalars),
+/// Active single-component scalars on a grid's cells or points.
+enum Scalars<'a> {
+    Cell(&'a DataArray),
+    Point(&'a DataArray),
+}
+
+/// The active scalars of `grid`'s cells or points, or why there are none to colour.
+fn scalars(grid: &ImageData) -> Result<Scalars<'_>, Error> {
+    if let Some(array) = grid.cell_data().active(Attribute::Scalars) {
+        return check_components(array).map(Scalars::Cell);
+    }
+    if let Some(array) = grid.point_data().active(Attribute::Scalars) {
+        return check_components(array).map(Scalars::Point);
+    }
+    Err(Error::NoScalars)
+}
+
+fn check_components(array: &Array) -> Result<&DataArray, Error> {
+    if array.components() == 1 {
+        Ok(array.data())
+    } else {
+        Err(Error::ScalarComponents(array.components()))
     }
 }
 
@@ -103,7 +120,7 @@ fn cut_grid(
     map: &ColourMap,
     out: &mut Rectangles,
 ) -> Result<(), Error> {
-    let values = scalars(grid)?.data();
+    let field = scalars(grid)?;
     let (origin, spacing, dims) = (grid.origin(), grid.spacing(), grid.dimensions());
     if !origin.iter().chain(&spacing).all(|c| c.is_finite()) {
         return Err(Error::GridNotFinite);
@@ -111,24 +128,21 @@ fn cut_grid(
     // Cells along each axis as ImageData counts them; the upper face of a cell along an
     // axis of one point is its lower one.
     let cells = dims.map(|d| if d == 0 { 0 } else { (d - 1).max(1) });
-    let span = |axis: usize, i: usize| {
-        let lower = origin[axis] + to_f64(i) * spacing[axis];
-        let upper = origin[axis] + to_f64((i + 1).min(dims[axis] - 1)) * spacing[axis];
-        (lower.min(upper), lower.max(upper))
-    };
+    let coord = |axis: usize, idx: usize| origin[axis] + to_f64(idx) * spacing[axis];
     let (b, c) = ((a + 1) % 3, (a + 2) % 3);
     for i in 0..cells[a] {
-        let (lower, upper) = span(a, i);
-        if !(lower <= at && at < upper) {
+        let i1 = (i + 1).min(dims[a] - 1);
+        let (a0, a1) = (coord(a, i), coord(a, i1));
+        if !(a0.min(a1) <= at && at < a0.max(a1)) {
             continue;
         }
+        let t = (at - a0) / (a1 - a0);
         for k in 0..cells[c] {
+            let k1 = (k + 1).min(dims[c] - 1);
+            let (c0, c1) = (coord(c, k), coord(c, k1));
             for j in 0..cells[b] {
-                let mut index = [0; 3];
-                (index[a], index[b], index[c]) = (i, j, k);
-                let cell = index[0] + cells[0] * (index[1] + cells[1] * index[2]);
-                let colour = map.colour(value(values, cell));
-                let ((b0, b1), (c0, c1)) = (span(b, j), span(c, k));
+                let j1 = (j + 1).min(dims[b] - 1);
+                let (b0, b1) = (coord(b, j), coord(b, j1));
                 let corner = |u: f64, v: f64| {
                     let mut p = [0.0; 3];
                     (p[a], p[b], p[c]) = (at, u, v);
@@ -138,13 +152,51 @@ fn cut_grid(
                 if !rectangle.iter().flatten().all(|x| x.is_finite()) {
                     return Err(Error::GridNotFinite);
                 }
+                let colours =
+                    quad_colours(&field, dims, cells, [a, b, c], [i, i1, j, j1, k, k1], t, map);
                 let [p0, p1, p2, p3] = rectangle;
+                let [q0, q1, q2, q3] = colours;
                 out.corners.extend([p0, p1, p2, p0, p2, p3]);
-                out.colours.extend([colour, colour]);
+                out.colours.extend([q0, q1, q2, q0, q2, q3]);
             }
         }
     }
     Ok(())
+}
+
+/// The four corner colours of a cut cell's rectangle in `(b0,c0), (b1,c0), (b1,c1), (b0,c1)`
+/// order.
+fn quad_colours(
+    field: &Scalars<'_>,
+    dims: [usize; 3],
+    cells: [usize; 3],
+    axes: [usize; 3],
+    idx: [usize; 6],
+    t: f64,
+    map: &ColourMap,
+) -> [[u8; 3]; 4] {
+    let [a, b, c] = axes;
+    let [i, i1, j, j1, k, k1] = idx;
+    match *field {
+        Scalars::Cell(values) => {
+            let mut p = [0; 3];
+            (p[a], p[b], p[c]) = (i, j, k);
+            let cell = p[0] + cells[0] * (p[1] + cells[1] * p[2]);
+            [map.colour(value(values, cell)); 4]
+        }
+        Scalars::Point(values) => {
+            let sample = |jb: usize, kc: usize| {
+                let mut p0 = [0; 3];
+                (p0[a], p0[b], p0[c]) = (i, jb, kc);
+                let mut p1 = p0;
+                p1[a] = i1;
+                let v0 = value(values, p0[0] + dims[0] * (p0[1] + dims[1] * p0[2]));
+                let v1 = value(values, p1[0] + dims[0] * (p1[1] + dims[1] * p1[2]));
+                map.colour(v0 + t * (v1 - v0))
+            };
+            [sample(j, k), sample(j1, k), sample(j1, k1), sample(j, k1)]
+        }
+    }
 }
 
 /// The value at `index`, as f64; `ImageData` holds one per cell.

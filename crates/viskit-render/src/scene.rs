@@ -17,7 +17,7 @@ enum Kind {
     Triangles {
         /// The corners of each triangle in turn, in world coordinates.
         corners: Vec<[f64; 3]>,
-        /// Each triangle's colour.
+        /// Each corner's RGB colour, one per entry in `corners`.
         colours: Vec<[u8; 3]>,
     },
     Surface(Box<Surface>),
@@ -60,13 +60,14 @@ impl Actor {
                 corners.push(corner);
             }
         }
-        let colours = vec![colour; corners.len() / 3];
+        let colours = vec![colour; corners.len()];
         Ok(Self::triangles(corners, colours))
     }
 
-    /// An actor of the triangles of `corners`, three each, in `colours`, one each.
+    /// An actor of the triangles of `corners`, three a triangle, with `colours` one per
+    /// corner.
     pub(crate) fn triangles(corners: Vec<[f64; 3]>, colours: Vec<[u8; 3]>) -> Self {
-        debug_assert_eq!(corners.len(), 3 * colours.len(), "three corners a colour");
+        debug_assert_eq!(corners.len(), colours.len(), "one colour per corner");
         Self { kind: Kind::Triangles { corners, colours } }
     }
 
@@ -125,11 +126,12 @@ impl Scene {
             match &actor.kind {
                 Kind::Triangles { corners, colours } => {
                     projected.reserve(corners.len());
-                    for (t, &colour) in corners.as_chunks::<3>().0.iter().zip(colours) {
-                        let tri = t.map(|c| self.camera.project(c, aspect));
-                        for p in clip_triangle(tri) {
-                            projected.push((p, colour));
-                        }
+                    for (t, cs) in corners.as_chunks::<3>().0.iter().zip(colours.as_chunks::<3>().0)
+                    {
+                        let tri = std::array::from_fn(|i| {
+                            (self.camera.project(t[i], aspect), cs[i].map(f64::from))
+                        });
+                        projected.extend(clip_triangle(tri));
                     }
                 }
                 Kind::Surface(surface) => surfaces.push(surface.as_ref()),
@@ -147,7 +149,7 @@ impl Scene {
             .into_iter()
             .map(|(p, colour)| Vertex {
                 position: [to_f32(p[0]), to_f32(p[1]), to_f32(depth.of(p[2]))],
-                colour: [colour[0], colour[1], colour[2], u8::MAX],
+                colour: [to_u8(colour[0]), to_u8(colour[1]), to_u8(colour[2]), u8::MAX],
             })
             .collect();
         let frame = self.camera.frame(aspect);
@@ -202,9 +204,12 @@ impl Depth {
     }
 }
 
+/// A projected vertex in NDC (`pos`) paired with its RGB channels in `0.0..=255.0`.
+type Projected = ([f64; 3], [f64; 3]);
+
 /// Clips a projected triangle in f64 against the normalised device square `[-1, 1]²` so
 /// that corners beyond `f32`'s range stay finite when rounded for the GPU.
-fn clip_triangle(tri: [[f64; 3]; 3]) -> Vec<[f64; 3]> {
+fn clip_triangle(tri: [Projected; 3]) -> Vec<Projected> {
     let mut poly = tri.to_vec();
     for (axis, bound, keep_ge) in
         [(0, -1.0, true), (0, 1.0, false), (1, -1.0, true), (1, 1.0, false)]
@@ -224,8 +229,8 @@ fn clip_triangle(tri: [[f64; 3]; 3]) -> Vec<[f64; 3]> {
 }
 
 /// One Sutherland-Hodgman pass against `p[axis] >= bound` (`keep_ge`) or `<= bound`.
-fn clip_plane(poly: &[[f64; 3]], axis: usize, bound: f64, keep_ge: bool) -> Vec<[f64; 3]> {
-    let inside = |p: [f64; 3]| if keep_ge { p[axis] >= bound } else { p[axis] <= bound };
+fn clip_plane(poly: &[Projected], axis: usize, bound: f64, keep_ge: bool) -> Vec<Projected> {
+    let inside = |v: Projected| if keep_ge { v.0[axis] >= bound } else { v.0[axis] <= bound };
     let mut out = Vec::with_capacity(poly.len() + 1);
     for (&a, &b) in poly.iter().zip(poly.iter().cycle().skip(1)) {
         match (inside(a), inside(b)) {
@@ -241,12 +246,30 @@ fn clip_plane(poly: &[[f64; 3]], axis: usize, bound: f64, keep_ge: bool) -> Vec<
     out
 }
 
-/// Where the segment from `a` to `b` crosses `p[axis] = bound`.
-fn intersect(a: [f64; 3], b: [f64; 3], axis: usize, bound: f64) -> [f64; 3] {
-    let t = (bound - a[axis]) / (b[axis] - a[axis]);
-    let mut p = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
-    p[axis] = bound;
-    p
+/// Where the segment from `a` to `b` crosses `pos[axis] = bound`.
+fn intersect(a: Projected, b: Projected, axis: usize, bound: f64) -> Projected {
+    let t = (bound - a.0[axis]) / (b.0[axis] - a.0[axis]);
+    let mut pos = [
+        a.0[0] + t * (b.0[0] - a.0[0]),
+        a.0[1] + t * (b.0[1] - a.0[1]),
+        a.0[2] + t * (b.0[2] - a.0[2]),
+    ];
+    pos[axis] = bound;
+    let col = [
+        a.1[0] + t * (b.1[0] - a.1[0]),
+        a.1[1] + t * (b.1[1] - a.1[1]),
+        a.1[2] + t * (b.1[2] - a.1[2]),
+    ];
+    (pos, col)
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "an interpolated RGB channel in 0..=255, rounded, fits in u8"
+)]
+fn to_u8(value: f64) -> u8 {
+    value.round() as u8
 }
 
 #[expect(

@@ -16,11 +16,10 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: answered `Q-012` in ADR-0040 and built the `viskit` facade crate
-  (`crates/viskit/`, `default = ["io", "filters", "pipeline"]`, opt-in `render` and
-  `brodo`) with `AGENTS.md`, `ARCHITECTURE.md` and `scripts/audit/project.py` updated.
-- **Next**: Stage 6 — implement `ColourMap` presets (`viridis`, `plasma`, `coolwarm`,
-  `grayscale`) and `Actor::slice` point-scalar colouring in `viskit-render` (ADR-0040).
+- **Done, last**: added `ColourMap` presets (`viridis`, `plasma`, `coolwarm`, `grayscale`)
+  and active point-scalar slicing to `viskit-render` (ADR-0040).
+- **Next**: Stage 6 — implement `Actor::scalars(poly, &map)` and `.lit(bool)` camera
+  headlight shading for `PolyData` triangles in `viskit-render` (ADR-0040).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -186,7 +185,7 @@ owner on 2026-12-07.
 - [x] `viskit` facade crate (`crates/viskit/`, ARCHITECTURE.md §4): re-exporting
       `viskit-core` and feature-gated `io`, `brodo`, `filters`, `render` and `pipeline`,
       with its `README.md`, `AGENTS.md` table row and layer entry (ADR-0040)
-- [ ] `viskit-render`: `ColourMap` presets and `Actor::slice` point-scalar colouring
+- [x] `viskit-render`: `ColourMap` presets and `Actor::slice` point-scalar colouring (ADR-0040)
 - [ ] `viskit-render`: scalar-coloured and camera-lit `PolyData` triangles, verified
       against `f64` reference checks and golden images (TESTING.md §1, Image tier)
 - [ ] `viskit-render`: `Camera::perspective` and a small input-agnostic orbit/pan/zoom

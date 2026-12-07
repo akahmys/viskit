@@ -669,7 +669,9 @@ fn a_slice_refuses_what_it_does_not_colour_by_name() {
         attributes
     };
     let points = bare().with_point_data(one(1)).unwrap();
-    assert_eq!(slice(&points.into()), Err(Error::PointScalars));
+    assert_eq!(slice(&points.into()), Ok(()));
+    let bad_points = bare().with_point_data(one(3)).unwrap();
+    assert_eq!(slice(&bad_points.into()), Err(Error::ScalarComponents(3)));
     // Cell data of one cell, eight values for a point's, so the counts hold.
     let three = ImageData::new([2, 2, 2], [0.0; 3], [1.0; 3]).unwrap();
     let mut attributes = Attributes::new();
@@ -689,6 +691,122 @@ fn a_slice_refuses_what_it_does_not_colour_by_name() {
     // Finite origin and spacing whose cut cell's corner overflows.
     assert_eq!(at(&grid([0.0; 3], [1.0, 1e308, 1.0]), 0.5), Err(Error::GridNotFinite));
     assert_eq!(at(&grid([0.0; 3], [1.0, 1e308, 1.0]), 99.0), Ok(()));
+}
+
+#[test]
+fn preset_colour_maps_match_their_control_points_and_refuse_bad_ranges() {
+    let nan = [7, 8, 9];
+    let v = ColourMap::viridis([0.0, 4.0], nan).unwrap();
+    assert_eq!(v.colour(0.0), [68, 1, 84]);
+    assert_eq!(v.colour(1.0), [58, 79, 126]);
+    assert_eq!(v.colour(2.0), [33, 145, 140]);
+    assert_eq!(v.colour(3.0), [94, 201, 98]);
+    assert_eq!(v.colour(4.0), [253, 231, 37]);
+    assert_eq!(v.colour(f64::NAN), nan);
+
+    let p = ColourMap::plasma([0.0, 4.0], nan).unwrap();
+    assert_eq!(p.colour(0.0), [13, 8, 135]);
+    assert_eq!(p.colour(1.0), [107, 4, 167]);
+    assert_eq!(p.colour(2.0), [203, 65, 145]);
+    assert_eq!(p.colour(3.0), [250, 162, 56]);
+    assert_eq!(p.colour(4.0), [240, 249, 33]);
+    assert_eq!(p.colour(f64::NAN), nan);
+
+    let c = ColourMap::coolwarm([-1.0, 1.0], nan).unwrap();
+    assert_eq!(c.colour(-1.0), [59, 76, 192]);
+    assert_eq!(c.colour(0.0), [221, 221, 221]);
+    assert_eq!(c.colour(1.0), [180, 4, 38]);
+    assert_eq!(c.colour(f64::NAN), nan);
+
+    let g = ColourMap::grayscale([10.0, 20.0], nan).unwrap();
+    assert_eq!(g.colour(10.0), [0, 0, 0]);
+    assert_eq!(g.colour(15.0), [128, 128, 128]);
+    assert_eq!(g.colour(20.0), [255, 255, 255]);
+    assert_eq!(g.colour(f64::NAN), nan);
+
+    for bad in [
+        ColourMap::viridis([1.0, 1.0], nan),
+        ColourMap::plasma([2.0, 1.0], nan),
+        ColourMap::coolwarm([f64::NAN, 1.0], nan),
+        ColourMap::grayscale([0.0, f64::INFINITY], nan),
+    ] {
+        assert!(matches!(bad, Err(Error::ColourRange { .. })));
+    }
+}
+
+fn linear_point_grid() -> DataObject {
+    let (dims, origin, spacing) = ([3, 3, 3], [0.0, 0.0, 1.0], [1.0, -1.0, 2.0]);
+    let mut vals = Vec::with_capacity(27);
+    for k in 0..3 {
+        for j in 0..3 {
+            for i in 0..3 {
+                let x = origin[0] + f64::from(i) * spacing[0];
+                let y = origin[1] + f64::from(j) * spacing[1];
+                let z = origin[2] + f64::from(k) * spacing[2];
+                vals.push(0.25 * x + 0.35 * (y + 2.0) + 0.3 * (z - 1.0));
+            }
+        }
+    }
+    let mut pd = Attributes::new();
+    let idx = pd.push(Array::new("f", 1, DataArray::F64(Arc::from(vals))).unwrap());
+    pd.set_active(Attribute::Scalars, idx).unwrap();
+    ImageData::new(dims, origin, spacing).unwrap().with_point_data(pd).unwrap().into()
+}
+
+#[test]
+fn a_point_scalar_slice_interpolates_along_the_axis_and_across_cells() {
+    // Non-zero origin, non-unit spacing along Z and distinct RGB slopes (T15); GPU Gouraud
+    // interpolation matches the linear field on each channel independently.
+    let grid = linear_point_grid();
+    let map =
+        ColourMap::new(vec![(0.0, [0, 200, 50]), (1.0, [240, 20, 250])], [0.0, 2.0], [1, 2, 3])
+            .unwrap();
+
+    // Slice along Z at z = 2.5 (a0 = 1.0, a1 = 3.0, t = 0.75) zoomed into the interior so
+    // the quad crosses the image edges and exercises clipped colour interpolation.
+    let actor = Actor::slice(&grid, Axis::Z, 2.5, &map).unwrap();
+    let view = View {
+        focal: [1.0, -1.0, 2.5],
+        position: [1.0, -1.0, 8.0],
+        up: [0.0, 1.0, 0.0],
+        scale: 0.8,
+    };
+    let image = draw_actors(view, [10, 20, 30], vec![actor], 32, 32);
+    for py in 0..32_u32 {
+        for px in 0..32_u32 {
+            let x = 1.0 + ((f64::from(px) + 0.5) / 32.0 * 2.0 - 1.0) * 0.8;
+            let y = -1.0 + (1.0 - (f64::from(py) + 0.5) / 32.0 * 2.0) * 0.8;
+            let expected = map.colour(0.25 * x + 0.35 * (y + 2.0) + 0.3 * (2.5 - 1.0));
+            let got = image.pixel(px, py).unwrap();
+            for c in 0..3 {
+                assert!(
+                    got[c].abs_diff(expected[c]) <= 2,
+                    "({px},{py}) ch {c}: got {} expected {}",
+                    got[c],
+                    expected[c]
+                );
+            }
+        }
+    }
+
+    let ax = Actor::slice(&grid, Axis::X, 0.5, &map).unwrap();
+    let ay = Actor::slice(&grid, Axis::Y, -0.5, &map).unwrap();
+    let vx = View {
+        focal: [0.5, -1.0, 3.0],
+        position: [5.0, -1.0, 3.0],
+        up: [0.0, 0.0, 1.0],
+        scale: 2.0,
+    };
+    let vy = View {
+        focal: [1.0, -0.5, 3.0],
+        position: [1.0, 5.0, 3.0],
+        up: [0.0, 0.0, 1.0],
+        scale: 2.0,
+    };
+    let ix = draw_actors(vx, [0, 0, 0], vec![ax], 16, 16);
+    let iy = draw_actors(vy, [0, 0, 0], vec![ay], 16, 16);
+    assert!(ix.pixels().as_chunks::<4>().0.iter().any(|p| p[0] > 0));
+    assert!(iy.pixels().as_chunks::<4>().0.iter().any(|p| p[0] > 0));
 }
 
 #[test]

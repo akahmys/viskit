@@ -65,7 +65,8 @@ pub enum Error {
     /// them are (ADR-0025).
     #[error("a {0} is not sliced; only ImageData and MultiBlocks of them are")]
     NotSliced(&'static str),
-    /// A grid whose active scalars are on its points only, which are not coloured yet.
+    /// Retained for `1.x` compatibility; [`crate::Actor::slice`] colours active point
+    /// scalars since ADR-0040.
     #[error("the grid's active scalars are on its points, which are not coloured yet")]
     PointScalars,
     /// A grid with no active scalars on its cells to colour.

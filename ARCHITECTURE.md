@@ -355,12 +355,15 @@ Built in Stage 5 (ADR-0035):
   cut when the coordinate lies from its lower face up to, not including, its upper one, so
   a plane on a face two cells or blocks share cuts one cell and a plane on a grid's upper
   face none; each cut cell is drawn as the rectangle where the plane meets it, in the
-  colour of the cell's active scalar, one component read as f64. A `ColourMap` places
-  colours at fractions of a range of values, colours a value linearly in RGB between the
+  colour of the cell's active scalar (one component read as f64), or if absent, by
+  linearly interpolating active point scalars along `axis` to the four corners of the
+  rectangle and across it (ADR-0040). A `ColourMap` places
+  colours at fractions of a range of values, offers four named presets (`viridis`,
+  `plasma`, `coolwarm`, `grayscale`; ADR-0040), colours a value linearly in RGB between the
   two around it, rounded to 8 bits, clamps a value outside the range to the nearer end's
   colour, as VTK's `vtkColorTransferFunction` does by default, and gives a NaN its own
-  colour. Colours are computed on the CPU, once per cell; point scalars, oblique planes
-  and preset maps are held.
+  colour. Colours are computed on the CPU, once per cell or per corner; oblique planes are
+  held.
 - Built (ADR-0026): `Actor::isosurface` draws the surface where a `SparseVolume`'s field
   equals a finite value, ray marched on the GPU rather than expanded. The field is the
   trilinear interpolation between voxel centres, voxel `v` at `v + ½`, leaves, tiles and
