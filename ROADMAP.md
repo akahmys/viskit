@@ -16,11 +16,14 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: added `Camera::perspective` and `OrbitController` (`orbit`, `pan`,
-  `zoom`) to `viskit-render` and shared `OrbitController` across `examples/view.rs` and
-  `examples/web.rs` (ADR-0040).
-- **Next**: Stage 6 closing — retrospective and refactoring (PLANNING.md §7), closing
-  checks chosen by the owner (`T11` mutants run), and version `1.1.0` (TESTING.md V2).
+- **Done, last**: Stage 6 closed and `1.1.0` release prepared (ADR-0040, TESTING.md V2,
+  V9) on 2026-12-07: bumped all seven workspace crates to `1.1.0`, updated `CHANGELOG.md`,
+  removed dead perspective branch in `Camera::project` during retrospective, verified
+  zero missed mutants across all Stage 6 files (`colour.rs`, `slice.rs`, `scene.rs`,
+  `camera.rs`, `controller.rs`), and verified the full compliance gate.
+- **Next**: owner tags `v1.1.0`, creates GitHub Release, and publishes `1.1.0` crates in
+  layer order (`viskit-core` .. `viskit`); then open Stage 7 (`Q-013`, parallel and legacy
+  VTK readers).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -193,8 +196,13 @@ owner on 2026-12-07.
 - [x] `viskit-render`: `Camera::perspective` and a small input-agnostic orbit/pan/zoom
       controller (ARCHITECTURE.md §9) shared by `examples/view.rs` and `examples/web.rs`
       (ADR-0040)
-- [ ] The retrospective and refactoring (PLANNING.md §7)
-- [ ] The closing checks the owner chooses, T11's run; the version `1.1.0` (TESTING.md V2)
+- [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; removed dead
+      perspective branch in `Camera::project` in favour of `Camera::depth` and
+      `Camera::project_parallel`, and deduplicated `examples/view.rs` and `examples/web.rs`
+      camera state via `OrbitController`
+- [x] The closing checks the owner chooses, T11's run across all Stage 6 files
+      (`colour.rs`, `slice.rs`, `scene.rs`, `camera.rs`, `controller.rs`: 0 missed
+      mutants); the version `1.1.0` (TESTING.md V2)
 
 **Exit**: a downstream crate depends only on `viskit` with default or selected features,
 and headless and interactive viewers draw scalar-coloured surfaces, point-scalar slices

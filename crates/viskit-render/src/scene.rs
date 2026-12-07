@@ -223,8 +223,7 @@ impl Scene {
                 Kind::Surface(surface) => surfaces.push(surface.as_ref()),
             }
         }
-        let boxes =
-            surfaces.iter().flat_map(|s| s.corners()).map(|c| self.camera.project(c, aspect)[2]);
+        let boxes = surfaces.iter().flat_map(|s| s.corners()).map(|c| self.camera.depth(c));
         let (near, far) = projected
             .iter()
             .map(|(p, _)| p[2])
@@ -241,7 +240,7 @@ impl Scene {
         let frame = self.camera.frame(aspect);
         // A distance t along a ray from the plane through the focal point is at depth
         // (t + offset) · scale; a surface's box has depth, so the span is not zero.
-        let focal = self.camera.project(frame.focal_point, aspect)[2];
+        let focal = self.camera.depth(frame.focal_point);
         let (offset, scale) = (focal - depth.near, 1.0 / depth.span);
         let marched = surfaces
             .into_iter()
@@ -316,8 +315,9 @@ fn project_triangle(
         for pair in ndc[1..].windows(2) {
             out.extend(clip_triangle([ndc[0], pair[0], pair[1]]));
         }
-    } else {
-        let tri = std::array::from_fn(|i| (camera.project(t[i], aspect), colours[i]));
+    } else if let Some(scale) = camera.parallel_scale() {
+        let tri =
+            std::array::from_fn(|i| (camera.project_parallel(t[i], aspect, scale), colours[i]));
         out.extend(clip_triangle(tri));
     }
 }

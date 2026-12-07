@@ -6,7 +6,7 @@ exclude = ["spikes", "fuzz"]
 resolver = "3"
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT OR Apache-2.0"
@@ -18,12 +18,12 @@ publish = ["crates-io"]
 # `name.workspace = true` (CODING.md Rule 20). A crate of the workspace is declared by
 # path and by the workspace's version (TESTING.md V8).
 [workspace.dependencies]
-viskit-core = { path = "crates/viskit-core", version = "1.0.0" }
-viskit-io = { path = "crates/viskit-io", version = "1.0.0" }
-viskit-brodo = { path = "crates/viskit-brodo", version = "1.0.0" }
-viskit-filters = { path = "crates/viskit-filters", version = "1.0.0" }
-viskit-render = { path = "crates/viskit-render", version = "1.0.0" }
-viskit-pipeline = { path = "crates/viskit-pipeline", version = "1.0.0" }
+viskit-core = { path = "crates/viskit-core", version = "1.1.0" }
+viskit-io = { path = "crates/viskit-io", version = "1.1.0" }
+viskit-brodo = { path = "crates/viskit-brodo", version = "1.1.0" }
+viskit-filters = { path = "crates/viskit-filters", version = "1.1.0" }
+viskit-render = { path = "crates/viskit-render", version = "1.1.0" }
+viskit-pipeline = { path = "crates/viskit-pipeline", version = "1.1.0" }
 thiserror = "2.0.21"
 # Parallelism inside filters and pipelines (ADR-0029, ADR-0035).
 rayon = "1.12"

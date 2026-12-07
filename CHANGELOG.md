@@ -4,6 +4,30 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.1.0 (2026-12-07)
+
+Closes stage 6, facade and drawing usability (ROADMAP.md §2, ADR-0040). Nothing breaks
+`1.0.0`'s public API (`cargo-semver-checks` passes against `v1.0.0`, TESTING.md V9). The
+minimum Rust version stays 1.98 (ADR-0005).
+
+### Added
+
+- `viskit`: new top-level facade crate re-exporting `viskit::core` unconditionally,
+  `io`, `filters` and `pipeline` by default, and opt-in `render` (`wgpu`) and `brodo`
+  (64-bit targets only) features (ADR-0040).
+- `viskit-render`: `ColourMap` presets (`viridis`, `plasma`, `coolwarm`, `grayscale`),
+  active point-scalar colouring in `Actor::slice`, `Actor::scalars(poly, &map)` for active
+  point/cell scalar colouring on `PolyData`, `Actor::lit(bool)` camera-headlight shading,
+  `Camera::perspective`, and input-event-agnostic `OrbitController` (`orbit`, `pan`,
+  `zoom`) shared across `examples/view.rs` and `examples/web.rs` (ADR-0040).
+
+### Fixed
+
+- `viskit-render`: clip projected triangles to the image in `f64` before rounding to
+  `f32` so vertices beyond `f32`'s range (such as `1e39`) draw as computed instead of
+  overflowing to infinity.
+- Updated `brodo` in `Cargo.lock` to `1.4.0`.
+
 ## 1.0.0 (2026-12-06)
 
 First stable release across all six workspace crates (`viskit-core`, `viskit-io`,

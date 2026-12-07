@@ -102,24 +102,23 @@ impl Camera {
         [dot(d, self.right), dot(d, self.up), dot(d, self.forward)]
     }
 
-    /// A point in normalised device coordinates, `x` right and `y` up from -1 to 1 across
-    /// an image of `aspect` (width over height), and its distance in front of the camera
-    /// along the direction of projection.
-    pub(crate) fn project(&self, point: [f64; 3], aspect: f64) -> [f64; 3] {
+    /// Distance of `point` in front of the camera along its direction of projection.
+    pub(crate) fn depth(&self, point: [f64; 3]) -> f64 {
+        dot(sub(point, self.position), self.forward)
+    }
+
+    /// `point` in parallel normalised device coordinates (`x` right, `y` up from -1 to 1)
+    /// and its distance in front of the camera.
+    pub(crate) fn project_parallel(&self, point: [f64; 3], aspect: f64, scale: f64) -> [f64; 3] {
+        let d = sub(point, self.focal_point);
+        [dot(d, self.right) / (scale * aspect), dot(d, self.up) / scale, self.depth(point)]
+    }
+
+    /// Parallel half-height if parallel, or `None` if perspective.
+    pub(crate) fn parallel_scale(&self) -> Option<f64> {
         match self.projection {
-            Projection::Parallel { scale } => {
-                let d = sub(point, self.focal_point);
-                [
-                    dot(d, self.right) / (scale * aspect),
-                    dot(d, self.up) / scale,
-                    dot(sub(point, self.position), self.forward),
-                ]
-            }
-            Projection::Perspective { tan_half_fov, .. } => {
-                let v = self.to_view(point);
-                let hy = v[2] * tan_half_fov;
-                [v[0] / (hy * aspect), v[1] / hy, v[2]]
-            }
+            Projection::Parallel { scale } => Some(scale),
+            Projection::Perspective { .. } => None,
         }
     }
 }
@@ -201,4 +200,19 @@ pub(crate) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 pub(crate) fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
     let length = dot(v, v).sqrt();
     (length > 0.0 && length.is_finite()).then(|| [v[0] / length, v[1] / length, v[2] / length])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn perspective_frame_scales_half_height_by_focal_distance_and_tan_half_fov() {
+        let fov = std::f64::consts::FRAC_PI_3;
+        let cam = Camera::perspective([0.0; 3], [0.0, 0.0, 5.0], [0.0, 1.0, 0.0], fov).unwrap();
+        let frame = cam.frame(2.0);
+        let half_h = 5.0 * (0.5 * fov).tan();
+        assert!((frame.up[1] - half_h).abs() < 1e-12);
+        assert!((frame.right[0] - half_h * 2.0).abs() < 1e-12);
+    }
 }

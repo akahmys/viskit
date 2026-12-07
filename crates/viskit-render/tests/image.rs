@@ -751,28 +751,39 @@ fn perspective_camera_projects_foreshortened_triangles_and_clips_behind_camera()
 #[test]
 fn orbit_controller_orbits_pans_zooms_and_builds_cameras() {
     let mut ctrl = OrbitController::from_bounds([0.0, 2.0, 4.0], [4.0, 8.0, 12.0]);
-    for (got, want) in ctrl.focal().into_iter().zip([2.0, 5.0, 8.0]) {
-        assert!((got - want).abs() < 1e-12);
-    }
-    let (init_scale, init_dist) = (ctrl.scale(), ctrl.distance());
-    let c0 = ctrl.parallel_camera().unwrap();
-    assert!(ctrl.perspective_camera(std::f64::consts::FRAC_PI_3).is_ok());
+    let diag = (4.0_f64 * 4.0 + 6.0 * 6.0 + 8.0 * 8.0).sqrt();
+    let (init_scale, init_dist) = (0.6 * diag, diag);
+    assert!((ctrl.scale() - init_scale).abs() < 1e-12);
+    assert!((ctrl.distance() - init_dist).abs() < 1e-12);
+    let pos_at = |focal: [f64; 3], az: f64, el: f64, d: f64| {
+        [
+            focal[0] + d * el.cos() * az.cos(),
+            focal[1] + d * el.cos() * az.sin(),
+            focal[2] + d * el.sin(),
+        ]
+    };
+    let focal = [2.0, 5.0, 8.0];
+    let p0 = pos_at(focal, 0.7, 0.45, diag);
+    assert_eq!(ctrl.parallel_camera(), Camera::parallel(focal, p0, [0.0, 0.0, 1.0], init_scale));
+    let fov = std::f64::consts::FRAC_PI_3;
+    assert_eq!(ctrl.perspective_camera(fov), Camera::perspective(focal, p0, [0.0, 0.0, 1.0], fov));
     assert!(ctrl.perspective_camera(0.0).is_err());
 
     ctrl.orbit(0.4, 0.2);
-    assert_ne!(ctrl.parallel_camera().unwrap(), c0);
-    ctrl.orbit(0.0, 100.0);
-    assert!(ctrl.parallel_camera().is_ok());
-    ctrl.orbit(0.0, -200.0);
-    assert!(ctrl.parallel_camera().is_ok());
+    let p1 = pos_at(focal, 0.7 - 0.4, 0.45 + 0.2, diag);
+    assert_eq!(ctrl.parallel_camera(), Camera::parallel(focal, p1, [0.0, 0.0, 1.0], init_scale));
+    ctrl.orbit(0.0, -100.0);
+    let p_lo = pos_at(focal, 0.7 - 0.4, -1.55, diag);
+    assert_eq!(ctrl.parallel_camera(), Camera::parallel(focal, p_lo, [0.0, 0.0, 1.0], init_scale));
 
-    let before = ctrl.focal();
+    let forward = unit(sub(focal, p_lo));
+    let right = unit(cross(forward, [0.0, 0.0, 1.0]));
+    let up = cross(right, forward);
     ctrl.pan(3.0, -2.0);
-    let after = ctrl.focal();
-    let moved = [after[0] - before[0], after[1] - before[1], after[2] - before[2]];
-    let len = (moved[0] * moved[0] + moved[1] * moved[1] + moved[2] * moved[2]).sqrt();
-    assert!((len - 3.0_f64.hypot(2.0)).abs() < 1e-12);
-    assert!(moved[2] < 0.0); // negative delta_up moves downward along +Z-up camera
+    for (i, got) in ctrl.focal().into_iter().enumerate() {
+        let want = focal[i] + 3.0 * right[i] - 2.0 * up[i];
+        assert!((got - want).abs() < 1e-12, "axis {i}: got {got} want {want}");
+    }
 
     ctrl.zoom(0.5);
     assert!((ctrl.scale() - 0.5 * init_scale).abs() < 1e-12);
@@ -783,9 +794,9 @@ fn orbit_controller_orbits_pans_zooms_and_builds_cameras() {
         assert_eq!((ctrl.scale(), ctrl.distance()), kept);
     }
     ctrl.zoom(1e-6);
-    assert!(ctrl.scale() > 0.0 && ctrl.distance() > 0.0);
+    assert!((ctrl.scale() - init_scale * 1e-3).abs() < 1e-12);
     ctrl.zoom(1e9);
-    assert!(ctrl.scale().is_finite() && ctrl.distance().is_finite());
+    assert!((ctrl.scale() - init_scale * 1e3).abs() < 1e-9);
 }
 
 #[test]
