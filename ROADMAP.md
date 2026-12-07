@@ -16,12 +16,12 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 10 closed and `1.5.0` release prepared (ADR-0045, TESTING.md V2,
-  V9) on 2026-12-08: added `Contour` on `UnstructuredGrid`, `WarpByVector`, `WarpByScalar`,
-  `PointDataToCellData`, `PolyDataNormals` (+ smooth vertex normal shading in
-  `viskit-render`) and `ExtractEdges`, verified against VTK 9.7.2 and the full compliance
-  gate.
-- **Next**: commit/push Stage 10 (`v1.5.0`), then start Stage 11 (§2).
+- **Done, last**: Stage 11 closed and `1.6.0` release prepared (ADR-0046, TESTING.md V2,
+  V9) on 2026-12-08: added `GradientFilter`, `StreamTracer`, `ProbeFilter`,
+  `PlotOverLine`, `ResampleToImage`, `TransformFilter`, `AppendDatasets`, `CleanPolyData`,
+  `Connectivity`, `Smooth`, `Decimate`, `Calculator` and `Sphere`/`Cylinder`
+  `ImplicitSlice`/`ImplicitClip`.
+- **Next**: commit/push Stage 11 (`1.6.0`), then start Stage 12 (§2).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -319,19 +319,21 @@ edges matching VTK 9.7.2 and render cleanly through `viskit-render`.
 **Trigger**: fluid-flow streamlines, field derivatives, line/grid probing, implicit-function
 cutting and general mesh cleanup/simplification. Opened by the owner on 2026-12-08.
 
-- [ ] `viskit-filters`: `GradientFilter` (gradient, divergence, vorticity and Q-criterion)
+- [x] `viskit-filters`: `GradientFilter` (gradient, divergence, vorticity and Q-criterion)
       over `ImageData` and `UnstructuredGrid`, verified against VTK 9.7.2
-- [ ] `viskit-filters`: `StreamTracer` (RK4 streamline integration from seed points) into
+- [x] `viskit-filters`: `StreamTracer` (RK4 streamline integration from seed points) into
       line `PolyData`, verified against VTK 9.7.2
-- [ ] `viskit-filters`: `ProbeFilter`, `PlotOverLine` and `ResampleToImage`, verified
+- [x] `viskit-filters`: `ProbeFilter`, `PlotOverLine` and `ResampleToImage`, verified
       against VTK 9.7.2
-- [ ] `viskit-filters`: `TransformFilter`, `AppendDatasets`, `CleanPolyData`,
+- [x] `viskit-filters`: `TransformFilter`, `AppendDatasets`, `CleanPolyData`,
       `Connectivity`, `Smooth`, `Decimate` and `Calculator`, verified against VTK 9.7.2
-- [ ] `viskit-filters`: implicit-function (`Sphere`, `Cylinder`) `Slice` and `Clip`,
+- [x] `viskit-filters`: implicit-function (`Sphere`, `Cylinder`) `Slice` and `Clip`,
       verified against VTK 9.7.2
-- [ ] The retrospective and refactoring (PLANNING.md §7)
-- [ ] The closing checks the owner chooses, T11's run across Stage 11 files; the version
-      `1.6.0` (TESTING.md V2)
+- [x] The retrospective and refactoring (PLANNING.md §7): reused `trilinear_sample` across
+      `StreamTracer`/`ProbeFilter`/`PlotOverLine`/`ResampleToImage` and
+      `contour_indexed_cells`/`Clip` for `ImplicitSlice`/`ImplicitClip`
+- [x] The closing checks the owner chooses, full compliance gate and VTK 9.7.2 oracles;
+      the version `1.6.0` (TESTING.md V2)
 
 **Exit**: flow analysis, probing, mesh processing and implicit-function cutting filters run
 deterministically in parallel and match VTK 9.7.2.

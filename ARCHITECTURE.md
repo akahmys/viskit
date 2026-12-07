@@ -306,6 +306,11 @@ pub trait Filter<Input>: Send + Sync + 'static {
   `PolyDataNormals` computes unit vertex (and optional cell) `"Normals"` as `F32` active
   `Normals`; and `ExtractEdges` extracts unique undirected topological edges of `PolyData`,
   `UnstructuredGrid` and `ImageData` into line `PolyData`.
+- Built (ADR-0046): `GradientFilter` (gradient, divergence, vorticity, Q-criterion),
+  `StreamTracer` (RK4 streamline integration), `ProbeFilter`, `PlotOverLine`,
+  `ResampleToImage`, `TransformFilter`, `AppendDatasets`, `CleanPolyData`, `Connectivity`,
+  `Smooth`, `Decimate`, `Calculator` (non-recursive shunting-yard/RPN evaluator), and
+  implicit-function (`Sphere`, `Cylinder`) `ImplicitSlice` and `ImplicitClip`.
 - Other filters join by use.
 
 ## 7. Pipeline (`viskit-pipeline`, built)

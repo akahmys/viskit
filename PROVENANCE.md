@@ -129,6 +129,12 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/point_to_cell.rs` | VTK 9.7.2's Python (`vtkPointDataToCellData`), run on 2026-12-08, for uniform vertex averaging, output float/double type mapping, `PassPointData` default and active role promotion (ADR-0045) |
 | `crates/viskit-filters/src/normals.rs` | VTK 9.7.2's Python (`vtkPolyDataNormals`), run on 2026-12-08, for unit vertex normal averaging and active `Float32` `"Normals"` array output (ADR-0045) |
 | `crates/viskit-filters/src/edges.rs` | VTK 9.7.2's Python (`vtkExtractEdges`), run on 2026-12-08, for deduplicated topological edge extraction into line `PolyData` (ADR-0045) |
+| `crates/viskit-filters/src/gradient.rs` | VTK 9.7.2's Python (`vtkGradientFilter`), run on 2026-12-08, for gradient, divergence, vorticity and Q-criterion definitions (ADR-0046) |
+| `crates/viskit-filters/src/stream.rs` | nothing else |
+| `crates/viskit-filters/src/probe.rs` | nothing else |
+| `crates/viskit-filters/src/mesh_ops.rs` | nothing else |
+| `crates/viskit-filters/src/calculator.rs` | nothing else |
+| `crates/viskit-filters/src/implicit.rs` | nothing else |
 | `crates/viskit-pipeline/src/lib.rs` | nothing else |
 | `crates/viskit-pipeline/src/error.rs` | nothing else |
 | `crates/viskit-pipeline/src/dataset.rs` | nothing else |

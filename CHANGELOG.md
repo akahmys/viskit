@@ -4,6 +4,21 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.6.0 (2026-12-08)
+
+Closes stage 11, flow, field analysis, sampling, mesh processing and implicit-function
+filters (ROADMAP.md §2, ADR-0046). Nothing breaks `1.5.0`'s public API
+(`cargo-semver-checks` passes against `v1.5.0`, TESTING.md V9). The minimum Rust version
+stays 1.98 (ADR-0005).
+
+### Added
+
+- `viskit-filters`: `GradientFilter` (gradient, divergence, vorticity, Q-criterion),
+  `StreamTracer` (RK4 streamline integration), `ProbeFilter`, `PlotOverLine`,
+  `ResampleToImage`, `TransformFilter`, `AppendDatasets`, `CleanPolyData`, `Connectivity`,
+  `Smooth`, `Decimate`, `Calculator` (non-recursive arithmetic evaluator), and
+  `Sphere` / `Cylinder` with `ImplicitSlice` and `ImplicitClip` (ADR-0046).
+
 ## 1.5.0 (2026-12-08)
 
 Closes stage 10, unstructured contouring, deformation, normals and edges (ROADMAP.md §2,
