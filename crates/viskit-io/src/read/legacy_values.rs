@@ -35,10 +35,10 @@ impl<'a> Cursor<'a> {
         if rest.is_empty() {
             return Ok(None);
         }
-        let (line, advance) = match rest.iter().position(|&b| b == b'\n') {
-            Some(i) => (rest.get(..i).unwrap_or_default(), i + 1),
-            None => (rest, rest.len()),
-        };
+        let mut split = rest.splitn(2, |&b| b == b'\n');
+        let line = split.next().unwrap_or_default();
+        let advance =
+            if split.next().is_some() { line.len().saturating_add(1) } else { line.len() };
         self.pos += advance;
         let line = line.strip_suffix(b"\r").unwrap_or(line);
         std::str::from_utf8(line).map(Some).map_err(|_| Error::NotUtf8)
@@ -89,16 +89,6 @@ impl<'a> Cursor<'a> {
         self.pos = end;
         Ok(slice)
     }
-
-    /// Skips a trailing `\r\n` or `\n` that VTK writes after a binary block.
-    pub(super) fn skip_optional_newline(&mut self) {
-        if self.bytes.get(self.pos) == Some(&b'\r') {
-            self.pos += 1;
-        }
-        if self.bytes.get(self.pos) == Some(&b'\n') {
-            self.pos += 1;
-        }
-    }
 }
 
 /// Parses `count` ASCII values into a `Vec<T>`.
@@ -130,7 +120,6 @@ fn parse_binary<T, const N: usize>(
         .checked_mul(N)
         .ok_or_else(|| Error::Values { array: array.into(), reason: "ends too soon" })?;
     let raw = cur.take_bytes(byte_len, array)?;
-    cur.skip_optional_newline();
     let (chunks, _) = raw.as_chunks::<N>();
     Ok(chunks.iter().map(|&c| from_be(c)).collect())
 }

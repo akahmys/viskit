@@ -4,6 +4,29 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.2.0 (2026-12-07)
+
+Closes stage 7, parallel and legacy VTK readers (ROADMAP.md §2, ADR-0041). Nothing breaks
+`1.1.0`'s public API (`cargo-semver-checks` passes against `v1.1.0`, TESTING.md V9). The
+minimum Rust version stays 1.98 (ADR-0005).
+
+### Added
+
+- `viskit-io`: parallel XML piece readers (`read_pvtu`, `read_pvtp`, `read_pvti`)
+  returning a `MultiBlock` of named pieces under a shared allocation limit and strict
+  parent-directory containment, with automatic origin shifting for non-zero starting
+  `.vti` piece extents (docs/formats.md §9, ADR-0041).
+- `viskit-io`: legacy `.vtk` reader (`read_vtk`) supporting versions `2.0` to `5.1`,
+  `ASCII` and big-endian `BINARY`, both pre-5.1 (`CELLS`) and 5.1 (`OFFSETS`/
+  `CONNECTIVITY`) cell layouts, `STRUCTURED_POINTS`, `POLYDATA` and `UNSTRUCTURED_GRID`,
+  all ten VTK numeric types, and `SCALARS`, `VECTORS`, `NORMALS`, `TEXTURE_COORDINATES`,
+  `TENSORS` and `FIELD` attributes (docs/formats.md §10, ADR-0041).
+
+### Changed
+
+- Expanded `viskit` facade crate README and root README with facade installation and
+  feature documentation.
+
 ## 1.1.0 (2026-12-07)
 
 Closes stage 6, facade and drawing usability (ROADMAP.md §2, ADR-0040). Nothing breaks

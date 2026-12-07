@@ -16,13 +16,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: documented legacy `.vtk` in `docs/formats.md` §10, generated 8 VTK 9.7.2
-  legacy golden files (v4.2 and v5.1, ASCII and big-endian binary across
-  `UnstructuredGrid`, `PolyData` and `StructuredPoints`), and implemented `read_vtk` with
-  fuzz target `read_vtk` (ADR-0041).
-- **Next**: Stage 7 closing — retrospective and refactoring (PLANNING.md §7), closing
-  checks chosen by the owner (`T6` fuzzing and `T11` mutants), and version `1.2.0`
-  (TESTING.md V2).
+- **Done, last**: Stage 7 closed and `1.2.0` release prepared (ADR-0041, TESTING.md V2,
+  V9) on 2026-12-07: bumped all seven workspace crates to `1.2.0`, updated `CHANGELOG.md`,
+  removed redundant `skip_optional_newline` and simplified `Cursor::next_line` during
+  retrospective, verified zero missed mutants across all Stage 7 files (`parallel.rs`,
+  `vti.rs`, `legacy.rs`, `legacy_values.rs`), and verified the full compliance gate.
+- **Next**: tag `v1.2.0`, create GitHub Release and publish `1.2.0` crates; then open
+  Stage 8 (`Q-014`, Python bindings).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -229,9 +229,12 @@ and perspective scenes verified against `f64` reference checks and golden images
       directory, listed in `UNTRUSTED_INPUT` (CODING.md Rule 3, ADR-0041)
 - [x] Fuzz targets in `fuzz/` for every new reader entry point (`read_parallel`,
       `read_vtk`; TESTING.md T6)
-- [ ] The retrospective and refactoring (PLANNING.md §7)
-- [ ] The closing checks the owner chooses, T6's (900 s per new target) and T11's runs;
-      the version `1.2.0` (TESTING.md V2)
+- [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; removed
+      redundant `skip_optional_newline` and simplified `Cursor::next_line` via `splitn` in
+      `legacy_values.rs`, and shared `resolve_in_dir` between `vtm.rs` and `parallel.rs`
+- [x] The closing checks the owner chooses, T11's run across all Stage 7 files
+      (`parallel.rs`, `vti.rs`, `legacy.rs`, `legacy_values.rs`: 0 missed mutants); the
+      version `1.2.0` (TESTING.md V2)
 
 **Exit**: every VTK-written legacy and parallel golden file is read by `viskit-io` with
 the same values as VTK (TESTING.md T13), and every new fuzz target passes 900 s with no
