@@ -77,3 +77,4 @@ A record is `Proposed` until the human accepts it.
 | [0045](0045-stage-10-unstructured-contour-warp-normals-and-edges.md) | Stage 10 unstructured `Contour`, warp, point-to-cell, normals and edge filters |
 | [0046](0046-stage-11-flow-sampling-mesh-and-implicit-filters.md) | Stage 11 flow, field analysis, sampling, mesh processing and implicit-function filters |
 | [0047](0047-stage-12-advanced-rendering.md) | Stage 12 advanced `viskit-render` drawing (overlays, oblique slices, lighting/materials/transforms, DVR, textures and picking) |
+| [0048](0048-stage-13-viskit-unique-capabilities-and-python-parity.md) | Stage 13 viskit-unique capabilities and Python parity |

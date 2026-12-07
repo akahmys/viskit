@@ -2,6 +2,7 @@
 
 mod camera;
 mod colour;
+mod compute;
 mod controller;
 mod error;
 mod image;

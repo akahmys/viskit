@@ -1,6 +1,6 @@
 //! Oblique-plane slicing of `ImageData` and nested `MultiBlock`s (ADR-0047).
 
-use viskit_core::{Attribute, DataArray, DataObject, ImageData, MultiBlock};
+use viskit_core::{Attribute, DataArray, DataObject, ImageData, MultiBlock, SparseVolume};
 
 use crate::camera::{cross, dot, unit};
 use crate::slice::value as scalar_value;
@@ -78,10 +78,97 @@ fn slice_object_oblique(
             DataObject::Multi(block) => push_blocks_rev(block, &mut stack),
             DataObject::Poly(_) => return Err(Error::NotSliced("PolyData")),
             DataObject::Unstructured(_) => return Err(Error::NotSliced("UnstructuredGrid")),
-            DataObject::Sparse(_) => return Err(Error::NotSliced("SparseVolume")),
+            DataObject::Sparse(sparse) => {
+                slice_sparse_oblique(sparse, origin, normal, basis, colour_map, corners, colours);
+            }
         }
     }
     Ok(())
+}
+
+fn slice_sparse_oblique(
+    sparse: &SparseVolume,
+    plane_origin: [f64; 3],
+    normal: [f64; 3],
+    basis: ([f64; 3], [f64; 3]),
+    colour_map: &ColourMap,
+    out_corners: &mut Vec<[f64; 3]>,
+    out_colours: &mut Vec<[u8; 3]>,
+) {
+    for (leaf_idx, &origin) in sparse.leaves().iter().enumerate() {
+        let Some(vals) = sparse.leaf(leaf_idx) else { continue };
+        for k in 0..8_usize {
+            for j in 0..8_usize {
+                for i in 0..8_usize {
+                    let v0 = [
+                        f64::from(origin[0]) + f64::from(u32::try_from(i).unwrap_or(0)),
+                        f64::from(origin[1]) + f64::from(u32::try_from(j).unwrap_or(0)),
+                        f64::from(origin[2]) + f64::from(u32::try_from(k).unwrap_or(0)),
+                    ];
+                    let val = f64::from(vals[i + j * 8 + k * 64]);
+                    cut_unit_cube(
+                        v0,
+                        val,
+                        plane_origin,
+                        normal,
+                        basis,
+                        colour_map,
+                        out_corners,
+                        out_colours,
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[expect(clippy::too_many_arguments, reason = "internal sparse voxel cutter avoids extra wrapper")]
+fn cut_unit_cube(
+    v0: [f64; 3],
+    scalar: f64,
+    plane_origin: [f64; 3],
+    normal: [f64; 3],
+    basis: ([f64; 3], [f64; 3]),
+    colour_map: &ColourMap,
+    out_corners: &mut Vec<[f64; 3]>,
+    out_colours: &mut Vec<[u8; 3]>,
+) {
+    let mut pts = [[0.0_f64; 3]; 8];
+    let mut dists = [0.0_f64; 8];
+    let mut has_pos = false;
+    let mut has_neg = false;
+    for corner in 0..8 {
+        let p = [
+            v0[0] + f64::from(u8::try_from(corner & 1).unwrap_or(0)),
+            v0[1] + f64::from(u8::try_from((corner >> 1) & 1).unwrap_or(0)),
+            v0[2] + f64::from(u8::try_from((corner >> 2) & 1).unwrap_or(0)),
+        ];
+        let d =
+            dot([p[0] - plane_origin[0], p[1] - plane_origin[1], p[2] - plane_origin[2]], normal);
+        has_pos |= d >= 0.0;
+        has_neg |= d < 0.0;
+        pts[corner] = p;
+        dists[corner] = d;
+    }
+    if !(has_pos && has_neg) {
+        return;
+    }
+    let col = colour_map.colour(scalar);
+    let mut hits: Vec<([f64; 3], [u8; 3])> = Vec::with_capacity(6);
+    for [a, b] in VOXEL_EDGES {
+        let (da, db) = (dists[a], dists[b]);
+        if (da >= 0.0) == (db >= 0.0) {
+            continue;
+        }
+        let t = da / (da - db);
+        let pos = [
+            pts[a][0] + t * (pts[b][0] - pts[a][0]),
+            pts[a][1] + t * (pts[b][1] - pts[a][1]),
+            pts[a][2] + t * (pts[b][2] - pts[a][2]),
+        ];
+        hits.push((pos, col));
+    }
+    emit_sorted_fan(&mut hits, basis, out_corners, out_colours);
 }
 
 fn push_blocks_rev<'a>(block: &'a MultiBlock, stack: &mut Vec<&'a DataObject>) {

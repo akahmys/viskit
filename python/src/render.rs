@@ -2,7 +2,7 @@
 
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use viskit::render::{Actor, Axis, Camera, ColourMap, Renderer, Scene};
+use viskit::render::{Actor, AxesOverlay, Axis, Camera, ColourMap, Renderer, ScalarBar, Scene};
 
 use crate::arrays::rgba_image_to_numpy;
 use crate::core::{PyPolyData, py_to_data_object};
@@ -139,6 +139,31 @@ impl PyActor {
     fn lit(&self, enabled: bool) -> Self {
         Self { inner: self.inner.clone().lit(enabled) }
     }
+
+    #[staticmethod]
+    #[pyo3(signature = (poly, colour=[255, 255, 255], width_px=2.0))]
+    fn lines(poly: &PyPolyData, colour: [u8; 3], width_px: f64) -> PyResult<Self> {
+        let inner = Actor::lines(&poly.inner, colour, width_px)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(Self { inner })
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (poly, colour=[255, 255, 255], size_px=4.0))]
+    fn points(poly: &PyPolyData, colour: [u8; 3], size_px: f64) -> PyResult<Self> {
+        let inner = Actor::points(&poly.inner, colour, size_px)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(Self { inner })
+    }
+
+    fn opacity(&self, opacity: f64) -> PyResult<Self> {
+        let inner = self
+            .inner
+            .clone()
+            .opacity(opacity)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(Self { inner })
+    }
 }
 
 /// Scene (`viskit::render::Scene`).
@@ -166,6 +191,24 @@ impl PyScene {
         let mut inner = self.inner.clone();
         inner.add(actor.inner.clone());
         Self { inner }
+    }
+
+    fn with_scalar_bar(&self, colour_map: &PyColourMap) -> Self {
+        let mut inner = self.inner.clone();
+        inner.set_scalar_bar(ScalarBar::new(colour_map.inner.clone()));
+        Self { inner }
+    }
+
+    fn with_axes_overlay(&self) -> Self {
+        let mut inner = self.inner.clone();
+        inner.set_axes_overlay(AxesOverlay::new());
+        Self { inner }
+    }
+
+    fn pick(&self, width: u32, height: u32, px: f64, py: f64) -> Option<(usize, usize, [f64; 3], f64)> {
+        self.inner
+            .pick(width, height, px, py)
+            .map(|r| (r.actor_index, r.triangle_index, r.world_position, r.depth))
     }
 }
 

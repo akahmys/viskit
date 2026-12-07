@@ -311,6 +311,9 @@ pub trait Filter<Input>: Send + Sync + 'static {
   `ResampleToImage`, `TransformFilter`, `AppendDatasets`, `CleanPolyData`, `Connectivity`,
   `Smooth`, `Decimate`, `Calculator` (non-recursive shunting-yard/RPN evaluator), and
   implicit-function (`Sphere`, `Cylinder`) `ImplicitSlice` and `ImplicitClip`.
+- Built (ADR-0048): `SparseCsg` (`Union`, `Intersection`, `Difference`) and `SparseGradient`
+  operate directly on active 8³ leaves of `SparseVolume` in parallel via `rayon` without
+  expanding background voxels into dense cells.
 - Other filters join by use.
 
 ## 7. Pipeline (`viskit-pipeline`, built)
@@ -441,13 +444,18 @@ Built in Stage 5 (ADR-0035):
   perform smooth per-vertex headlight shading when active 3-component point `Normals` are
   present on `PolyData`.
 - Built (ADR-0047): `ScalarBar` and `AxesOverlay` draw screen-space colour legends, crisp
-  5×7 bitmap labels and orientation axes; `Actor::oblique_slice` cuts `ImageData` and nested
-  `MultiBlock`s by arbitrary planes; `Light`, `Material`, `Scene::add_light`,
-  `Actor::material` and `Actor::transform` provide multi-light Blinn-Phong shading and
-  per-actor affine transforms; `TransferFunction` and `Actor::volume` perform WebGPU
-  emission-absorption Direct Volume Rendering (`volume.wgsl`) over `ImageData` and
-  `SparseVolume`; `Texture` and `Actor::textured` map 2-component `TCoords`; and
-  `Scene::pick` performs exact `f64` ray-triangle picking.
+  5×7 bitmap labels and orientation axes; `Actor::oblique_slice` cuts `ImageData`,
+  `SparseVolume` (ADR-0048) and nested `MultiBlock`s by arbitrary planes; `Light`,
+  `Material`, `Scene::add_light`, `Actor::material` and `Actor::transform` provide
+  multi-light Blinn-Phong shading and per-actor affine transforms; `TransferFunction` and
+  `Actor::volume` perform WebGPU emission-absorption Direct Volume Rendering (`volume.wgsl`)
+  over `ImageData` and `SparseVolume`; `Texture` and `Actor::textured` map 2-component
+  `TCoords`; and `Scene::pick` performs exact `f64` ray-triangle picking.
+- Built (ADR-0048): `Renderer::compute_gradient_magnitude` runs a WebGPU compute shader
+  (`compute_grad.wgsl`) on `Renderer`'s `wgpu::Device` to compute 3D central-difference
+  gradient magnitudes on `ImageData`; `viskit::live` provides memory-bounded
+  `load_vtk_bytes` for zero-backend browser/WASM viewers and `LiveSession` for zero-copy
+  in-situ solver frame updates backed by `viskit-pipeline`.
 
 ## 10. brodo (`viskit-brodo`, built in part)
 

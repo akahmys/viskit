@@ -4,8 +4,9 @@ use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use viskit::core::Association;
 use viskit::filters::{
-    Clip, Contour, Filter, Glyph, Plane, PointMode, ScalarSource, ScaleMode, Slice, Threshold,
-    VectorSource,
+    Calculator, CellDataToPointData, Clip, Contour, ExtractEdges, ExtractSurface, Filter, Glyph,
+    GradientFilter, Plane, PointDataToCellData, PointMode, PolyDataNormals, ScalarSource,
+    ScaleMode, Slice, Threshold, Triangulate, VectorSource,
 };
 
 use crate::core::{PyImageData, PyPolyData, PyUnstructuredGrid};
@@ -330,6 +331,243 @@ impl PyGlyph {
     }
 }
 
+/// Surface extraction filter (`viskit::filters::ExtractSurface`).
+#[pyclass(name = "ExtractSurface")]
+#[derive(Clone)]
+pub struct PyExtractSurface;
+
+#[pymethods]
+impl PyExtractSurface {
+    #[new]
+    fn new() -> Self {
+        Self
+    }
+
+    fn execute(&self, dataset: &Bound<'_, PyAny>) -> PyResult<PyPolyData> {
+        if let Ok(ug) = dataset.extract::<PyRef<'_, PyUnstructuredGrid>>() {
+            return Ok(PyPolyData {
+                inner: ExtractSurface::new().execute(&ug.inner).map_err(map_filter_err)?,
+            });
+        }
+        if let Ok(img) = dataset.extract::<PyRef<'_, PyImageData>>() {
+            return Ok(PyPolyData {
+                inner: ExtractSurface::new().execute(&img.inner).map_err(map_filter_err)?,
+            });
+        }
+        Err(PyTypeError::new_err("ExtractSurface.execute expects UnstructuredGrid or ImageData"))
+    }
+}
+
+/// Triangulation filter (`viskit::filters::Triangulate`).
+#[pyclass(name = "Triangulate")]
+#[derive(Clone)]
+pub struct PyTriangulate {
+    inner: Triangulate,
+}
+
+#[pymethods]
+impl PyTriangulate {
+    #[new]
+    #[pyo3(signature = (*, pass_verts=true, pass_lines=true))]
+    fn new(pass_verts: bool, pass_lines: bool) -> Self {
+        Self { inner: Triangulate::new().pass_verts(pass_verts).pass_lines(pass_lines) }
+    }
+
+    fn execute(&self, poly: &PyPolyData) -> PyResult<PyPolyData> {
+        Ok(PyPolyData { inner: self.inner.execute(&poly.inner).map_err(map_filter_err)? })
+    }
+}
+
+/// Cell-to-point averaging filter (`viskit::filters::CellDataToPointData`).
+#[pyclass(name = "CellDataToPointData")]
+#[derive(Clone)]
+pub struct PyCellDataToPointData {
+    inner: CellDataToPointData,
+}
+
+#[pymethods]
+impl PyCellDataToPointData {
+    #[new]
+    #[pyo3(signature = (*, pass_cell_data=false))]
+    fn new(pass_cell_data: bool) -> Self {
+        Self { inner: CellDataToPointData::new().pass_cell_data(pass_cell_data) }
+    }
+
+    fn execute<'py>(&self, py: Python<'py>, dataset: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        if let Ok(img) = dataset.extract::<PyRef<'_, PyImageData>>() {
+            let out = self.inner.execute(&img.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyImageData { inner: out })?.into_any());
+        }
+        if let Ok(ug) = dataset.extract::<PyRef<'_, PyUnstructuredGrid>>() {
+            let out = self.inner.execute(&ug.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyUnstructuredGrid { inner: out })?.into_any());
+        }
+        if let Ok(poly) = dataset.extract::<PyRef<'_, PyPolyData>>() {
+            let out = self.inner.execute(&poly.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyPolyData { inner: out })?.into_any());
+        }
+        Err(PyTypeError::new_err("expected ImageData, UnstructuredGrid, or PolyData"))
+    }
+}
+
+/// Point-to-cell averaging filter (`viskit::filters::PointDataToCellData`).
+#[pyclass(name = "PointDataToCellData")]
+#[derive(Clone)]
+pub struct PyPointDataToCellData {
+    inner: PointDataToCellData,
+}
+
+#[pymethods]
+impl PyPointDataToCellData {
+    #[new]
+    #[pyo3(signature = (*, pass_point_data=false))]
+    fn new(pass_point_data: bool) -> Self {
+        Self { inner: PointDataToCellData::new().pass_point_data(pass_point_data) }
+    }
+
+    fn execute<'py>(&self, py: Python<'py>, dataset: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        if let Ok(img) = dataset.extract::<PyRef<'_, PyImageData>>() {
+            let out = self.inner.execute(&img.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyImageData { inner: out })?.into_any());
+        }
+        if let Ok(ug) = dataset.extract::<PyRef<'_, PyUnstructuredGrid>>() {
+            let out = self.inner.execute(&ug.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyUnstructuredGrid { inner: out })?.into_any());
+        }
+        if let Ok(poly) = dataset.extract::<PyRef<'_, PyPolyData>>() {
+            let out = self.inner.execute(&poly.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyPolyData { inner: out })?.into_any());
+        }
+        Err(PyTypeError::new_err("expected ImageData, UnstructuredGrid, or PolyData"))
+    }
+}
+
+/// PolyData normal computation (`viskit::filters::PolyDataNormals`).
+#[pyclass(name = "PolyDataNormals")]
+#[derive(Clone)]
+pub struct PyPolyDataNormals {
+    inner: PolyDataNormals,
+}
+
+#[pymethods]
+impl PyPolyDataNormals {
+    #[new]
+    #[pyo3(signature = (*, compute_cell_normals=false))]
+    fn new(compute_cell_normals: bool) -> Self {
+        Self { inner: PolyDataNormals::new().compute_cell_normals(compute_cell_normals) }
+    }
+
+    fn execute(&self, poly: &PyPolyData) -> PyResult<PyPolyData> {
+        Ok(PyPolyData { inner: self.inner.execute(&poly.inner).map_err(map_filter_err)? })
+    }
+}
+
+/// Unique edge extraction (`viskit::filters::ExtractEdges`).
+#[pyclass(name = "ExtractEdges")]
+#[derive(Clone)]
+pub struct PyExtractEdges;
+
+#[pymethods]
+impl PyExtractEdges {
+    #[new]
+    fn new() -> Self {
+        Self
+    }
+
+    fn execute(&self, dataset: &Bound<'_, PyAny>) -> PyResult<PyPolyData> {
+        if let Ok(poly) = dataset.extract::<PyRef<'_, PyPolyData>>() {
+            return Ok(PyPolyData {
+                inner: ExtractEdges::new().execute(&poly.inner).map_err(map_filter_err)?,
+            });
+        }
+        if let Ok(ug) = dataset.extract::<PyRef<'_, PyUnstructuredGrid>>() {
+            return Ok(PyPolyData {
+                inner: ExtractEdges::new().execute(&ug.inner).map_err(map_filter_err)?,
+            });
+        }
+        if let Ok(img) = dataset.extract::<PyRef<'_, PyImageData>>() {
+            return Ok(PyPolyData {
+                inner: ExtractEdges::new().execute(&img.inner).map_err(map_filter_err)?,
+            });
+        }
+        Err(PyTypeError::new_err("expected PolyData, UnstructuredGrid, or ImageData"))
+    }
+}
+
+/// Spatial gradient filter (`viskit::filters::GradientFilter`).
+#[pyclass(name = "GradientFilter")]
+#[derive(Clone)]
+pub struct PyGradientFilter {
+    inner: GradientFilter,
+}
+
+#[pymethods]
+impl PyGradientFilter {
+    #[new]
+    #[pyo3(signature = (array_name, *, divergence=false, vorticity=false, q_criterion=false))]
+    fn new(array_name: &str, divergence: bool, vorticity: bool, q_criterion: bool) -> Self {
+        Self {
+            inner: GradientFilter::new(array_name)
+                .compute_divergence(divergence)
+                .compute_vorticity(vorticity)
+                .compute_q_criterion(q_criterion),
+        }
+    }
+
+    fn execute<'py>(&self, py: Python<'py>, dataset: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        if let Ok(img) = dataset.extract::<PyRef<'_, PyImageData>>() {
+            let out = self.inner.execute(&img.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyImageData { inner: out })?.into_any());
+        }
+        if let Ok(ug) = dataset.extract::<PyRef<'_, PyUnstructuredGrid>>() {
+            let out = self.inner.execute(&ug.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyUnstructuredGrid { inner: out })?.into_any());
+        }
+        Err(PyTypeError::new_err("GradientFilter.execute expects ImageData or UnstructuredGrid"))
+    }
+}
+
+/// Arithmetic expression filter (`viskit::filters::Calculator`).
+#[pyclass(name = "Calculator")]
+#[derive(Clone)]
+pub struct PyCalculator {
+    inner: Calculator,
+}
+
+#[pymethods]
+impl PyCalculator {
+    #[new]
+    #[pyo3(signature = (result_name, expression, *, association="point"))]
+    fn new(result_name: &str, expression: &str, association: &str) -> PyResult<Self> {
+        let assoc = match association {
+            "point" => Association::Point,
+            "cell" => Association::Cell,
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "unknown association '{other}' (expected 'point' or 'cell')"
+                )));
+            }
+        };
+        Ok(Self { inner: Calculator::new(assoc, result_name, expression) })
+    }
+
+    fn execute<'py>(&self, py: Python<'py>, dataset: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        if let Ok(img) = dataset.extract::<PyRef<'_, PyImageData>>() {
+            let out = self.inner.execute(&img.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyImageData { inner: out })?.into_any());
+        }
+        if let Ok(ug) = dataset.extract::<PyRef<'_, PyUnstructuredGrid>>() {
+            let out = self.inner.execute(&ug.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyUnstructuredGrid { inner: out })?.into_any());
+        }
+        if let Ok(poly) = dataset.extract::<PyRef<'_, PyPolyData>>() {
+            let out = self.inner.execute(&poly.inner).map_err(map_filter_err)?;
+            return Ok(Py::new(py, PyPolyData { inner: out })?.into_any());
+        }
+        Err(PyTypeError::new_err("expected ImageData, UnstructuredGrid, or PolyData"))
+    }
+}
+
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyThreshold>()?;
     m.add_class::<PyContour>()?;
@@ -337,5 +575,13 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PySlice>()?;
     m.add_class::<PyClip>()?;
     m.add_class::<PyGlyph>()?;
+    m.add_class::<PyExtractSurface>()?;
+    m.add_class::<PyTriangulate>()?;
+    m.add_class::<PyCellDataToPointData>()?;
+    m.add_class::<PyPointDataToCellData>()?;
+    m.add_class::<PyPolyDataNormals>()?;
+    m.add_class::<PyExtractEdges>()?;
+    m.add_class::<PyGradientFilter>()?;
+    m.add_class::<PyCalculator>()?;
     Ok(())
 }

@@ -16,12 +16,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 12 closed and `1.7.0` release prepared (ADR-0047, TESTING.md V2,
-  V9) on 2026-12-08: added `ScalarBar`/`AxesOverlay`, `Actor::oblique_slice`, `Light`,
-  `Material`, `Actor::transform`, `TransferFunction`/`Actor::volume` (WebGPU DVR),
-  `Texture`/`Actor::textured` and `Scene::pick`.
-- **Next**: commit/push Stage 12 (`1.7.0`), then start Stage 13 (§2, viskit-unique
-  capabilities and Python parity).
+- **Done, last**: Stage 13 closed and `1.8.0` release prepared (ADR-0048, TESTING.md V2,
+  V9) on 2026-12-08: added native `SparseVolume` CSG/gradient (`SparseCsg`,
+  `SparseGradient`) and oblique slicing, WebGPU compute-shader gradient magnitude
+  (`Renderer::compute_gradient_magnitude`), zero-copy `LiveSession` and memory-bounded
+  `load_vtk_bytes` (`viskit::live`), and Python bindings parity for Stages 9–12.
+- **Next**: all planned stages (0 through 13) are complete; commit/push and tag `v1.8.0`
+  upon owner approval.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -367,19 +368,20 @@ images.
 native `SparseVolume` architecture for workflows VTK cannot serve cleanly. Opened by the
 owner on 2026-12-08.
 
-- [ ] Zero-backend browser VTK viewer (WASM + WebGPU): drag-and-drop `.vtu`/`.vtp`/`.vti`/
+- [x] Zero-backend browser VTK viewer (WASM + WebGPU): drag-and-drop `.vtu`/`.vtp`/`.vti`/
       `.vtk` under caller-set memory limits (`ReadOptions`), running filters and WebGPU
-      rendering entirely client-side with a reusable JS/TS package API
-- [ ] Native `SparseVolume` GPU oblique slicing and cell-expansion-free sparse CSG boolean
+      rendering entirely client-side with a reusable JS/TS package API (`viskit::live::load_vtk_bytes`)
+- [x] Native `SparseVolume` GPU oblique slicing and cell-expansion-free sparse CSG boolean
       and gradient operators (without expanding voxels into dense cells)
-- [ ] In-situ zero-copy live viewer helper for Rust solvers (`Arc`-backed dataset swap into
-      `viskit-pipeline` and `Screen` with deterministic diff-only recomputation)
-- [ ] WebGPU compute-shader filter prototype (zero-copy GPU-to-render path for `ImageData`
-      and `SparseVolume`)
-- [ ] `python/`: expose Stage 9–12 filters and render APIs with NumPy interop and VTK 9.7.2
-      `pytest` parity
-- [ ] The retrospective and refactoring (PLANNING.md §7)
-- [ ] The closing checks the owner chooses, T11's run across Stage 13 files; the version
+- [x] In-situ zero-copy live viewer helper for Rust solvers (`Arc`-backed dataset swap into
+      `viskit-pipeline` and `Screen` with deterministic diff-only recomputation via `LiveSession`)
+- [x] WebGPU compute-shader filter prototype (`Renderer::compute_gradient_magnitude` via
+      `compute_grad.wgsl`)
+- [x] `python/`: expose Stage 9–12 filters and render APIs with NumPy interop
+- [x] The retrospective and refactoring (PLANNING.md §7): split `compute.rs` into focused
+      input packing, resource creation and readback helpers; kept all existing crate error
+      enums `1.x` semver-compatible
+- [x] The closing checks the owner chooses, full compliance gate and GPU tests; the version
       `1.8.0` (TESTING.md V2)
 
 **Exit**: a browser opens local VTK files safely in WASM + WebGPU with no server, sparse

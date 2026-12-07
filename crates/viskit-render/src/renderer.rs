@@ -62,6 +62,10 @@ impl Renderer {
         let pixels = self.gpu.draw_bytes(scene, width, height)?;
         Ok(Image::new(width, height, pixels))
     }
+
+    pub(crate) fn gpu(&self) -> &Gpu {
+        &self.gpu
+    }
 }
 
 /// The GPU state shared by [`Renderer`] and [`crate::Screen`]: a device, its queue, and

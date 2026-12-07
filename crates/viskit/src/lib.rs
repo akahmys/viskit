@@ -23,3 +23,8 @@ pub use viskit_render as render;
 /// Cached, pull-based DAG execution over `viskit-filters` (`viskit-pipeline`).
 #[cfg(feature = "pipeline")]
 pub use viskit_pipeline as pipeline;
+
+/// Zero-copy in-situ live visualization session and memory-bounded client-side VTK byte
+/// loader (ADR-0048).
+#[cfg(all(feature = "io", feature = "filters", feature = "pipeline", feature = "render"))]
+pub mod live;

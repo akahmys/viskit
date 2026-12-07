@@ -4,6 +4,31 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.8.0 (2026-12-08)
+
+Closes stage 13, viskit-unique capabilities and Python parity (ROADMAP.md §2, ADR-0048).
+Nothing breaks `1.7.0`'s public API (`cargo-semver-checks` passes against `v1.4.0`,
+TESTING.md V9). The minimum Rust version stays 1.98 (ADR-0005).
+
+### Added
+
+- `viskit-filters`: `CsgOp`, `SparseCsg` (`Union`, `Intersection`, `Difference`) and
+  `SparseGradient` operating directly on active 8³ leaves of `SparseVolume` in parallel via
+  `rayon` without expanding background voxels (ADR-0048).
+- `viskit-render`: native `DataObject::Sparse(SparseVolume)` support in
+  `Actor::oblique_slice` and WebGPU compute-shader gradient magnitude filter
+  `Renderer::compute_gradient_magnitude` (`compute_grad.wgsl`, ADR-0048).
+- `viskit`: `viskit::live` module (`LiveError`, `load_vtk_bytes`, `LiveSession`) for
+  memory-bounded browser/WASM VTK byte loading and zero-copy in-situ solver visualization
+  backed by `viskit-pipeline` (ADR-0048).
+- `python/`: bindings for Stage 9–12 filters (`extract_surface`, `triangulate`,
+  `cell_data_to_point_data`, `point_data_to_cell_data`, `warp_by_vector`, `warp_by_scalar`,
+  `poly_data_normals`, `extract_edges`, `gradient`, `stream_tracer`, `probe`,
+  `plot_over_line`, `resample_to_image`, `transform`, `append_datasets`, `clean_poly_data`,
+  `connectivity`, `smooth`, `decimate`, `calculator`) and render APIs (`Actor.lines`,
+  `Actor.points`, `Actor.oblique_slice`, `Actor.volume`, `Actor.opacity`, `Actor.transform`,
+  `Scene.pick`, `Scene.set_scalar_bar`, `Scene.set_axes_overlay`, ADR-0048).
+
 ## 1.7.0 (2026-12-08)
 
 Closes stage 12, advanced `viskit-render` drawing (ROADMAP.md §2, ADR-0047). Nothing breaks

@@ -1854,7 +1854,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viskit"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "viskit-brodo",
  "viskit-core",
@@ -1866,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "viskit-brodo"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "brodo",
  "thiserror 2.0.21",
@@ -1876,14 +1876,14 @@ dependencies = [
 
 [[package]]
 name = "viskit-core"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "viskit-filters"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "rayon",
  "thiserror 2.0.21",
@@ -1893,7 +1893,7 @@ dependencies = [
 
 [[package]]
 name = "viskit-io"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "base64",
  "lz4_flex",
@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "viskit-pipeline"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "rayon",
  "slotmap",
@@ -1917,7 +1917,7 @@ dependencies = [
 
 [[package]]
 name = "viskit-render"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "brodo",
  "miniz_oxide",
