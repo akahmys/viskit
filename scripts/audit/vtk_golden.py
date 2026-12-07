@@ -247,6 +247,9 @@ def files(vtk):
                (mode, header, compressor), {})
     yield "tree-default.vtm", vtk.vtkXMLMultiBlockDataWriter, tree(vtk), (None, None, None), {}
     yield "tree-ascii.vtm", vtk.vtkXMLMultiBlockDataWriter, tree(vtk), ("ascii", None, None), {}
+    yield "parallel-grid.pvtu", vtk.vtkXMLPUnstructuredGridWriter, grid(vtk), (None, None, None), {"pieces": 2}
+    yield "parallel-poly.pvtp", vtk.vtkXMLPPolyDataWriter, poly(vtk), (None, None, None), {"pieces": 2}
+    yield "parallel-image.pvti", vtk.vtkXMLPImageDataWriter, image(vtk), (None, None, None), {"pieces": 2}
 
 
 COMPRESSOR_CLASSES = {"zlib": "vtkZLibDataCompressor", "lz4": "vtkLZ4DataCompressor"}
@@ -318,6 +321,10 @@ def main():
         configure(writer, *settings)
         if extra.get("big_endian"):
             writer.SetByteOrderToBigEndian()
+        if n_pieces := extra.get("pieces"):
+            writer.SetNumberOfPieces(n_pieces)
+            writer.SetStartPiece(0)
+            writer.SetEndPiece(n_pieces - 1)
         if not writer.Write() or caught.GetOutput():
             print(f"VTK failed to write {name}: {caught.GetOutput()}", file=sys.stderr)
             return 1
@@ -331,6 +338,15 @@ def main():
             return 1
         header = f"# written by scripts/audit/vtk_golden.py with VTK {running}\n"
         (DATA / (name + ".oracle")).write_text(header + read.stdout)
+        if n_pieces := extra.get("pieces"):
+            piece_ext = path.suffix.replace(".p", ".")
+            for i in range(n_pieces):
+                piece = DATA / f"{path.stem}_{i}{piece_ext}"
+                pread = subprocess.run([sys.executable, "-I", str(ORACLE), str(piece)], capture_output=True, text=True)
+                if pread.returncode != 0:
+                    print(f"vtk_oracle.py failed on {piece.name}:\n{pread.stdout}{pread.stderr}", file=sys.stderr)
+                    return 1
+                (DATA / (piece.name + ".oracle")).write_text(header + pread.stdout)
     return 0
 
 

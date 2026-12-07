@@ -249,3 +249,35 @@ directory, so that a read stays within it, a link that stays within it followed.
 `DataSet` without `file`, which VTK 9.7.2 writes for a block that holds nothing, measured
 on 2026-11-07, and a `MultiBlock` cannot hold; a path that is absolute or has a part §8
 does not allow, or whose file, links resolved, is not within the directory; an extension other than the three; and a file that cannot be read.
+
+## 9. Reading `.pvtu`, `.pvtp` and `.pvti`
+
+`viskit_io::read_pvtu`, `viskit_io::read_pvtp` and `viskit_io::read_pvti` read VTK's
+parallel XML piece collections into a `MultiBlock`, one block per `<Piece Source="..."/>`
+in document order with `Source` as the block name, under one shared allocation limit for
+the parallel file and every piece file (§7, ADR-0041).
+
+**The parallel file** is one `VTKFile` element, optionally after an XML declaration, whose
+`type` matches the reader (`PUnstructuredGrid`, `PPolyData` or `PImageData`) and whose
+`version`, `byte_order`, `header_type` and `compressor` are checked as §7 says. Its one
+dataset element (`PUnstructuredGrid`, `PPolyData` or `PImageData`) holds:
+
+- for `PUnstructuredGrid` and `PPolyData`: optional `GhostLevel` attribute, optional
+  `PPointData`, `PCellData`, `PPoints` and `FieldData` metadata elements, and zero or more
+  `Piece` elements with `Source`;
+- for `PImageData`: `WholeExtent`, `Origin`, `Spacing`, optional `GhostLevel` and
+  `Direction` attributes, optional `PPointData`, `PCellData` and `FieldData` metadata
+  elements, and zero or more `Piece` elements with `Source` and optional `Extent`.
+
+**Each piece** is resolved relative to the parallel file's directory under the same path
+and canonical-directory containment rules as §8 (`read_vtm`), and must carry the matching
+extension (`.vtu`, `.vtp` or `.vti`). Each `.vtu` and `.vtp` piece is read as §7 says.
+Each `.vti` piece is read as §7 says, except that a non-zero starting `WholeExtent`
+(`i0..=i1`, `j0..=j1`, `k0..=k1` with `Piece Extent == WholeExtent`, as VTK 9.7.2's
+`vtkXMLPImageDataWriter` writes, measured on 2026-12-07) shifts the resulting `ImageData`
+origin to `origin[a] + first * spacing[a]` with dimensions `last - first + 1` (ADR-0041).
+
+**Refused**, besides §7's and §8's path checks, each by an error naming it: a mismatched
+`VTKFile` `type` or piece extension, a `Piece` without `Source`, a path leaving the
+parallel file's directory, an unknown child element, a `.vti` piece whose shifted origin
+is not finite, and any error refused by the piece reader.

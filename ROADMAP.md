@@ -16,14 +16,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 6 closed and `1.1.0` release prepared (ADR-0040, TESTING.md V2,
-  V9) on 2026-12-07: bumped all seven workspace crates to `1.1.0`, updated `CHANGELOG.md`,
-  removed dead perspective branch in `Camera::project` during retrospective, verified
-  zero missed mutants across all Stage 6 files (`colour.rs`, `slice.rs`, `scene.rs`,
-  `camera.rs`, `controller.rs`), and verified the full compliance gate.
-- **Next**: owner tags `v1.1.0`, creates GitHub Release, and publishes `1.1.0` crates in
-  layer order (`viskit-core` .. `viskit`); then open Stage 7 (`Q-013`, parallel and legacy
-  VTK readers).
+- **Done, last**: published viskit `1.1.0` on GitHub and crates.io (all seven crates),
+  answered `Q-013` in ADR-0041, documented `.pvtu`/`.pvtp`/`.pvti` in `docs/formats.md`
+  §9, generated VTK 9.7.2 parallel golden files, and implemented `read_pvtu`, `read_pvtp`
+  and `read_pvti` with fuzz target `read_parallel`.
+- **Next**: Stage 7 — document legacy `.vtk` in `docs/formats.md`, generate VTK 9.7.2
+  legacy golden files, and implement `read_vtk` (ASCII and big-endian binary, pre-5.1 and
+  5.1 cells) with its fuzz target (ADR-0041).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -213,19 +212,20 @@ and perspective scenes verified against `f64` reference checks and golden images
 **Trigger**: reading output from parallel solvers (`.pvtu`, `.pvtp`, `.pvti`) and legacy
 `.vtk` files in pure Rust. Opened by the owner on 2026-12-07.
 
-- [ ] Q-013 answered (§3) in an ADR: whether parallel XML readers return a `MultiBlock` of
-      pieces or merge them into one dataset
+- [x] Q-013 answered (§3) in ADR-0041: parallel XML readers return a `MultiBlock` of
+      pieces (`Source` as block name), and legacy `.vtk` uses a single `read_vtk` entry
+      point
 - [ ] `docs/formats.md`: legacy `.vtk` (pre-5.1 and 5.1 cell layouts, ASCII and big-endian
-      binary) and XML parallel pieces (`.pvtu`, `.pvtp`, `.pvti`) stated before code
-      (TESTING.md T13)
-- [ ] Golden files written by VTK (`scripts/audit/vtk_golden.py`) for legacy `.vtk` and
-      parallel `.pvtu`/`.pvtp`/`.pvti` (TESTING.md T13)
+      binary) stated before code (TESTING.md T13); XML parallel pieces (`.pvtu`, `.pvtp`,
+      `.pvti`) stated in §9 (ADR-0041)
+- [ ] Golden files written by VTK (`scripts/audit/vtk_golden.py`) for legacy `.vtk`;
+      parallel `.pvtu`/`.pvtp`/`.pvti` generated (TESTING.md T13)
 - [ ] `viskit-io`: legacy `.vtk` reader (`StructuredPoints`, `PolyData`,
       `UnstructuredGrid`, ASCII and big-endian binary) under caller-set allocation limits,
       listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
-- [ ] `viskit-io`: parallel XML piece readers (`.pvtu`, `.pvtp`, `.pvti`) under caller-set
-      allocation limits, resolving piece paths strictly within the parent directory,
-      listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
+- [x] `viskit-io`: parallel XML piece readers (`read_pvtu`, `read_pvtp`, `read_pvti`)
+      under caller-set allocation limits, resolving piece paths strictly within the parent
+      directory, listed in `UNTRUSTED_INPUT` (CODING.md Rule 3, ADR-0041)
 - [ ] Fuzz targets in `fuzz/` for every new reader entry point (TESTING.md T6)
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 - [ ] The closing checks the owner chooses, T6's (900 s per new target) and T11's runs;
@@ -264,9 +264,6 @@ matching VTK's Python, runs filters and renders headless images to NumPy arrays.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-- **Q-013** (Stage 7): Should parallel XML readers (`.pvtu`, `.pvtp`, `.pvti`) return a
-  `MultiBlock` of pieces or merge pieces into a single dataset (and how should duplicate
-  boundary/ghost points be handled)?
 - **Q-014** (Stage 8): Where should the `pyo3` Python bindings live (`crates/` or a
   separate directory outside the Rust crates.io workspace), how are wheels built, and how
   do `CODING.md` L1, Rule 12 and `TESTING.md` V8 apply to them?
@@ -281,7 +278,9 @@ without drawing, on lavapipe where no GPU is (ADR-0022); Q-010 and Q-011, a spar
 found through a hash of regions of 128 and marched in f32 to within 1e-2 voxel of f64
 (ADR-0026); Q-012, the `viskit` facade crate defaults (`io`, `filters`, `pipeline`), four
 `ColourMap` presets, `Actor::scalars` + `.lit(bool)`, point-scalar slicing,
-`Camera::perspective` and shared `OrbitController` (ADR-0040).
+`Camera::perspective` and shared `OrbitController` (ADR-0040); Q-013, parallel XML readers
+return `MultiBlock` of named pieces without merging, and legacy `.vtk` uses `read_vtk`
+(ADR-0041).
 
 ## 4. Requests
 

@@ -88,6 +88,29 @@ fn blocks(
     root.ok_or(Error::Missing("vtkMultiBlockDataSet"))
 }
 
+/// Resolves a relative `/`-separated path inside `dir`, refusing empty segments, `.`,
+/// `..`, `\`, `:`, and any target whose canonical path escapes `canonical_dir`.
+pub(super) fn resolve_in_dir(
+    file: &str,
+    what: &'static str,
+    dir: &Path,
+    canonical_dir: &Path,
+) -> Result<PathBuf, Error> {
+    let refused = || Error::Unsupported { what, value: file.into() };
+    let mut path = PathBuf::from(dir);
+    for part in file.split('/') {
+        if part.is_empty() || part == "." || part == ".." || part.contains(['\\', ':']) {
+            return Err(refused());
+        }
+        path.push(part);
+    }
+    let path = path.canonicalize()?;
+    if !path.starts_with(canonical_dir) {
+        return Err(refused());
+    }
+    Ok(path)
+}
+
 /// The dataset in the file `file` names, relative to `dir`, read by its extension; a file
 /// that is not within `canonical_dir` once links are resolved is refused.
 fn dataset(
@@ -96,31 +119,20 @@ fn dataset(
     canonical_dir: &Path,
     budget: &mut Budget,
 ) -> Result<DataObject, Error> {
-    let refused = || Error::Unsupported { what: "file", value: file.into() };
-    let mut path = PathBuf::from(dir);
-    for part in file.split('/') {
-        if part.is_empty() || part == "." || part == ".." || part.contains(['\\', ':']) {
-            return Err(refused());
-        }
-        path.push(part);
-    }
     enum Kind {
         Vtu,
         Vtp,
         Vti,
     }
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default();
+    let ext_path = Path::new(file);
+    let extension = ext_path.extension().and_then(|e| e.to_str()).unwrap_or_default();
     let kind = match extension {
         "vtu" => Kind::Vtu,
         "vtp" => Kind::Vtp,
         "vti" => Kind::Vti,
         other => return Err(Error::Unsupported { what: "extension", value: other.into() }),
     };
-    // Links resolved, so that a link may not lead out of `canonical_dir`.
-    let path = path.canonicalize()?;
-    if !path.starts_with(canonical_dir) {
-        return Err(refused());
-    }
+    let path = resolve_in_dir(file, "file", dir, canonical_dir)?;
     let input = std::fs::File::open(&path)?;
     Ok(match kind {
         Kind::Vtu => read_in(input, budget, "UnstructuredGrid", vtu::grid)?.into(),

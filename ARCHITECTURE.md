@@ -312,7 +312,7 @@ Built in Stage 5 (ADR-0035):
 | XML `.vtu`, `.vtp`, `.vti` | yes | yes | written, appended raw, uncompressed or by zlib or LZ4 (docs/formats.md §2 to §5); read in every encoding, header width, byte order and compression but LZMA (docs/formats.md §7) |
 | XML `.vtm` (multiblock), `.pvd` (time series) | yes | yes | `.vtm` written and read (docs/formats.md §6, §8); `.pvd` held, VTK having no reader of it to be its oracle |
 | legacy `.vtk` | yes, both cell layouts (before 5.1, and 5.1's offsets and connectivity) | no | held |
-| XML `.pvtu` and other parallel pieces | yes | held | held |
+| XML `.pvtu`, `.pvtp`, `.pvti` (parallel pieces) | yes | held | read into `MultiBlock`, one block per piece (docs/formats.md §9, ADR-0041) |
 | VTKHDF `.vtkhdf` | held: HDF5 is C, and needs an exception to CODING.md Rule 12 | held | held |
 
 - Format details — XML encodings, headers, compression, image extent/direction limits,

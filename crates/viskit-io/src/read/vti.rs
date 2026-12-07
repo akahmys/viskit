@@ -33,6 +33,25 @@ pub(crate) fn image(
     element: Node<'_, '_>,
     budget: &mut Budget,
 ) -> Result<ImageData, Error> {
+    image_with_shift(file, element, budget, false)
+}
+
+/// The dataset of a `.vti` piece file referenced by `.pvti`, allowing a non-zero starting
+/// `WholeExtent` by shifting `origin` along each axis (ADR-0041).
+pub(crate) fn image_piece(
+    file: &File<'_>,
+    element: Node<'_, '_>,
+    budget: &mut Budget,
+) -> Result<ImageData, Error> {
+    image_with_shift(file, element, budget, true)
+}
+
+fn image_with_shift(
+    file: &File<'_>,
+    element: Node<'_, '_>,
+    budget: &mut Budget,
+    allow_shift: bool,
+) -> Result<ImageData, Error> {
     tree::only_attributes(element, &["WholeExtent", "Origin", "Spacing", "Direction"])?;
     tree::only_children(element, &["FieldData", "Piece"])?;
     let extent: [i64; 6] = tree::numbers(element, "WholeExtent")?;
@@ -53,31 +72,49 @@ pub(crate) fn image(
         let value = tree::attribute(piece, "Extent")?;
         return Err(Error::Unsupported { what: "Extent", value: value.into() });
     }
-    let dimensions = dimensions(element, extent)?;
+    let (dimensions, shifted_origin) = dimensions(element, extent, origin, spacing, allow_shift)?;
     let field = array::field(file, tree::one(element, "FieldData")?, budget)?;
-    let image = ImageData::new(dimensions, origin, spacing)?;
+    let image = ImageData::new(dimensions, shifted_origin, spacing)?;
     let point = array::attributes(file, tree::one(piece, "PointData")?, image.n_points(), budget)?;
     let cell = array::attributes(file, tree::one(piece, "CellData")?, image.n_cells(), budget)?;
     Ok(image.with_point_data(point)?.with_cell_data(cell)?.with_field_data(field))
 }
 
-/// The points along each axis of `extent`, which must start at 0 on each.
-fn dimensions(element: Node<'_, '_>, extent: [i64; 6]) -> Result<[usize; 3], Error> {
+/// The points along each axis of `extent`, plus the world origin (shifted when
+/// `allow_shift` is true and `first != 0`).
+fn dimensions(
+    element: Node<'_, '_>,
+    extent: [i64; 6],
+    origin: [f64; 3],
+    spacing: [f64; 3],
+    allow_shift: bool,
+) -> Result<([usize; 3], [f64; 3]), Error> {
     let unread = || -> Result<Error, Error> {
         let value = tree::attribute(element, "WholeExtent")?;
         Ok(Error::Unsupported { what: "WholeExtent", value: value.into() })
     };
-    let mut out = [0_usize; 3];
-    for (slot, &[first, last]) in out.iter_mut().zip(extent.as_chunks::<2>().0) {
-        if first != 0 {
+    let mut dims = [0_usize; 3];
+    let mut shifted = origin;
+    for (((slot, orig), sp), &[first, last]) in
+        dims.iter_mut().zip(shifted.iter_mut()).zip(spacing).zip(extent.as_chunks::<2>().0)
+    {
+        if !allow_shift && first != 0 {
             return Err(unread()?);
         }
-        let Some(points) = last.checked_add(1).and_then(|n| usize::try_from(n).ok()) else {
+        let span = last.checked_sub(first).and_then(|d| d.checked_add(1));
+        let Some(points) = span.and_then(|n| usize::try_from(n).ok()) else {
             return Err(unread()?);
         };
+        if first != 0 {
+            let next = *orig + (first as f64) * sp;
+            if !next.is_finite() {
+                return Err(unread()?);
+            }
+            *orig = next;
+        }
         *slot = points;
     }
-    Ok(out)
+    Ok((dims, shifted))
 }
 
 #[cfg(test)]

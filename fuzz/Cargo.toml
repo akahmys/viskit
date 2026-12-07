@@ -42,3 +42,10 @@ path = "fuzz_targets/read_vtm.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "read_parallel"
+path = "fuzz_targets/read_parallel.rs"
+test = false
+doc = false
+bench = false

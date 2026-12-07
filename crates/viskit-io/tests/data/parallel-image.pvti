@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<VTKFile type="PImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <PImageData WholeExtent="0 3 0 2 0 1" GhostLevel="0" Origin="0.1 -0 1e-30" Spacing="0.3333333333333333 25000000000 7e-09">
+    <FieldData>
+      <DataArray type="Float64" Name="time" NumberOfComponents="2" NumberOfTuples="2" format="binary" RangeMin="0.5590169943749475" RangeMax="1.25">
+        AQAAAACAAAAgAAAAGAAAAA==eJxjYACBC/ZgiuEBlH4BpT/YAwA8vASF
+        <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+          <Value index="0">
+            0.55901699437
+          </Value>
+          <Value index="1">
+            1.25
+          </Value>
+        </InformationKey>
+      </DataArray>
+    </FieldData>
+    <PPointData Scalars="f32" Vectors="f64">
+      <PDataArray type="Float32" Name="f32"/>
+      <PDataArray type="Float64" Name="f64" NumberOfComponents="3"/>
+      <PDataArray type="Int8" Name="i8"/>
+      <PDataArray type="Int16" Name="i16"/>
+      <PDataArray type="Int32" Name="i32"/>
+      <PDataArray type="Int64" Name="i64"/>
+      <PDataArray type="UInt8" Name="u8"/>
+      <PDataArray type="UInt16" Name="u16"/>
+      <PDataArray type="UInt32" Name="u32"/>
+      <PDataArray type="UInt64" Name="u64"/>
+    </PPointData>
+    <PCellData Scalars="cell">
+      <PDataArray type="UInt32" Name="cell"/>
+    </PCellData>
+    <Piece Extent="0 3 0 2 0 1" Source="parallel-image_0.vti"/>
+    <Piece Extent="0 3 0 2 0 1" Source="parallel-image_1.vti"/>
+  </PImageData>
+</VTKFile>
