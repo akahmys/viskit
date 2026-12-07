@@ -10,13 +10,16 @@ meshes, polydata and sparse volumes with named arrays on them, transform them wi
 deterministic parallel filters and cached pipelines, read and write VTK's XML formats, and
 draw scenes natively or in the browser with WebGPU — with no C or C++ to build or link.
 
+- **[viskit](crates/viskit/README.md)**: facade crate re-exporting all layers from one
+  dependency (`core`, `io`, `filters`, `pipeline` by default; opt-in `render` and `brodo`).
 - **[viskit-core](crates/viskit-core/README.md)**: the immutable, reference-counted data
   model (`ImageData`, `PolyData`, `UnstructuredGrid`, `SparseVolume`, `MultiBlock`,
   `DataObject`), named `Array`s across VTK's ten element types, `Attributes`, and VTK's
   linear `CellType` numbering.
 - **[viskit-io](crates/viskit-io/README.md)**: pure-Rust readers and writers for VTK's XML
-  formats (`.vtu`, `.vtp`, `.vti`, `.vtm`), supporting appended raw and base64 encodings
-  and zlib or LZ4 compression; what viskit writes, VTK reads back with the same values.
+  formats (`.vtu`, `.vtp`, `.vti`, `.vtm`) and parallel piece readers (`.pvtu`, `.pvtp`,
+  `.pvti`), supporting appended raw and base64 encodings and zlib or LZ4 compression; what
+  viskit writes, VTK reads back with the same values.
 - **[viskit-brodo](crates/viskit-brodo/README.md)**: converts frozen `brodo` sparse grids
   without thawing them into `MultiBlock` datasets for VTK/ParaView or into `SparseVolume`
   for direct ray-marched rendering.
@@ -51,7 +54,16 @@ a Rust port of VTK or ParaView (ARCHITECTURE.md §1):
 
 ## Using it
 
-Depend on the crates you need from crates.io:
+Depend on the `viskit` facade crate from crates.io:
+
+```toml
+[dependencies]
+viskit = "1"
+# Or opt into WebGPU drawing and/or brodo sparse-grid conversions:
+# viskit = { version = "1", features = ["render", "brodo"] }
+```
+
+Or depend on individual layer crates directly:
 
 ```toml
 [dependencies]
@@ -64,8 +76,9 @@ viskit-brodo = "1"
 ```
 
 - Needs Rust 1.98 or later (Edition 2024), with no C or C++ build dependencies.
-- `viskit-core`, `viskit-io`, `viskit-filters`, `viskit-render` and `viskit-pipeline` build
-  for `wasm32-unknown-unknown`; `viskit-render` includes a browser canvas example alongside
+- `viskit` (with default features or `render`), `viskit-core`, `viskit-io`,
+  `viskit-filters`, `viskit-render` and `viskit-pipeline` build for
+  `wasm32-unknown-unknown`; `viskit-render` includes a browser canvas example alongside
   native windowed and off-screen drawing.
 - Tests run on Linux (x86-64), macOS (arm64) and Windows (x86-64) after each push, and VTK
   reads back every `.vtu`, `.vtp`, `.vti` and `.vtm` file the writers produce
@@ -78,6 +91,7 @@ viskit-brodo = "1"
 ## Documentation
 
 - API reference on docs.rs:
+  [viskit](https://docs.rs/viskit),
   [viskit-core](https://docs.rs/viskit-core),
   [viskit-io](https://docs.rs/viskit-io),
   [viskit-brodo](https://docs.rs/viskit-brodo),
