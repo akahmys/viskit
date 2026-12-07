@@ -1853,6 +1853,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "viskit"
+version = "1.0.0"
+dependencies = [
+ "viskit-brodo",
+ "viskit-core",
+ "viskit-filters",
+ "viskit-io",
+ "viskit-pipeline",
+ "viskit-render",
+]
+
+[[package]]
 name = "viskit-brodo"
 version = "1.0.0"
 dependencies = [

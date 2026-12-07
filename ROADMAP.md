@@ -16,14 +16,11 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: 1.0.0 published on GitHub and crates.io, `brodo` updated to `1.4.0` in
-  `Cargo.lock`, README and logos expanded, repository verified `public` with private
-  vulnerability reporting enabled on 2026-12-07, and `viskit-render` triangles clipped to
-  the image in `f64` before rounding to `f32` so vertices beyond `f32`'s range draw as
-  computed.
-- **Next**: Stage 6 — answer `Q-012` (facade features, colour-map presets and drawing API
-  additions) in an ADR, then build the `viskit` facade crate and `viskit-render` usability
-  additions under `1.x` semver (TESTING.md V2, V9).
+- **Done, last**: answered `Q-012` in ADR-0040 and built the `viskit` facade crate
+  (`crates/viskit/`, `default = ["io", "filters", "pipeline"]`, opt-in `render` and
+  `brodo`) with `AGENTS.md`, `ARCHITECTURE.md` and `scripts/audit/project.py` updated.
+- **Next**: Stage 6 — implement `ColourMap` presets (`viridis`, `plasma`, `coolwarm`,
+  `grayscale`) and `Actor::slice` point-scalar colouring in `viskit-render` (ADR-0040).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -184,11 +181,11 @@ burden; or an interactive viewer needs it. Opened by the owner on 2026-11-29.
 and interactive drawing without breaking `1.0`'s API (TESTING.md V2, V9). Opened by the
 owner on 2026-12-07.
 
-- [ ] Q-012 answered (§3) in an ADR: the `viskit` facade crate's feature set, preset
+- [x] Q-012 answered (§3) in ADR-0040: the `viskit` facade crate's feature set, preset
       colour maps and additive `viskit-render` APIs
-- [ ] `viskit` facade crate (`crates/viskit/`, ARCHITECTURE.md §4): re-exporting
+- [x] `viskit` facade crate (`crates/viskit/`, ARCHITECTURE.md §4): re-exporting
       `viskit-core` and feature-gated `io`, `brodo`, `filters`, `render` and `pipeline`,
-      with its `README.md`, `AGENTS.md` table row and layer entry
+      with its `README.md`, `AGENTS.md` table row and layer entry (ADR-0040)
 - [ ] `viskit-render`: `ColourMap` presets and `Actor::slice` point-scalar colouring
 - [ ] `viskit-render`: scalar-coloured and camera-lit `PolyData` triangles, verified
       against `f64` reference checks and golden images (TESTING.md §1, Image tier)
@@ -257,10 +254,6 @@ matching VTK's Python, runs filters and renders headless images to NumPy arrays.
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-- **Q-012** (Stage 6): Which default features should the `viskit` facade crate enable,
-  which preset colour maps should `ColourMap` offer, and what additive API should
-  `viskit-render` expose for scalar-coloured/lit `PolyData`, point-scalar slices and
-  perspective camera control without breaking `1.0`?
 - **Q-013** (Stage 7): Should parallel XML readers (`.pvtu`, `.pvtp`, `.pvti`) return a
   `MultiBlock` of pieces or merge pieces into a single dataset (and how should duplicate
   boundary/ghost points be handled)?
@@ -276,7 +269,9 @@ types only (ADR-0008); Q-007, a brodo grid converted to VTK's kinds, not held as
 until drawing needs one (ADR-0017); Q-008 and Q-009, drawing held to what is computed
 without drawing, on lavapipe where no GPU is (ADR-0022); Q-010 and Q-011, a sparse volume
 found through a hash of regions of 128 and marched in f32 to within 1e-2 voxel of f64
-(ADR-0026).
+(ADR-0026); Q-012, the `viskit` facade crate defaults (`io`, `filters`, `pipeline`), four
+`ColourMap` presets, `Actor::scalars` + `.lit(bool)`, point-scalar slicing,
+`Camera::perspective` and shared `OrbitController` (ADR-0040).
 
 ## 4. Requests
 

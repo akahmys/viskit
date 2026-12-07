@@ -121,3 +121,4 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-pipeline/src/error.rs` | nothing else |
 | `crates/viskit-pipeline/src/dataset.rs` | nothing else |
 | `crates/viskit-pipeline/src/pipeline.rs` | nothing else |
+| `crates/viskit/src/lib.rs` | nothing else |

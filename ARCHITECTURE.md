@@ -1,10 +1,9 @@
 # Architecture
 
 This document is the map of viskit: the whole structure it is meant to grow into, so that
-each part built fits the rest. Six of its seven crates are built, in part or whole, and the
-facade is held (§4). Each section says whether its part is **built**, **next** or
-**held**; ROADMAP.md §2 says what moves a part from held to built, and §3 holds the
-questions still open.
+each part built fits the rest. All seven of its crates are built, in part or whole (§4).
+Each section says whether its part is **built**, **next** or **held**; ROADMAP.md §2
+says what moves a part from held to built, and §3 holds the questions still open.
 
 The map is kept as prose and small sketches, never as empty crates, traits or modules: a
 part is written as code only when a use needs it (§2, P1). The rules the work follows are
@@ -90,7 +89,7 @@ now.
 | `viskit-filters` | Filters as pure functions (§6) | built in part |
 | `viskit-render` | Drawing with wgpu (§9) | built in part |
 | `viskit-pipeline` | A cached graph of filters (§7) | built |
-| `viskit` | A facade re-exporting the others, for users who want one dependency | held |
+| `viskit` | A facade re-exporting the others, for users who want one dependency (ADR-0040) | built |
 
 Dependencies point down this graph only:
 
