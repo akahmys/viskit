@@ -16,13 +16,14 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 8 closed and `1.3.0` release prepared (ADR-0042, TESTING.md V2,
-  V9) on 2026-12-07: added `python/` (`pyo3` 0.30 + `numpy` 0.30 + `maturin`) bindings
-  with zero `cc` dependencies, passed all 23 `pytest` tests (VTK 9.7.2 XML round-trips,
-  filters, pipeline and headless WebGPU drawing), built release wheel into `target/wheels/`,
-  bumped all crates and `python/` to `1.3.0`, and verified the full compliance gate.
-- **Next**: tag `v1.3.0`, create GitHub Release and publish `1.3.0` crates; all planned
-  stages (0 through 8) are complete.
+- **Done, last**: Stage 9 closed and `1.4.0` release prepared (ADR-0043, ADR-0044,
+  TESTING.md V2, V9) on 2026-12-07: added `ExtractSurface`, `Triangulate` and
+  `CellDataToPointData` in `viskit-filters` (verified against VTK 9.7.2; `triangulate.rs`
+  and `cell_to_point.rs` 147/147 T11 mutants caught, 0 missed), added `Actor::lines*`,
+  `Actor::points*` and `Actor::opacity` in `viskit-render` (verified on Metal GPU), bumped
+  all crates and `python/` to `1.4.0`, and verified the full compliance gate.
+- **Next**: commit Stage 9, tag `v1.4.0`, create GitHub Release and publish `1.4.0` crates;
+  all planned stages (0 through 9) are complete.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -259,6 +260,37 @@ Python and NumPy workflows. Opened by the owner on 2026-12-07.
 
 **Exit**: a wheel built from source installs into Python, reads and writes VTK XML files
 matching VTK's Python, runs filters and renders headless images to NumPy arrays.
+
+### Stage 9 — surface extraction, triangulation, cell-to-point and render primitives
+
+**Trigger**: rendering `UnstructuredGrid` and cell-centred datasets end-to-end, plus drawing
+2D slices, wireframes, point clouds and translucent boundaries. Opened by the owner on
+2026-12-07 (ADR-0043, ADR-0044).
+
+- [x] `viskit-filters`: `ExtractSurface` over `UnstructuredGrid` and `ImageData` into
+      `PolyData` (ADR-0043), deterministic in parallel via `rayon`, verified against VTK
+      9.7.2's `vtkDataSetSurfaceFilter`
+- [x] `viskit-filters`: `Triangulate` over `PolyData` into triangle `PolyData` (ADR-0043),
+      deterministic in parallel via `rayon`, verified against VTK 9.7.2's `vtkTriangleFilter`
+- [x] `viskit-filters`: `CellDataToPointData` over `ImageData`, `UnstructuredGrid` and
+      `PolyData` (ADR-0043), deterministic in parallel via `rayon`, verified against VTK
+      9.7.2's `vtkCellDataToPointData`
+- [x] `viskit-render`: `Actor::lines`, `Actor::lines_scalars`, `Actor::points`,
+      `Actor::points_scalars` (screen-space quad expansion) and `Actor::opacity`
+      (back-to-front alpha-blended pass; ADR-0044), verified by `f64` reference checks and
+      golden PNGs (TESTING.md §1, Image tier)
+- [x] The retrospective and refactoring (PLANNING.md §7): no rule changes; shared
+      `ear_clip_polygon` in `grid.rs`, removed redundant core-invariant guards in
+      `cell_to_point.rs` and `surface.rs`, simplified screen-space line offset math in
+      `primitives.rs`, and reused `Error::ParallelScale` to keep `viskit_render::Error`
+      `1.x` semver-compatible (ADR-0044)
+- [x] The closing checks the owner chooses, T11's run (`triangulate.rs` + `cell_to_point.rs`:
+      147/147 mutants caught, 0 missed; full workspace compliance gate and VTK 9.7.2 oracles
+      passing); the version `1.4.0` (TESTING.md V2)
+
+**Exit**: an `UnstructuredGrid` or cell-centred `ImageData` passes through
+`CellDataToPointData` / `ExtractSurface` / `Triangulate` and renders with opaque and
+translucent triangles, lines and points matching VTK 9.7.2 and `f64` reference checks.
 
 ### Later, unordered
 

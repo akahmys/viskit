@@ -68,6 +68,7 @@ pub(crate) struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
+    translucent: wgpu::RenderPipeline,
     march: wgpu::RenderPipeline,
     format: wgpu::TextureFormat,
 }
@@ -80,9 +81,10 @@ impl Gpu {
         queue: wgpu::Queue,
         format: wgpu::TextureFormat,
     ) -> Result<Self, Error> {
-        let pipeline = scoped_async(&device, || Ok(pipeline(&device, format))).await?;
+        let opaque = scoped_async(&device, || Ok(pipeline(&device, format, false))).await?;
+        let translucent = scoped_async(&device, || Ok(pipeline(&device, format, true))).await?;
         let march = scoped_async(&device, || Ok(march_pipeline(&device, format))).await?;
-        Ok(Self { device, queue, pipeline, march, format })
+        Ok(Self { device, queue, pipeline: opaque, translucent, march, format })
     }
 
     /// Builds pipelines for `format` on `device`.
@@ -126,15 +128,24 @@ impl Gpu {
         height: u32,
         after_pass: impl FnOnce(&mut wgpu::CommandEncoder),
     ) -> Result<(), Error> {
-        let (vertices, marched) = scene.prepare(width, height);
-        let count =
-            u32::try_from(vertices.len()).map_err(|_| Error::TooManyCorners(vertices.len()))?;
+        let prepared = scene.prepare(width, height);
+        let opaque_count = u32::try_from(prepared.opaque.len())
+            .map_err(|_| Error::TooManyCorners(prepared.opaque.len()))?;
+        let trans_count = u32::try_from(prepared.translucent.len())
+            .map_err(|_| Error::TooManyCorners(prepared.translucent.len()))?;
         let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
         scoped_async(&self.device, || {
             let depth = depth_texture(&self.device, size);
-            let groups: Vec<wgpu::BindGroup> = marched.iter().map(|m| self.bind(m)).collect();
+            let groups: Vec<wgpu::BindGroup> =
+                prepared.surfaces.iter().map(|m| self.bind(m)).collect();
             let mut encoder = self.device.create_command_encoder(&Default::default());
-            let drawn = Drawn { vertices: &vertices, count, surfaces: &groups };
+            let drawn = Drawn {
+                opaque: &prepared.opaque,
+                opaque_count,
+                translucent: &prepared.translucent,
+                trans_count,
+                surfaces: &groups,
+            };
             let depth_view = depth.create_view(&Default::default());
             self.pass(&mut encoder, colour, &depth_view, &drawn, scene.background());
             after_pass(&mut encoder);
@@ -231,7 +242,6 @@ impl Gpu {
         drawn: &Drawn<'_>,
         background: [u8; 3],
     ) {
-        let (vertices, count) = (drawn.vertices, drawn.count);
         let [r, g, b] = background.map(|c| f64::from(c) / 255.0);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: None,
@@ -256,20 +266,30 @@ impl Gpu {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        if count > 0 {
-            let contents = bytes(vertices);
+        if drawn.opaque_count > 0 {
+            let contents = bytes(drawn.opaque);
             let usage = wgpu::BufferUsages::VERTEX;
             let descriptor =
                 wgpu::util::BufferInitDescriptor { label: None, contents: &contents, usage };
             let buffer = self.device.create_buffer_init(&descriptor);
             pass.set_pipeline(&self.pipeline);
             pass.set_vertex_buffer(0, buffer.slice(..));
-            pass.draw(0..count, 0..1);
+            pass.draw(0..drawn.opaque_count, 0..1);
         }
         for group in drawn.surfaces {
             pass.set_pipeline(&self.march);
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
+        }
+        if drawn.trans_count > 0 {
+            let contents = bytes(drawn.translucent);
+            let usage = wgpu::BufferUsages::VERTEX;
+            let descriptor =
+                wgpu::util::BufferInitDescriptor { label: None, contents: &contents, usage };
+            let buffer = self.device.create_buffer_init(&descriptor);
+            pass.set_pipeline(&self.translucent);
+            pass.set_vertex_buffer(0, buffer.slice(..));
+            pass.draw(0..drawn.trans_count, 0..1);
         }
     }
 
@@ -299,11 +319,12 @@ impl Gpu {
     }
 }
 
-/// What a pass draws: the triangles' vertices and their count, and each surface's bind
-/// group.
+/// What a pass draws: opaque and translucent vertices and each surface's bind group.
 struct Drawn<'a> {
-    vertices: &'a [Vertex],
-    count: u32,
+    opaque: &'a [Vertex],
+    opaque_count: u32,
+    translucent: &'a [Vertex],
+    trans_count: u32,
     surfaces: &'a [wgpu::BindGroup],
 }
 
@@ -376,9 +397,12 @@ fn texture(
     })
 }
 
-/// The pipeline: triangles of both windings, the nearer fragment kept, unblended; depth
-/// 1, the farthest, passes against the cleared 1.
-fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+/// The pipeline: triangles of both windings, opaque or alpha-blended (ADR-0044).
+fn pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    translucent: bool,
+) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: None,
         bind_group_layouts: &[],
@@ -390,24 +414,27 @@ fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderP
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &attributes,
     })];
-    render_pipeline(device, SHADER, Some(&layout), &buffers, format)
+    let blend = translucent.then_some(wgpu::BlendState::ALPHA_BLENDING);
+    render_pipeline(device, SHADER, Some(&layout), &buffers, format, blend, !translucent)
 }
 
 /// The march's pipeline: one triangle over the image, each fragment's depth the surface's
 /// where its ray crosses it, tested and written as the triangles' are; a fragment whose ray
 /// crosses nothing is discarded.
 fn march_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    render_pipeline(device, MARCH, None, &[], format)
+    render_pipeline(device, MARCH, None, &[], format, None, true)
 }
 
 /// A pipeline of the WGSL `shader`'s `vs` and `fs`, drawing triangles of both windings
-/// from `buffers` to one target of `format`, unblended, through [`depth_state`].
+/// from `buffers` to one target of `format` through [`depth_state`].
 fn render_pipeline(
     device: &wgpu::Device,
     shader: &str,
     layout: Option<&wgpu::PipelineLayout>,
     buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
     format: wgpu::TextureFormat,
+    blend: Option<wgpu::BlendState>,
+    depth_write: bool,
 ) -> wgpu::RenderPipeline {
     let source = wgpu::ShaderSource::Wgsl(shader.into());
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source });
@@ -421,7 +448,7 @@ fn render_pipeline(
             buffers,
         },
         primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: Some(depth_state()),
+        depth_stencil: Some(depth_state(depth_write)),
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &module,
@@ -429,7 +456,7 @@ fn render_pipeline(
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format,
-                blend: None,
+                blend,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
@@ -438,11 +465,11 @@ fn render_pipeline(
     })
 }
 
-/// The nearer fragment kept, its depth written.
-fn depth_state() -> wgpu::DepthStencilState {
+/// The nearer fragment kept, with configurable depth write.
+fn depth_state(depth_write: bool) -> wgpu::DepthStencilState {
     wgpu::DepthStencilState {
         format: DEPTH,
-        depth_write_enabled: Some(true),
+        depth_write_enabled: Some(depth_write),
         depth_compare: Some(wgpu::CompareFunction::LessEqual),
         stencil: wgpu::StencilState::default(),
         bias: wgpu::DepthBiasState::default(),

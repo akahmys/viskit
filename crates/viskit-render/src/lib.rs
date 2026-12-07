@@ -5,6 +5,7 @@ mod colour;
 mod controller;
 mod error;
 mod image;
+mod primitives;
 mod renderer;
 mod scene;
 mod screen;

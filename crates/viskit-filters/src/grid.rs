@@ -167,3 +167,74 @@ pub(crate) fn mesh_distances(points: &Points, plane: &Plane) -> Vec<f64> {
         }
     }
 }
+
+fn newell_projection_plane(points: &Points, pts: &[usize]) -> Option<(usize, usize, bool)> {
+    let mut n = [0.0_f64; 3];
+    for i in 0..pts.len() {
+        let a = mesh_point_xyz(points, pts[i]);
+        let b = mesh_point_xyz(points, pts[(i + 1) % pts.len()]);
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    let drop =
+        [0, 1, 2].into_iter().max_by(|&a, &b| n[a].abs().total_cmp(&n[b].abs())).unwrap_or(2);
+    let flip = if n[drop] > 0.0 {
+        false
+    } else if n[drop] < 0.0 {
+        true
+    } else {
+        return None;
+    };
+    Some(((drop + 1) % 3, (drop + 2) % 3, flip))
+}
+
+fn area2(flip: bool, a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
+    let cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if flip { -cross } else { cross }
+}
+
+fn is_valid_ear(rem: &[(usize, [f64; 2])], idx: usize, flip: bool) -> bool {
+    let n = rem.len();
+    let a = rem[(idx + n - 1) % n].1;
+    let b = rem[idx].1;
+    let c = rem[(idx + 1) % n].1;
+    if area2(flip, a, b, c) <= 0.0 {
+        return false;
+    }
+    for (j, &(_, q)) in rem.iter().enumerate() {
+        if j != idx
+            && j != (idx + n - 1) % n
+            && j != (idx + 1) % n
+            && area2(flip, a, b, q) >= 0.0
+            && area2(flip, b, c, q) >= 0.0
+            && area2(flip, c, a, q) >= 0.0
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// Triangulates a simple 3D polygon by Newell-plane projection and ear clipping.
+pub(crate) fn ear_clip_polygon(points: &Points, pts: &[usize]) -> Vec<[usize; 3]> {
+    let Some((u_ax, v_ax, flip)) = newell_projection_plane(points, pts) else {
+        return Vec::new();
+    };
+    let mut rem: Vec<(usize, [f64; 2])> = pts
+        .iter()
+        .map(|&p| {
+            let xyz = mesh_point_xyz(points, p);
+            (p, [xyz[u_ax], xyz[v_ax]])
+        })
+        .collect();
+    let mut tris = Vec::with_capacity(pts.len().saturating_sub(2));
+    while rem.len() > 3 {
+        let n = rem.len();
+        let ear = (0..n).find(|&i| is_valid_ear(&rem, i, flip)).unwrap_or(1);
+        tris.push([rem[(ear + n - 1) % n].0, rem[ear].0, rem[(ear + 1) % n].0]);
+        rem.remove(ear);
+    }
+    tris.push([rem[0].0, rem[1].0, rem[2].0]);
+    tris
+}

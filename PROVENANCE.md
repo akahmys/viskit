@@ -104,6 +104,7 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-render/src/surface.rs` | the spike `spikes/q010-isosurface/` (ADR-0026), for a hash of regions of 128 over tables of their blocks, and MurmurHash3's finaliser |
 | `crates/viskit-render/src/march.wgsl` | the spike `spikes/q010-isosurface/` (ADR-0026), for the march restarted from indices, positions taken from an origin near the focal point, and the stable quadratic; brodo's docs/formats.md, section 5, at v1.2.0, for voxel `v` sampled at `v + ½` |
 | `crates/viskit-render/src/renderer.rs` | the spike `spikes/q008-drawing/` (ADR-0022, ADR-0023), for drawing headless with wgpu and reading the image back |
+| `crates/viskit-render/src/primitives.rs` | nothing else |
 | `crates/viskit-render/src/screen.rs` | nothing else |
 | `crates/viskit-brodo/src/sparse.rs` | brodo's `crates/brodo/src/view.rs` and `crates/brodo/src/tree.rs` at v1.2.0, for a view's background, leaves, tiles and their levels' edges (ADR-0026) |
 | `crates/viskit-brodo/src/convert.rs` | brodo's ARCHITECTURE.md, sections 4.1, 4.6 and 4.7, and `crates/brodo/src/view.rs`, `crates/brodo/src/tree.rs` and `crates/brodo/src/vtk.rs` at v1.2.0, for a leaf's values in order, a tile's region, and how brodo's own `.vtu` places voxels in index space (ADR-0018) |
@@ -121,6 +122,9 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/glyph.rs` | VTK-GLYPH, for glyph scaling/orientation modes, zero-vector fallback, grouped `PolyData` cell bucket replication and attribute propagation (ADR-0033) |
 | `crates/viskit-filters/src/sparse_blocks.rs` | nothing else |
 | `crates/viskit-filters/src/grid.rs` | nothing else |
+| `crates/viskit-filters/src/surface.rs` | VTK 9.7.2's Python (`vtkDataSetSurfaceFilter`), run on 2026-12-07, for outward 3D cell face orientations, shared-face cancellation and `ImageData` boundary surfaces (ADR-0043) |
+| `crates/viskit-filters/src/triangulate.rs` | VTK 9.7.2's Python (`vtkTriangleFilter`), run on 2026-12-07, for `PassVerts`/`PassLines` defaults and polygon/strip triangulation (ADR-0043) |
+| `crates/viskit-filters/src/cell_to_point.rs` | VTK 9.7.2's Python (`vtkCellDataToPointData`), run on 2026-12-07, for uniform incident-cell averaging, output float/double type mapping, name-collision replacement and active role promotion (ADR-0043) |
 | `crates/viskit-pipeline/src/lib.rs` | nothing else |
 | `crates/viskit-pipeline/src/error.rs` | nothing else |
 | `crates/viskit-pipeline/src/dataset.rs` | nothing else |

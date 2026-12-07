@@ -4,6 +4,24 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.4.0 (2026-12-07)
+
+Closes stage 9, surface extraction, triangulation, cell-to-point averaging and render
+primitives (ROADMAP.md §2, ADR-0043, ADR-0044). Nothing breaks `1.3.0`'s public API
+(`cargo-semver-checks` passes against `v1.3.0`, TESTING.md V9). The minimum Rust version
+stays 1.98 (ADR-0005).
+
+### Added
+
+- `viskit-filters`: `ExtractSurface` over `UnstructuredGrid` and `ImageData` into `PolyData`,
+  `Triangulate` over `PolyData` (reusing shared Newell-plane ear clipping in `grid.rs`), and
+  `CellDataToPointData` over `ImageData`, `UnstructuredGrid` and `PolyData` — all
+  deterministic in parallel via `rayon` and verified against VTK 9.7.2 (ADR-0043).
+- `viskit-render`: `Actor::lines`, `Actor::lines_scalars`, `Actor::points` and
+  `Actor::points_scalars` (screen-space quad expansion in `f64` NDC) plus `Actor::opacity`
+  (back-to-front sorted alpha-blended pass after opaque geometry and marched isosurfaces;
+  ADR-0044).
+
 ## 1.3.0 (2026-12-07)
 
 Closes stage 8, Python bindings (ROADMAP.md §2, ADR-0042). Nothing breaks `1.2.0`'s

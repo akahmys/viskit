@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "viskit"
-version = "1.3.0"
+version = "1.4.0"
 description = "Pure-Rust VTK-style scientific data, I/O, filters, pipeline and headless WebGPU drawing for Python"
 readme = "README.md"
 requires-python = ">=3.10"

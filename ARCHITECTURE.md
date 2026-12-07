@@ -285,6 +285,20 @@ pub trait Filter<Input>: Send + Sync + 'static {
   `ImageData` (`"tile N"`) holding 1 `Float32` active cell scalar, scaled from index space
   by finite `.origin([f64; 3])` and finite positive `.voxel_size(f64)` while skipping
   background voxels and computing block arrays deterministically in parallel via `rayon`.
+- Built (ADR-0043): `ExtractSurface` extracts outward-oriented exterior boundary faces of an
+  `UnstructuredGrid` (cancelling shared interior faces of linear 3D cells and passing
+  2D/1D/0D cells through) or `ImageData` (6 boundary faces in 3D, 1 plane in 2D, empty in
+  1D/0D) into a `PolyData`, compacting surviving points in ascending order, gathering
+  `point_data` and `cell_data`, preserving active roles and sharing `field_data`.
+- Built (ADR-0043): `Triangulate` splits polygons (via Newell-plane ear clipping) and
+  `TriangleStrip` cells of a `PolyData` into triangles, passing `verts` and `lines` through
+  by default (`.pass_verts(bool)`, `.pass_lines(bool)`), sharing `points`, `point_data` and
+  `field_data`, and replicating `cell_data` deterministically in parallel via `rayon`.
+- Built (ADR-0043): `CellDataToPointData` averages `cell_data` arrays across incident cells
+  onto points of an `ImageData`, `UnstructuredGrid` or `PolyData` (zero for isolated points),
+  emitting `F64` for `F64` inputs and `F32` for all other numeric types, dropping `cell_data`
+  by default (`.pass_cell_data(bool)`), overwriting same-named `point_data` arrays,
+  promoting active `cell_data` roles and running deterministically in parallel via `rayon`.
 - Other filters join by use.
 
 ## 7. Pipeline (`viskit-pipeline`, built)
@@ -406,6 +420,12 @@ Built in Stage 5 (ADR-0035):
 - Built (ADR-0040): `OrbitController` holds input-event-agnostic orbit, pan and zoom
   camera state outside the renderer and is shared by `examples/view.rs` and
   `examples/web.rs`.
+- Built (ADR-0044): `Actor::lines`, `Actor::lines_scalars`, `Actor::points` and
+  `Actor::points_scalars` draw `PolyData` line segments and vertex markers by expanding them
+  into screen-space quads of configurable pixel width or size in `f64` NDC before uploading
+  to the triangle pipeline; `Actor::opacity` sets an actor's opacity in `0.0..=1.0`, sorting
+  translucent triangles back-to-front and compositing them in a second alpha-blended pass
+  after opaque geometry and isosurfaces.
 
 ## 10. brodo (`viskit-brodo`, built in part)
 

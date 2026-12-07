@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod cell_to_point;
 mod clip;
 mod clip_cells;
 mod contour;
@@ -12,8 +13,11 @@ mod plane;
 mod slice;
 mod slice_mesh;
 mod sparse_blocks;
+mod surface;
 mod threshold;
+mod triangulate;
 
+pub use cell_to_point::CellDataToPointData;
 pub use clip::Clip;
 pub use contour::Contour;
 pub use error::Error;
@@ -21,7 +25,9 @@ pub use glyph::{Glyph, ScaleMode, VectorSource};
 pub use plane::Plane;
 pub use slice::Slice;
 pub use sparse_blocks::SparseToBlocks;
+pub use surface::ExtractSurface;
 pub use threshold::{PointMode, ScalarSource, Threshold};
+pub use triangulate::Triangulate;
 
 /// A pure function transforming a dataset of type `Input` into `Output` (ARCHITECTURE.md §6).
 ///
