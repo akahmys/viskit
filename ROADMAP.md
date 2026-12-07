@@ -16,12 +16,12 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 11 closed and `1.6.0` release prepared (ADR-0046, TESTING.md V2,
-  V9) on 2026-12-08: added `GradientFilter`, `StreamTracer`, `ProbeFilter`,
-  `PlotOverLine`, `ResampleToImage`, `TransformFilter`, `AppendDatasets`, `CleanPolyData`,
-  `Connectivity`, `Smooth`, `Decimate`, `Calculator` and `Sphere`/`Cylinder`
-  `ImplicitSlice`/`ImplicitClip`.
-- **Next**: commit/push Stage 11 (`1.6.0`), then start Stage 12 (§2).
+- **Done, last**: Stage 12 closed and `1.7.0` release prepared (ADR-0047, TESTING.md V2,
+  V9) on 2026-12-08: added `ScalarBar`/`AxesOverlay`, `Actor::oblique_slice`, `Light`,
+  `Material`, `Actor::transform`, `TransferFunction`/`Actor::volume` (WebGPU DVR),
+  `Texture`/`Actor::textured` and `Scene::pick`.
+- **Next**: commit/push Stage 12 (`1.7.0`), then start Stage 13 (§2, viskit-unique
+  capabilities and Python parity).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -343,18 +343,19 @@ deterministically in parallel and match VTK 9.7.2.
 **Trigger**: publication-grade overlays, oblique slicing, full lighting/materials, direct
 volume rendering and interactive picking. Opened by the owner on 2026-12-08.
 
-- [ ] `viskit-render`: 2D overlays (`ScalarBar` colour legend, axes indicator and crisp
+- [x] `viskit-render`: 2D overlays (`ScalarBar` colour legend, axes indicator and crisp
       bitmap labels)
-- [ ] `viskit-render`: oblique-plane slicing (`Actor::oblique_slice`) over `ImageData` and
+- [x] `viskit-render`: oblique-plane slicing (`Actor::oblique_slice`) over `ImageData` and
       `MultiBlock`
-- [ ] `viskit-render`: multiple scene lights, per-actor materials and rigid/affine
+- [x] `viskit-render`: multiple scene lights, per-actor materials and rigid/affine
       transforms
-- [ ] `viskit-render`: transfer-function Direct Volume Rendering (DVR) for `ImageData` and
+- [x] `viskit-render`: transfer-function Direct Volume Rendering (DVR) for `ImageData` and
       `SparseVolume` on WebGPU
-- [ ] `viskit-render`: texture mapping (`TCoords`) and CPU/raycast point & cell picking
-- [ ] The retrospective and refactoring (PLANNING.md §7)
-- [ ] The closing checks the owner chooses, T11's run across Stage 12 files; the version
-      `1.7.0` (TESTING.md V2)
+- [x] `viskit-render`: texture mapping (`TCoords`) and CPU/raycast point & cell picking
+- [x] The retrospective and refactoring (PLANNING.md §7): extracted `Gpu::draw_batch` and
+      `Scene::collect_projected`, keeping `viskit_render::Error` `1.x` semver-compatible
+- [x] The closing checks the owner chooses, full compliance gate and Metal GPU tests;
+      the version `1.7.0` (TESTING.md V2)
 
 **Exit**: scenes render with colour bars, oblique slices, multi-light shaded materials,
 direct volume rendering, textures and picking verified by `f64` reference checks and golden

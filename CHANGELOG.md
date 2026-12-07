@@ -4,6 +4,21 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.7.0 (2026-12-08)
+
+Closes stage 12, advanced `viskit-render` drawing (ROADMAP.md §2, ADR-0047). Nothing breaks
+`1.6.0`'s public API (`cargo-semver-checks` passes against `v1.4.0`, TESTING.md V9). The
+minimum Rust version stays 1.98 (ADR-0005).
+
+### Added
+
+- `viskit-render`: `ScalarBar` and `AxesOverlay` 2D screen-space overlays with crisp 5×7
+  bitmap labels, `Actor::oblique_slice` for arbitrary-plane slicing, `Light` / `Material` /
+  `Scene::add_light` / `Actor::material` / `Actor::transform`, `TransferFunction` and
+  `Actor::volume` for WebGPU Direct Volume Rendering (`volume.wgsl`) over `ImageData` and
+  `SparseVolume`, `Texture` and `Actor::textured` for `TCoords` mapping, and `Scene::pick`
+  for exact `f64` CPU raycast picking (ADR-0047).
+
 ## 1.6.0 (2026-12-08)
 
 Closes stage 11, flow, field analysis, sampling, mesh processing and implicit-function

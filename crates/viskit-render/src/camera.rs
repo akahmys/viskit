@@ -182,6 +182,18 @@ impl Camera {
     pub(crate) fn forward(&self) -> [f64; 3] {
         self.forward
     }
+
+    pub(crate) fn position(&self) -> [f64; 3] {
+        self.position
+    }
+
+    pub(crate) fn right(&self) -> [f64; 3] {
+        self.right
+    }
+
+    pub(crate) fn up(&self) -> [f64; 3] {
+        self.up
+    }
 }
 
 pub(crate) fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {

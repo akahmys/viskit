@@ -105,6 +105,12 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-render/src/march.wgsl` | the spike `spikes/q010-isosurface/` (ADR-0026), for the march restarted from indices, positions taken from an origin near the focal point, and the stable quadratic; brodo's docs/formats.md, section 5, at v1.2.0, for voxel `v` sampled at `v + ½` |
 | `crates/viskit-render/src/renderer.rs` | the spike `spikes/q008-drawing/` (ADR-0022, ADR-0023), for drawing headless with wgpu and reading the image back |
 | `crates/viskit-render/src/primitives.rs` | nothing else |
+| `crates/viskit-render/src/lighting.rs` | nothing else |
+| `crates/viskit-render/src/oblique.rs` | nothing else |
+| `crates/viskit-render/src/overlay.rs` | nothing else |
+| `crates/viskit-render/src/texture.rs` | nothing else |
+| `crates/viskit-render/src/volume.rs` | nothing else |
+| `crates/viskit-render/src/volume.wgsl` | nothing else |
 | `crates/viskit-render/src/screen.rs` | nothing else |
 | `crates/viskit-brodo/src/sparse.rs` | brodo's `crates/brodo/src/view.rs` and `crates/brodo/src/tree.rs` at v1.2.0, for a view's background, leaves, tiles and their levels' edges (ADR-0026) |
 | `crates/viskit-brodo/src/convert.rs` | brodo's ARCHITECTURE.md, sections 4.1, 4.6 and 4.7, and `crates/brodo/src/view.rs`, `crates/brodo/src/tree.rs` and `crates/brodo/src/vtk.rs` at v1.2.0, for a leaf's values in order, a tile's region, and how brodo's own `.vtu` places voxels in index space (ADR-0018) |

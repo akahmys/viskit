@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use wgpu::util::DeviceExt as _;
 
-use crate::scene::{Marched, Vertex};
+use crate::scene::{Marched, Vertex, Volumed};
 use crate::{Error, Image, Scene};
 
 /// The vertex and fragment shaders: positions arrive in normalised device coordinates,
@@ -27,6 +27,9 @@ const STRIDE: u64 = 16;
 
 /// The isosurface's march, a fragment shader over the whole image (ADR-0026).
 const MARCH: &str = include_str!("march.wgsl");
+
+/// Direct Volume Rendering ray marcher (ADR-0047).
+const VOLUME: &str = include_str!("volume.wgsl");
 
 /// Draws scenes with a device wgpu offers.
 #[derive(Debug)]
@@ -70,6 +73,7 @@ pub(crate) struct Gpu {
     pipeline: wgpu::RenderPipeline,
     translucent: wgpu::RenderPipeline,
     march: wgpu::RenderPipeline,
+    volume: wgpu::RenderPipeline,
     format: wgpu::TextureFormat,
 }
 
@@ -84,7 +88,8 @@ impl Gpu {
         let opaque = scoped_async(&device, || Ok(pipeline(&device, format, false))).await?;
         let translucent = scoped_async(&device, || Ok(pipeline(&device, format, true))).await?;
         let march = scoped_async(&device, || Ok(march_pipeline(&device, format))).await?;
-        Ok(Self { device, queue, pipeline: opaque, translucent, march, format })
+        let volume = scoped_async(&device, || Ok(volume_pipeline(&device, format))).await?;
+        Ok(Self { device, queue, pipeline: opaque, translucent, march, volume, format })
     }
 
     /// Builds pipelines for `format` on `device`.
@@ -133,18 +138,25 @@ impl Gpu {
             .map_err(|_| Error::TooManyCorners(prepared.opaque.len()))?;
         let trans_count = u32::try_from(prepared.translucent.len())
             .map_err(|_| Error::TooManyCorners(prepared.translucent.len()))?;
+        let overlay_count = u32::try_from(prepared.overlay.len())
+            .map_err(|_| Error::TooManyCorners(prepared.overlay.len()))?;
         let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
         scoped_async(&self.device, || {
             let depth = depth_texture(&self.device, size);
             let groups: Vec<wgpu::BindGroup> =
                 prepared.surfaces.iter().map(|m| self.bind(m)).collect();
+            let vol_groups: Vec<wgpu::BindGroup> =
+                prepared.volumes.iter().map(|v| self.bind_volume(v)).collect();
             let mut encoder = self.device.create_command_encoder(&Default::default());
             let drawn = Drawn {
                 opaque: &prepared.opaque,
                 opaque_count,
                 translucent: &prepared.translucent,
                 trans_count,
+                overlay: &prepared.overlay,
+                overlay_count,
                 surfaces: &groups,
+                volumes: &vol_groups,
             };
             let depth_view = depth.create_view(&Default::default());
             self.pass(&mut encoder, colour, &depth_view, &drawn, scene.background());
@@ -232,6 +244,44 @@ impl Gpu {
         self.device.create_bind_group(&descriptor)
     }
 
+    fn bind_volume(&self, volumed: &Volumed<'_>) -> wgpu::BindGroup {
+        let floats = |f: &[f32]| {
+            let mut out = Vec::with_capacity(f.len() * 4);
+            for &val in f {
+                out.extend_from_slice(&val.to_le_bytes());
+            }
+            out
+        };
+        let scalars = floats(&volumed.volume.scalars);
+        let lut = floats(&volumed.volume.lut);
+        let contents: [(&[u8], wgpu::BufferUsages); 3] = [
+            (&volumed.params, wgpu::BufferUsages::UNIFORM),
+            (&scalars, wgpu::BufferUsages::STORAGE),
+            (&lut, wgpu::BufferUsages::STORAGE),
+        ];
+        let buffers: Vec<wgpu::Buffer> = contents
+            .into_iter()
+            .map(|(b, usage)| {
+                let contents = if b.is_empty() { &[0_u8; 4][..] } else { b };
+                self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: None,
+                    contents,
+                    usage,
+                })
+            })
+            .collect();
+        let entries: Vec<wgpu::BindGroupEntry<'_>> = (0..)
+            .zip(&buffers)
+            .map(|(binding, b)| wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() })
+            .collect();
+        let layout = self.volume.get_bind_group_layout(0);
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &layout,
+            entries: &entries,
+        })
+    }
+
     /// Records the render pass: the background cleared, then the triangles drawn, then
     /// each surface marched.
     fn pass(
@@ -266,31 +316,41 @@ impl Gpu {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        if drawn.opaque_count > 0 {
-            let contents = bytes(drawn.opaque);
-            let usage = wgpu::BufferUsages::VERTEX;
-            let descriptor =
-                wgpu::util::BufferInitDescriptor { label: None, contents: &contents, usage };
-            let buffer = self.device.create_buffer_init(&descriptor);
-            pass.set_pipeline(&self.pipeline);
-            pass.set_vertex_buffer(0, buffer.slice(..));
-            pass.draw(0..drawn.opaque_count, 0..1);
-        }
+        self.draw_batch(&mut pass, &self.pipeline, drawn.opaque, drawn.opaque_count);
         for group in drawn.surfaces {
             pass.set_pipeline(&self.march);
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
         }
-        if drawn.trans_count > 0 {
-            let contents = bytes(drawn.translucent);
-            let usage = wgpu::BufferUsages::VERTEX;
-            let descriptor =
-                wgpu::util::BufferInitDescriptor { label: None, contents: &contents, usage };
-            let buffer = self.device.create_buffer_init(&descriptor);
-            pass.set_pipeline(&self.translucent);
-            pass.set_vertex_buffer(0, buffer.slice(..));
-            pass.draw(0..drawn.trans_count, 0..1);
+        for group in drawn.volumes {
+            pass.set_pipeline(&self.volume);
+            pass.set_bind_group(0, group, &[]);
+            pass.draw(0..3, 0..1);
         }
+        self.draw_batch(&mut pass, &self.translucent, drawn.translucent, drawn.trans_count);
+        self.draw_batch(&mut pass, &self.pipeline, drawn.overlay, drawn.overlay_count);
+    }
+
+    fn draw_batch(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        vertices: &[Vertex],
+        count: u32,
+    ) {
+        if count == 0 {
+            return;
+        }
+        let contents = bytes(vertices);
+        let descriptor = wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: &contents,
+            usage: wgpu::BufferUsages::VERTEX,
+        };
+        let buffer = self.device.create_buffer_init(&descriptor);
+        pass.set_pipeline(pipeline);
+        pass.set_vertex_buffer(0, buffer.slice(..));
+        pass.draw(0..count, 0..1);
     }
 
     /// The image's pixels from `buffer`, mapped once the GPU is done, without the rows'
@@ -325,7 +385,10 @@ struct Drawn<'a> {
     opaque_count: u32,
     translucent: &'a [Vertex],
     trans_count: u32,
+    overlay: &'a [Vertex],
+    overlay_count: u32,
     surfaces: &'a [wgpu::BindGroup],
+    volumes: &'a [wgpu::BindGroup],
 }
 
 /// The colour texture drawn to and the buffer it is read back through.
@@ -423,6 +486,18 @@ fn pipeline(
 /// crosses nothing is discarded.
 fn march_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
     render_pipeline(device, MARCH, None, &[], format, None, true)
+}
+
+fn volume_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+    render_pipeline(
+        device,
+        VOLUME,
+        None,
+        &[],
+        format,
+        Some(wgpu::BlendState::ALPHA_BLENDING),
+        false,
+    )
 }
 
 /// A pipeline of the WGSL `shader`'s `vs` and `fs`, drawing triangles of both windings

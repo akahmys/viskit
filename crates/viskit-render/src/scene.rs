@@ -3,12 +3,17 @@
 use viskit_core::{Array, Attribute, DataArray, PolyData};
 
 use crate::camera::{cross, dot, sub, unit};
+use crate::lighting::{pixel_ray, ray_triangle, shade_blinn_phong};
 use crate::primitives::{
     check_size, extract_lines, extract_points, project_line_segment, project_point_marker,
 };
 use crate::slice::value as scalar_value;
 use crate::surface::Surface;
-use crate::{Camera, ColourMap, Error};
+use crate::texture::extract_tcoords;
+use crate::volume::Volume;
+use crate::{
+    AxesOverlay, Camera, ColourMap, Error, Light, Material, PickResult, ScalarBar, Texture,
+};
 
 /// The weight of the light that does not depend on the triangle's angle, matching
 /// [`Actor::isosurface`].
@@ -20,6 +25,7 @@ const AMBIENT: f64 = 0.2;
 pub struct Actor {
     kind: Kind,
     opacity: f64,
+    material: Material,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -51,6 +57,7 @@ enum Kind {
         size_px: f64,
     },
     Surface(Box<Surface>),
+    Volume(Box<Volume>),
 }
 
 impl Actor {
@@ -113,7 +120,11 @@ impl Actor {
         let width_px = check_size(width_px)?;
         let (endpoints, _, _) = extract_lines(poly)?;
         let colours = vec![colour; endpoints.len()];
-        Ok(Self { kind: Kind::Lines { endpoints, colours, width_px }, opacity: 1.0 })
+        Ok(Self {
+            kind: Kind::Lines { endpoints, colours, width_px },
+            opacity: 1.0,
+            material: Material::default(),
+        })
     }
 
     /// An actor drawing `poly`'s line segments coloured through `colour_map` by active point
@@ -145,7 +156,11 @@ impl Actor {
                 out
             }
         };
-        Ok(Self { kind: Kind::Lines { endpoints, colours, width_px }, opacity: 1.0 })
+        Ok(Self {
+            kind: Kind::Lines { endpoints, colours, width_px },
+            opacity: 1.0,
+            material: Material::default(),
+        })
     }
 
     /// An actor drawing `poly`'s vertex cells as screen-space squares of side `size_px`
@@ -159,7 +174,11 @@ impl Actor {
         let size_px = check_size(size_px)?;
         let (positions, _, _) = extract_points(poly)?;
         let colours = vec![colour; positions.len()];
-        Ok(Self { kind: Kind::Points { positions, colours, size_px }, opacity: 1.0 })
+        Ok(Self {
+            kind: Kind::Points { positions, colours, size_px },
+            opacity: 1.0,
+            material: Material::default(),
+        })
     }
 
     /// An actor drawing `poly`'s vertex cells as screen-space squares of side `size_px`
@@ -187,7 +206,83 @@ impl Actor {
                 .map(|cid| colour_map.colour(scalar_value(values, cid)))
                 .collect(),
         };
-        Ok(Self { kind: Kind::Points { positions, colours, size_px }, opacity: 1.0 })
+        Ok(Self {
+            kind: Kind::Points { positions, colours, size_px },
+            opacity: 1.0,
+            material: Material::default(),
+        })
+    }
+
+    /// An actor drawing `poly`'s triangles textured by `texture` using active 2-component
+    /// point `TCoords` (ADR-0047).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Vertices`], [`Error::Lines`], [`Error::Strips`], [`Error::Polygon`],
+    /// [`Error::PointNotFinite`], [`Error::NoScalars`] and [`Error::ScalarComponents`].
+    pub fn textured(poly: &PolyData, texture: &Texture) -> Result<Self, Error> {
+        let (corners, point_ids) = extract_triangles(poly)?;
+        let uvs = extract_tcoords(poly, &point_ids)?;
+        let normals = extract_point_normals(poly, &point_ids);
+        let colours: Vec<[u8; 3]> =
+            uvs.into_iter().map(|[u, v]| texture.sample_rgb(u, v)).collect();
+        Ok(Self::triangles_with_normals(corners, colours, normals))
+    }
+
+    /// Sets the Blinn-Phong material parameters for a lit triangle actor (ADR-0047).
+    #[must_use]
+    pub const fn material(mut self, material: Material) -> Self {
+        self.material = material;
+        self
+    }
+
+    /// Applies a row-major 4×4 affine transformation matrix to the actor's geometry (ADR-0047).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::CameraNotFinite`] if any matrix entry is not finite.
+    pub fn transform(mut self, m: [[f64; 4]; 4]) -> Result<Self, Error> {
+        if !m.iter().flatten().all(|c| c.is_finite()) {
+            return Err(Error::CameraNotFinite);
+        }
+        let apply = |p: [f64; 3]| {
+            [
+                m[0][0] * p[0] + m[0][1] * p[1] + m[0][2] * p[2] + m[0][3],
+                m[1][0] * p[0] + m[1][1] * p[1] + m[1][2] * p[2] + m[1][3],
+                m[2][0] * p[0] + m[2][1] * p[1] + m[2][2] * p[2] + m[2][3],
+            ]
+        };
+        let apply_dir = |n: [f64; 3]| {
+            [
+                m[0][0] * n[0] + m[0][1] * n[1] + m[0][2] * n[2],
+                m[1][0] * n[0] + m[1][1] * n[1] + m[1][2] * n[2],
+                m[2][0] * n[0] + m[2][1] * n[1] + m[2][2] * n[2],
+            ]
+        };
+        match &mut self.kind {
+            Kind::Triangles { corners, normals, .. } => {
+                for p in corners.iter_mut() {
+                    *p = apply(*p);
+                }
+                if let Some(ns) = normals {
+                    for n in ns.iter_mut() {
+                        *n = apply_dir(*n);
+                    }
+                }
+            }
+            Kind::Lines { endpoints, .. } => {
+                for p in endpoints.iter_mut() {
+                    *p = apply(*p);
+                }
+            }
+            Kind::Points { positions, .. } => {
+                for p in positions.iter_mut() {
+                    *p = apply(*p);
+                }
+            }
+            Kind::Surface(_) | Kind::Volume(_) => {}
+        }
+        Ok(self)
     }
 
     /// Sets the actor's opacity in `0.0..=1.0` (default `1.0`, opaque; ADR-0044).
@@ -217,7 +312,7 @@ impl Actor {
     pub fn lit(mut self, lit: bool) -> Self {
         match &mut self.kind {
             Kind::Triangles { lit: flag, .. } => *flag = lit,
-            Kind::Lines { .. } | Kind::Points { .. } | Kind::Surface(_) => {}
+            Kind::Lines { .. } | Kind::Points { .. } | Kind::Surface(_) | Kind::Volume(_) => {}
         }
         self
     }
@@ -234,12 +329,21 @@ impl Actor {
         normals: Option<Vec<[f64; 3]>>,
     ) -> Self {
         debug_assert_eq!(corners.len(), colours.len(), "one colour per corner");
-        Self { kind: Kind::Triangles { corners, colours, normals, lit: false }, opacity: 1.0 }
+        Self {
+            kind: Kind::Triangles { corners, colours, normals, lit: false },
+            opacity: 1.0,
+            material: Material::default(),
+        }
     }
 
     /// An actor drawing `surface`.
     pub(crate) fn surface(surface: Surface) -> Self {
-        Self { kind: Kind::Surface(Box::new(surface)), opacity: 1.0 }
+        Self { kind: Kind::Surface(Box::new(surface)), opacity: 1.0, material: Material::default() }
+    }
+
+    /// An actor drawing `volume`.
+    pub(crate) fn volume_actor(volume: Volume) -> Self {
+        Self { kind: Kind::Volume(Box::new(volume)), opacity: 1.0, material: Material::default() }
     }
 }
 
@@ -338,13 +442,23 @@ pub struct Scene {
     camera: Camera,
     background: [u8; 3],
     actors: Vec<Actor>,
+    lights: Vec<Light>,
+    scalar_bar: Option<ScalarBar>,
+    axes_overlay: Option<AxesOverlay>,
 }
 
 impl Scene {
     /// A scene of no actors, seen by `camera`, on `background`, red, green and blue.
     #[must_use]
     pub fn new(camera: Camera, background: [u8; 3]) -> Self {
-        Self { camera, background, actors: Vec::new() }
+        Self {
+            camera,
+            background,
+            actors: Vec::new(),
+            lights: Vec::new(),
+            scalar_bar: None,
+            axes_overlay: None,
+        }
     }
 
     /// Adds `actor` to the scene.
@@ -352,32 +466,57 @@ impl Scene {
         self.actors.push(actor);
     }
 
+    /// Adds a directional light to the scene (ADR-0047).
+    pub fn add_light(&mut self, light: Light) {
+        self.lights.push(light);
+    }
+
+    /// Attaches a 2D [`ScalarBar`] overlay to the scene (ADR-0047).
+    pub fn set_scalar_bar(&mut self, bar: ScalarBar) {
+        self.scalar_bar = Some(bar);
+    }
+
+    /// Attaches a 2D [`AxesOverlay`] orientation indicator to the scene (ADR-0047).
+    pub fn set_axes_overlay(&mut self, axes: AxesOverlay) {
+        self.axes_overlay = Some(axes);
+    }
+
+    /// Casts an exact `f64` ray through pixel `(px, py)` on a `width` by `height` image and
+    /// returns the nearest triangle intersection across all mesh actors (ADR-0047).
+    #[must_use]
+    pub fn pick(&self, width: u32, height: u32, px: f64, py: f64) -> Option<PickResult> {
+        let (origin, dir) = pixel_ray(&self.camera, width, height, px, py)?;
+        let mut best: Option<PickResult> = None;
+        for (actor_index, actor) in self.actors.iter().enumerate() {
+            let Kind::Triangles { corners, .. } = &actor.kind else { continue };
+            for (triangle_index, tri) in corners.as_chunks::<3>().0.iter().enumerate() {
+                if let Some(depth) = ray_triangle(origin, dir, *tri)
+                    && best.is_none_or(|b| depth < b.depth)
+                {
+                    let world_position = [
+                        origin[0] + dir[0] * depth,
+                        origin[1] + dir[1] * depth,
+                        origin[2] + dir[2] * depth,
+                    ];
+                    best = Some(PickResult { actor_index, triangle_index, world_position, depth });
+                }
+            }
+        }
+        best
+    }
+
     /// What the scene draws on an image of `width` by `height` pixels: opaque vertices,
-    /// back-to-front sorted translucent vertices, and each marched isosurface.
+    /// back-to-front sorted translucent vertices, 2D overlays, marched isosurfaces and DVR
+    /// volumes.
     pub(crate) fn prepare(&self, width: u32, height: u32) -> Prepared<'_> {
         let dims = [f64::from(width), f64::from(height)];
         let aspect = dims[0] / dims[1];
-        let mut opaque_proj: Vec<(Projected, u8)> = Vec::new();
-        let mut trans_proj: Vec<(Projected, u8)> = Vec::new();
-        let mut surfaces = Vec::new();
-        let forward = self.camera.forward();
-        for actor in &self.actors {
-            let alpha = to_u8(actor.opacity * 255.0);
-            if matches!(actor.kind, Kind::Surface(_)) {
-                if let Kind::Surface(surface) = &actor.kind {
-                    surfaces.push(surface.as_ref());
-                }
-                continue;
-            }
-            if alpha == 0 {
-                continue;
-            }
-            let mut local = Vec::new();
-            project_actor_geometry(&self.camera, &actor.kind, forward, dims, &mut local);
-            let target = if alpha == u8::MAX { &mut opaque_proj } else { &mut trans_proj };
-            target.extend(local.into_iter().map(|v| (v, alpha)));
-        }
-        let boxes = surfaces.iter().flat_map(|s| s.corners()).map(|c| self.camera.depth(c));
+        let (opaque_proj, trans_proj, surfaces, volumes) = self.collect_projected(dims);
+        let boxes = surfaces
+            .iter()
+            .flat_map(|s| s.corners())
+            .chain(volumes.iter().flat_map(|v| v.corners()))
+            .map(|c| self.camera.depth(c));
         let (near, far) = opaque_proj
             .iter()
             .chain(&trans_proj)
@@ -387,6 +526,13 @@ impl Scene {
         let depth = Depth::new(near, far);
         let opaque = to_vertices(opaque_proj, &depth);
         let translucent = sort_and_to_vertices(trans_proj, &depth);
+        let mut overlay = Vec::new();
+        if let Some(bar) = &self.scalar_bar {
+            bar.append_vertices(width, height, &mut overlay);
+        }
+        if let Some(axes) = &self.axes_overlay {
+            axes.append_vertices(&self.camera, width, height, &mut overlay);
+        }
         let frame = self.camera.frame(aspect);
         let focal = self.camera.depth(frame.focal_point);
         let (offset, scale) = (focal - depth.near, 1.0 / depth.span);
@@ -397,7 +543,49 @@ impl Scene {
                 params: surface.params(&frame, [offset, scale], [width, height]),
             })
             .collect();
-        Prepared { opaque, translucent, surfaces: marched }
+        let volumed = volumes
+            .into_iter()
+            .map(|volume| Volumed { volume, params: volume.params(&frame, [width, height]) })
+            .collect();
+        Prepared { opaque, translucent, overlay, surfaces: marched, volumes: volumed }
+    }
+
+    fn collect_projected(&self, dims: [f64; 2]) -> CollectedScene<'_> {
+        let mut opaque_proj = Vec::new();
+        let mut trans_proj = Vec::new();
+        let mut surfaces = Vec::new();
+        let mut volumes = Vec::new();
+        let forward = self.camera.forward();
+        for actor in &self.actors {
+            match &actor.kind {
+                Kind::Surface(surface) => {
+                    surfaces.push(surface.as_ref());
+                    continue;
+                }
+                Kind::Volume(volume) => {
+                    volumes.push(volume.as_ref());
+                    continue;
+                }
+                Kind::Triangles { .. } | Kind::Lines { .. } | Kind::Points { .. } => {}
+            }
+            let alpha = to_u8(actor.opacity * 255.0);
+            if alpha == 0 {
+                continue;
+            }
+            let mut local = Vec::new();
+            project_actor_geometry(
+                &self.camera,
+                &actor.kind,
+                actor.material,
+                &self.lights,
+                forward,
+                dims,
+                &mut local,
+            );
+            let target = if alpha == u8::MAX { &mut opaque_proj } else { &mut trans_proj };
+            target.extend(local.into_iter().map(|v| (v, alpha)));
+        }
+        (opaque_proj, trans_proj, surfaces, volumes)
     }
 
     /// The background, as wgpu's colour.
@@ -407,10 +595,22 @@ impl Scene {
 }
 
 /// Output of [`Scene::prepare`] ready for GPU upload.
+type CollectedScene<'a> =
+    (Vec<(Projected, u8)>, Vec<(Projected, u8)>, Vec<&'a Surface>, Vec<&'a Volume>);
+
 pub(crate) struct Prepared<'a> {
     pub(crate) opaque: Vec<Vertex>,
     pub(crate) translucent: Vec<Vertex>,
+    pub(crate) overlay: Vec<Vertex>,
     pub(crate) surfaces: Vec<Marched<'a>>,
+    pub(crate) volumes: Vec<Volumed<'a>>,
+}
+
+/// A volume to draw by DVR ray marching, and its uniform bytes.
+#[derive(Debug)]
+pub(crate) struct Volumed<'a> {
+    pub(crate) volume: &'a Volume,
+    pub(crate) params: Vec<u8>,
 }
 
 /// A triangle corner as the GPU reads it.
@@ -444,16 +644,13 @@ impl Depth {
     }
 }
 
-/// Projects one triangle into NDC and clips it to the view frustum.
-fn project_triangle(
+fn project_triangle_rgb(
     camera: &Camera,
     t: [[f64; 3]; 3],
-    cs: [[u8; 3]; 3],
-    shades: [f64; 3],
+    colours: [[f64; 3]; 3],
     aspect: f64,
     out: &mut Vec<Projected>,
 ) {
-    let colours: [[f64; 3]; 3] = std::array::from_fn(|i| cs[i].map(|ch| f64::from(ch) * shades[i]));
     if let Some((tan_half_fov, near_clip)) = camera.perspective_params() {
         let view: [Projected; 3] = std::array::from_fn(|i| (camera.to_view(t[i]), colours[i]));
         let clipped = clip_plane(&view, 2, near_clip, true);
@@ -475,6 +672,19 @@ fn project_triangle(
             std::array::from_fn(|i| (camera.project_parallel(t[i], aspect, scale), colours[i]));
         out.extend(clip_triangle(tri));
     }
+}
+
+/// Projects one triangle into NDC and clips it to the view frustum.
+fn project_triangle(
+    camera: &Camera,
+    t: [[f64; 3]; 3],
+    cs: [[u8; 3]; 3],
+    shades: [f64; 3],
+    aspect: f64,
+    out: &mut Vec<Projected>,
+) {
+    let colours: [[f64; 3]; 3] = std::array::from_fn(|i| cs[i].map(|ch| f64::from(ch) * shades[i]));
+    project_triangle_rgb(camera, t, colours, aspect, out);
 }
 
 /// Headlight shading factor for a triangle: `0.2 + 0.8 * |n · forward|`, or `0.2` if
@@ -500,6 +710,8 @@ fn corner_shade(normal: [f64; 3], t: [[f64; 3]; 3], forward: [f64; 3]) -> f64 {
 fn project_actor_geometry(
     camera: &Camera,
     kind: &Kind,
+    material: Material,
+    lights: &[Light],
     forward: [f64; 3],
     dims: [f64; 2],
     out: &mut Vec<Projected>,
@@ -509,7 +721,17 @@ fn project_actor_geometry(
         Kind::Triangles { corners, colours, normals, lit } => {
             out.reserve(corners.len());
             let tri_iter = corners.as_chunks::<3>().0.iter().zip(colours.as_chunks::<3>().0);
-            if let Some(norms) = normals
+            if *lit && !lights.is_empty() {
+                let view_dir = [-forward[0], -forward[1], -forward[2]];
+                for (ti, (t, cs)) in tri_iter.enumerate() {
+                    let face_n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+                    let rgbs: [[f64; 3]; 3] = std::array::from_fn(|ci| {
+                        let n = normals.as_ref().map_or(face_n, |ns| ns[ti * 3 + ci]);
+                        shade_blinn_phong(cs[ci], n, view_dir, material, lights)
+                    });
+                    project_triangle_rgb(camera, *t, rgbs, aspect, out);
+                }
+            } else if let Some(norms) = normals
                 && *lit
             {
                 for ((t, cs), ns) in tri_iter.zip(norms.as_chunks::<3>().0) {
@@ -537,7 +759,7 @@ fn project_actor_geometry(
                 project_point_marker(camera, pos, col, *size_px, dims, out);
             }
         }
-        Kind::Surface(_) => {}
+        Kind::Surface(_) | Kind::Volume(_) => {}
     }
 }
 

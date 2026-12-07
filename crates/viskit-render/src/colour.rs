@@ -39,6 +39,12 @@ impl ColourMap {
         Ok(Self { points, low, span, nan })
     }
 
+    /// The `[low, high]` scalar range mapped by this colour map.
+    #[must_use]
+    pub fn range(&self) -> [f64; 2] {
+        [self.low, self.low + self.span]
+    }
+
     /// The perceptually uniform Viridis preset over `range`, colouring a NaN `nan`
     /// (ADR-0040).
     ///

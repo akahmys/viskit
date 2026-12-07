@@ -440,6 +440,14 @@ Built in Stage 5 (ADR-0035):
   after opaque geometry and isosurfaces; and lit triangle actors (`Actor::lit(true)`)
   perform smooth per-vertex headlight shading when active 3-component point `Normals` are
   present on `PolyData`.
+- Built (ADR-0047): `ScalarBar` and `AxesOverlay` draw screen-space colour legends, crisp
+  5×7 bitmap labels and orientation axes; `Actor::oblique_slice` cuts `ImageData` and nested
+  `MultiBlock`s by arbitrary planes; `Light`, `Material`, `Scene::add_light`,
+  `Actor::material` and `Actor::transform` provide multi-light Blinn-Phong shading and
+  per-actor affine transforms; `TransferFunction` and `Actor::volume` perform WebGPU
+  emission-absorption Direct Volume Rendering (`volume.wgsl`) over `ImageData` and
+  `SparseVolume`; `Texture` and `Actor::textured` map 2-component `TCoords`; and
+  `Scene::pick` performs exact `f64` ray-triangle picking.
 
 ## 10. brodo (`viskit-brodo`, built in part)
 
