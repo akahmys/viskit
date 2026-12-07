@@ -108,7 +108,7 @@ viskit-filters      viskit-render     viskit-io     viskit-brodo
 - `viskit-io` knows nothing of drawing or filters.
 - `viskit-brodo` is the only crate that depends on brodo; brodo never depends on viskit.
 - Bindings are thin users of the crates above: Python (`pyo3` + `numpy`, `python/`,
-  ADR-0042) is next; WebAssembly bindings beyond `viskit-render`'s `web` example are held.
+  ADR-0042) is built; WebAssembly bindings beyond `viskit-render`'s `web` example are held.
 
 ## 5. Data model (`viskit-core`, built in part)
 

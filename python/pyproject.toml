@@ -1,0 +1,16 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "viskit"
+version = "1.2.0"
+description = "Pure-Rust VTK-style scientific data, I/O, filters, pipeline and headless WebGPU drawing for Python"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
+dependencies = ["numpy>=1.24"]
+
+[tool.maturin]
+module-name = "viskit"
+features = ["pyo3/extension-module"]

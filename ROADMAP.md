@@ -16,13 +16,12 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: `1.2.0` released on GitHub (`v1.2.0`) and published to crates.io (all 7
-  crates) on 2026-12-07; Stage 8 opened with ADR-0042 answering `Q-014` (`python/`
-  standalone `pyo3` + `numpy` workspace outside `crates/`, `maturin` wheel builds, L1/L4
-  updated).
-- **Next**: implement `python/` (`pyo3` + `numpy`) bindings exposing `viskit-core`,
-  `viskit-io`, `viskit-filters`, `viskit-pipeline` and headless `viskit-render`, and build
-  a wheel with `maturin` (Stage 8, ADR-0042).
+- **Done, last**: Stage 8 Python bindings (`python/`, `pyo3` 0.30 + `numpy` 0.30,
+  `maturin`) implemented and verified on 2026-12-07: exposes `viskit-core`, `viskit-io`,
+  `viskit-filters`, `viskit-pipeline` and headless `viskit-render`, compiles with zero
+  `cc` C/C++ build dependencies, builds a release wheel into `target/wheels/`, and passes
+  all 23 `pytest` tests including VTK 9.7.2 XML round-trips and headless WebGPU drawing.
+- **Next**: close Stage 8 (retrospective, version bump to `1.3.0`, full compliance gate).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -248,9 +247,9 @@ Python and NumPy workflows. Opened by the owner on 2026-12-07.
 - [x] Q-014 answered (§3) in ADR-0042: `pyo3` + `numpy` bindings live in `python/` as a
       standalone workspace built with `maturin`; `CODING.md` L1/L4 updated, `Rule 12` and
       `TESTING.md` V8 kept intact on `crates/`
-- [ ] Python extension exposing `viskit-core`, `viskit-io`, `viskit-filters`,
+- [x] Python extension exposing `viskit-core`, `viskit-io`, `viskit-filters`,
       `viskit-pipeline` and headless `viskit-render` with NumPy array interop
-- [ ] Python test suite comparing VTK XML round-trips against VTK's Python in
+- [x] Python test suite comparing VTK XML round-trips against VTK's Python in
       `out/vtk-venv` (TESTING.md T13)
 - [ ] The retrospective and refactoring (PLANNING.md §7)
 - [ ] The closing checks the owner chooses; the version `1.3.0` (TESTING.md V2)

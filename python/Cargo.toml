@@ -1,0 +1,20 @@
+[package]
+name = "viskit-python"
+version = "1.2.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "viskit"
+crate-type = ["cdylib"]
+
+[dependencies]
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["extension-module"] }
+viskit = { path = "../crates/viskit", features = ["render"] }
+
+# Its own workspace, so cargo does not look for it in the one above (ADR-0042).
+[workspace]
+members = ["."]
