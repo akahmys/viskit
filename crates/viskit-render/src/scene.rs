@@ -29,6 +29,8 @@ enum Kind {
         corners: Vec<[f64; 3]>,
         /// Each corner's RGB colour, one per entry in `corners`.
         colours: Vec<[u8; 3]>,
+        /// Optional per-corner vertex normals from active point `Normals` (ADR-0045).
+        normals: Option<Vec<[f64; 3]>>,
         /// Whether triangles are shaded by a headlight at the camera.
         lit: bool,
     },
@@ -61,9 +63,10 @@ impl Actor {
     /// [`Error::PointNotFinite`] at the first point of a triangle with a coordinate that is
     /// not finite.
     pub fn new(poly: &PolyData, colour: [u8; 3]) -> Result<Self, Error> {
-        let (corners, _) = extract_triangles(poly)?;
+        let (corners, point_ids) = extract_triangles(poly)?;
+        let normals = extract_point_normals(poly, &point_ids);
         let colours = vec![colour; corners.len()];
-        Ok(Self::triangles(corners, colours))
+        Ok(Self::triangles_with_normals(corners, colours, normals))
     }
 
     /// An actor drawing `poly`'s triangles coloured through `colour_map` by active point
@@ -81,6 +84,7 @@ impl Actor {
     pub fn scalars(poly: &PolyData, colour_map: &ColourMap) -> Result<Self, Error> {
         let field = poly_scalars(poly)?;
         let (corners, point_ids) = extract_triangles(poly)?;
+        let normals = extract_point_normals(poly, &point_ids);
         let colours = match field {
             PolyScalars::Point(values) => point_ids
                 .into_iter()
@@ -95,7 +99,7 @@ impl Actor {
                 out
             }
         };
-        Ok(Self::triangles(corners, colours))
+        Ok(Self::triangles_with_normals(corners, colours, normals))
     }
 
     /// An actor drawing `poly`'s line segments in `colour` with screen-space width
@@ -221,8 +225,16 @@ impl Actor {
     /// An actor of the triangles of `corners`, three a triangle, with `colours` one per
     /// corner, unlit by default.
     pub(crate) fn triangles(corners: Vec<[f64; 3]>, colours: Vec<[u8; 3]>) -> Self {
+        Self::triangles_with_normals(corners, colours, None)
+    }
+
+    fn triangles_with_normals(
+        corners: Vec<[f64; 3]>,
+        colours: Vec<[u8; 3]>,
+        normals: Option<Vec<[f64; 3]>>,
+    ) -> Self {
         debug_assert_eq!(corners.len(), colours.len(), "one colour per corner");
-        Self { kind: Kind::Triangles { corners, colours, lit: false }, opacity: 1.0 }
+        Self { kind: Kind::Triangles { corners, colours, normals, lit: false }, opacity: 1.0 }
     }
 
     /// An actor drawing `surface`.
@@ -253,6 +265,20 @@ fn check_scalars(array: &Array) -> Result<&DataArray, Error> {
     } else {
         Err(Error::ScalarComponents(array.components()))
     }
+}
+
+/// Extracts per-corner normals when `poly` has an active 3-component `F32`/`F64` point
+/// `Normals` array (ADR-0045).
+fn extract_point_normals(poly: &PolyData, point_ids: &[usize]) -> Option<Vec<[f64; 3]>> {
+    let array = poly.point_data().active(Attribute::Normals)?;
+    if array.components() != 3 {
+        return None;
+    }
+    let data = array.data();
+    if !matches!(data, DataArray::F32(_) | DataArray::F64(_)) {
+        return None;
+    }
+    Some(point_ids.iter().map(|&id| point_at(data, id).unwrap_or([0.0; 3])).collect())
 }
 
 /// Validates that `poly` holds only finite triangles and returns their corners and point IDs.
@@ -423,11 +449,11 @@ fn project_triangle(
     camera: &Camera,
     t: [[f64; 3]; 3],
     cs: [[u8; 3]; 3],
-    shade: f64,
+    shades: [f64; 3],
     aspect: f64,
     out: &mut Vec<Projected>,
 ) {
-    let colours = cs.map(|c| c.map(|ch| f64::from(ch) * shade));
+    let colours: [[f64; 3]; 3] = std::array::from_fn(|i| cs[i].map(|ch| f64::from(ch) * shades[i]));
     if let Some((tan_half_fov, near_clip)) = camera.perspective_params() {
         let view: [Projected; 3] = std::array::from_fn(|i| (camera.to_view(t[i]), colours[i]));
         let clipped = clip_plane(&view, 2, near_clip, true);
@@ -461,6 +487,16 @@ fn triangle_shade(t: [[f64; 3]; 3], forward: [f64; 3]) -> f64 {
 /// A projected vertex in NDC (`pos`) paired with its RGB channels in `0.0..=255.0`.
 pub(crate) type Projected = ([f64; 3], [f64; 3]);
 
+fn corner_shade(normal: [f64; 3], t: [[f64; 3]; 3], forward: [f64; 3]) -> f64 {
+    if normal.iter().all(|c| c.is_finite())
+        && let Some(n) = unit(normal)
+    {
+        AMBIENT + (1.0 - AMBIENT) * dot(n, forward).abs()
+    } else {
+        triangle_shade(t, forward)
+    }
+}
+
 fn project_actor_geometry(
     camera: &Camera,
     kind: &Kind,
@@ -470,11 +506,25 @@ fn project_actor_geometry(
 ) {
     let aspect = dims[0] / dims[1];
     match kind {
-        Kind::Triangles { corners, colours, lit } => {
+        Kind::Triangles { corners, colours, normals, lit } => {
             out.reserve(corners.len());
-            for (t, cs) in corners.as_chunks::<3>().0.iter().zip(colours.as_chunks::<3>().0) {
-                let shade = if *lit { triangle_shade(*t, forward) } else { 1.0 };
-                project_triangle(camera, *t, *cs, shade, aspect, out);
+            let tri_iter = corners.as_chunks::<3>().0.iter().zip(colours.as_chunks::<3>().0);
+            if let Some(norms) = normals
+                && *lit
+            {
+                for ((t, cs), ns) in tri_iter.zip(norms.as_chunks::<3>().0) {
+                    let shades = [
+                        corner_shade(ns[0], *t, forward),
+                        corner_shade(ns[1], *t, forward),
+                        corner_shade(ns[2], *t, forward),
+                    ];
+                    project_triangle(camera, *t, *cs, shades, aspect, out);
+                }
+            } else {
+                for (t, cs) in tri_iter {
+                    let shade = if *lit { triangle_shade(*t, forward) } else { 1.0 };
+                    project_triangle(camera, *t, *cs, [shade; 3], aspect, out);
+                }
             }
         }
         Kind::Lines { endpoints, colours, width_px } => {

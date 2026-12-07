@@ -672,7 +672,7 @@ mod tests {
         let pd_src = pipe.add_source(empty_pd.clone());
         assert_eq!(pipe.set_source(cut, empty_pd), Err(Error::NotSource(cut.id())));
         assert_eq!(
-            pipe.set_filter(
+            pipe.set_filter::<ImageData, _, _>(
                 pd_src,
                 Contour::value(ScalarSource::Active(Association::Point), 0.5).expect("c")
             ),

@@ -16,14 +16,12 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 9 closed and `1.4.0` release prepared (ADR-0043, ADR-0044,
-  TESTING.md V2, V9) on 2026-12-07: added `ExtractSurface`, `Triangulate` and
-  `CellDataToPointData` in `viskit-filters` (verified against VTK 9.7.2; `triangulate.rs`
-  and `cell_to_point.rs` 147/147 T11 mutants caught, 0 missed), added `Actor::lines*`,
-  `Actor::points*` and `Actor::opacity` in `viskit-render` (verified on Metal GPU), bumped
-  all crates and `python/` to `1.4.0`, and verified the full compliance gate.
-- **Next**: commit Stage 9, tag `v1.4.0`, create GitHub Release and publish `1.4.0` crates;
-  all planned stages (0 through 9) are complete.
+- **Done, last**: Stage 10 closed and `1.5.0` release prepared (ADR-0045, TESTING.md V2,
+  V9) on 2026-12-08: added `Contour` on `UnstructuredGrid`, `WarpByVector`, `WarpByScalar`,
+  `PointDataToCellData`, `PolyDataNormals` (+ smooth vertex normal shading in
+  `viskit-render`) and `ExtractEdges`, verified against VTK 9.7.2 and the full compliance
+  gate.
+- **Next**: commit/push Stage 10 (`v1.5.0`), then start Stage 11 (§2).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -291,6 +289,99 @@ matching VTK's Python, runs filters and renders headless images to NumPy arrays.
 **Exit**: an `UnstructuredGrid` or cell-centred `ImageData` passes through
 `CellDataToPointData` / `ExtractSurface` / `Triangulate` and renders with opaque and
 translucent triangles, lines and points matching VTK 9.7.2 and `f64` reference checks.
+
+### Stage 10 — unstructured contouring, deformation, normals and edges
+
+**Trigger**: extracting isosurfaces from unstructured meshes, deforming meshes by fields,
+computing smooth vertex normals and rendering wireframe edges. Opened by the owner on
+2026-12-08.
+
+- [x] `viskit-filters`: `Contour` over `UnstructuredGrid` (all five linear 3D cell types),
+      deterministic in parallel via `rayon`, verified against VTK 9.7.2
+- [x] `viskit-filters`: `WarpByVector` and `WarpByScalar` over `ImageData`,
+      `UnstructuredGrid` and `PolyData`, verified against VTK 9.7.2
+- [x] `viskit-filters`: `PointDataToCellData` over `ImageData`, `UnstructuredGrid` and
+      `PolyData`, verified against VTK 9.7.2
+- [x] `viskit-filters`: `PolyDataNormals` (area/angle-weighted vertex normals) and smooth
+      normal shading in `viskit-render`, verified against VTK 9.7.2
+- [x] `viskit-filters`: `ExtractEdges` over `PolyData`, `UnstructuredGrid` and `ImageData`
+      into line `PolyData`, verified against VTK 9.7.2
+- [x] The retrospective and refactoring (PLANNING.md §7): shared `contour_indexed_cells`
+      in `slice_mesh.rs` between `Slice` and `Contour` with zero duplicated marching code
+- [x] The closing checks the owner chooses, full compliance gate and VTK 9.7.2 oracles;
+      the version `1.5.0` (TESTING.md V2)
+
+**Exit**: unstructured meshes contour, deform, compute smooth normals and extract wireframe
+edges matching VTK 9.7.2 and render cleanly through `viskit-render`.
+
+### Stage 11 — flow, field analysis, sampling and mesh processing filters
+
+**Trigger**: fluid-flow streamlines, field derivatives, line/grid probing, implicit-function
+cutting and general mesh cleanup/simplification. Opened by the owner on 2026-12-08.
+
+- [ ] `viskit-filters`: `GradientFilter` (gradient, divergence, vorticity and Q-criterion)
+      over `ImageData` and `UnstructuredGrid`, verified against VTK 9.7.2
+- [ ] `viskit-filters`: `StreamTracer` (RK4 streamline integration from seed points) into
+      line `PolyData`, verified against VTK 9.7.2
+- [ ] `viskit-filters`: `ProbeFilter`, `PlotOverLine` and `ResampleToImage`, verified
+      against VTK 9.7.2
+- [ ] `viskit-filters`: `TransformFilter`, `AppendDatasets`, `CleanPolyData`,
+      `Connectivity`, `Smooth`, `Decimate` and `Calculator`, verified against VTK 9.7.2
+- [ ] `viskit-filters`: implicit-function (`Sphere`, `Cylinder`) `Slice` and `Clip`,
+      verified against VTK 9.7.2
+- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [ ] The closing checks the owner chooses, T11's run across Stage 11 files; the version
+      `1.6.0` (TESTING.md V2)
+
+**Exit**: flow analysis, probing, mesh processing and implicit-function cutting filters run
+deterministically in parallel and match VTK 9.7.2.
+
+### Stage 12 — advanced `viskit-render` drawing
+
+**Trigger**: publication-grade overlays, oblique slicing, full lighting/materials, direct
+volume rendering and interactive picking. Opened by the owner on 2026-12-08.
+
+- [ ] `viskit-render`: 2D overlays (`ScalarBar` colour legend, axes indicator and crisp
+      bitmap labels)
+- [ ] `viskit-render`: oblique-plane slicing (`Actor::oblique_slice`) over `ImageData` and
+      `MultiBlock`
+- [ ] `viskit-render`: multiple scene lights, per-actor materials and rigid/affine
+      transforms
+- [ ] `viskit-render`: transfer-function Direct Volume Rendering (DVR) for `ImageData` and
+      `SparseVolume` on WebGPU
+- [ ] `viskit-render`: texture mapping (`TCoords`) and CPU/raycast point & cell picking
+- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [ ] The closing checks the owner chooses, T11's run across Stage 12 files; the version
+      `1.7.0` (TESTING.md V2)
+
+**Exit**: scenes render with colour bars, oblique slices, multi-light shaded materials,
+direct volume rendering, textures and picking verified by `f64` reference checks and golden
+images.
+
+### Stage 13 — viskit-unique capabilities and Python parity
+
+**Trigger**: leveraging viskit's Pure Rust, WebAssembly/WebGPU, memory-bounded I/O and
+native `SparseVolume` architecture for workflows VTK cannot serve cleanly. Opened by the
+owner on 2026-12-08.
+
+- [ ] Zero-backend browser VTK viewer (WASM + WebGPU): drag-and-drop `.vtu`/`.vtp`/`.vti`/
+      `.vtk` under caller-set memory limits (`ReadOptions`), running filters and WebGPU
+      rendering entirely client-side with a reusable JS/TS package API
+- [ ] Native `SparseVolume` GPU oblique slicing and cell-expansion-free sparse CSG boolean
+      and gradient operators (without expanding voxels into dense cells)
+- [ ] In-situ zero-copy live viewer helper for Rust solvers (`Arc`-backed dataset swap into
+      `viskit-pipeline` and `Screen` with deterministic diff-only recomputation)
+- [ ] WebGPU compute-shader filter prototype (zero-copy GPU-to-render path for `ImageData`
+      and `SparseVolume`)
+- [ ] `python/`: expose Stage 9–12 filters and render APIs with NumPy interop and VTK 9.7.2
+      `pytest` parity
+- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [ ] The closing checks the owner chooses, T11's run across Stage 13 files; the version
+      `1.8.0` (TESTING.md V2)
+
+**Exit**: a browser opens local VTK files safely in WASM + WebGPU with no server, sparse
+volumes slice and combine natively without voxel expansion, Rust solvers stream live frames
+zero-copy, and Python exposes all Stage 9–13 APIs.
 
 ### Later, unordered
 

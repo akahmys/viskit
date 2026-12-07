@@ -125,6 +125,10 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-filters/src/surface.rs` | VTK 9.7.2's Python (`vtkDataSetSurfaceFilter`), run on 2026-12-07, for outward 3D cell face orientations, shared-face cancellation and `ImageData` boundary surfaces (ADR-0043) |
 | `crates/viskit-filters/src/triangulate.rs` | VTK 9.7.2's Python (`vtkTriangleFilter`), run on 2026-12-07, for `PassVerts`/`PassLines` defaults and polygon/strip triangulation (ADR-0043) |
 | `crates/viskit-filters/src/cell_to_point.rs` | VTK 9.7.2's Python (`vtkCellDataToPointData`), run on 2026-12-07, for uniform incident-cell averaging, output float/double type mapping, name-collision replacement and active role promotion (ADR-0043) |
+| `crates/viskit-filters/src/warp.rs` | VTK 9.7.2's Python (`vtkWarpVector`, `vtkWarpScalar`), run on 2026-12-08, for scaled vector and scalar-normal point displacement (ADR-0045) |
+| `crates/viskit-filters/src/point_to_cell.rs` | VTK 9.7.2's Python (`vtkPointDataToCellData`), run on 2026-12-08, for uniform vertex averaging, output float/double type mapping, `PassPointData` default and active role promotion (ADR-0045) |
+| `crates/viskit-filters/src/normals.rs` | VTK 9.7.2's Python (`vtkPolyDataNormals`), run on 2026-12-08, for unit vertex normal averaging and active `Float32` `"Normals"` array output (ADR-0045) |
+| `crates/viskit-filters/src/edges.rs` | VTK 9.7.2's Python (`vtkExtractEdges`), run on 2026-12-08, for deduplicated topological edge extraction into line `PolyData` (ADR-0045) |
 | `crates/viskit-pipeline/src/lib.rs` | nothing else |
 | `crates/viskit-pipeline/src/error.rs` | nothing else |
 | `crates/viskit-pipeline/src/dataset.rs` | nothing else |

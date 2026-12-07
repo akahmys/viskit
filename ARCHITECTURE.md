@@ -299,6 +299,13 @@ pub trait Filter<Input>: Send + Sync + 'static {
   emitting `F64` for `F64` inputs and `F32` for all other numeric types, dropping `cell_data`
   by default (`.pass_cell_data(bool)`), overwriting same-named `point_data` arrays,
   promoting active `cell_data` roles and running deterministically in parallel via `rayon`.
+- Built (ADR-0045): `Contour` also implements `Filter<UnstructuredGrid, Output = PolyData>`
+  using the indexed-cell marching engine shared with `Slice`; `WarpByVector` and
+  `WarpByScalar` displace points of `PolyData`, `UnstructuredGrid` and `ImageData` (into
+  `UnstructuredGrid`); `PointDataToCellData` mirrors `CellDataToPointData` onto cells;
+  `PolyDataNormals` computes unit vertex (and optional cell) `"Normals"` as `F32` active
+  `Normals`; and `ExtractEdges` extracts unique undirected topological edges of `PolyData`,
+  `UnstructuredGrid` and `ImageData` into line `PolyData`.
 - Other filters join by use.
 
 ## 7. Pipeline (`viskit-pipeline`, built)
@@ -420,12 +427,14 @@ Built in Stage 5 (ADR-0035):
 - Built (ADR-0040): `OrbitController` holds input-event-agnostic orbit, pan and zoom
   camera state outside the renderer and is shared by `examples/view.rs` and
   `examples/web.rs`.
-- Built (ADR-0044): `Actor::lines`, `Actor::lines_scalars`, `Actor::points` and
+- Built (ADR-0044, ADR-0045): `Actor::lines`, `Actor::lines_scalars`, `Actor::points` and
   `Actor::points_scalars` draw `PolyData` line segments and vertex markers by expanding them
   into screen-space quads of configurable pixel width or size in `f64` NDC before uploading
   to the triangle pipeline; `Actor::opacity` sets an actor's opacity in `0.0..=1.0`, sorting
   translucent triangles back-to-front and compositing them in a second alpha-blended pass
-  after opaque geometry and isosurfaces.
+  after opaque geometry and isosurfaces; and lit triangle actors (`Actor::lit(true)`)
+  perform smooth per-vertex headlight shading when active 3-component point `Normals` are
+  present on `PolyData`.
 
 ## 10. brodo (`viskit-brodo`, built in part)
 

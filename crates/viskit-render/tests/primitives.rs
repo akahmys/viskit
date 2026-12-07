@@ -246,3 +246,35 @@ fn diagonal_line_width_and_point_size_match_f64_reference_pixels() {
     assert_eq!(img.pixel(35, 15), Some([0, 0, 0, 255]));
     assert_eq!(img.pixel(45, 25), Some([0, 0, 0, 255]));
 }
+
+#[test]
+fn smooth_vertex_normals_shade_lit_triangles_per_corner() {
+    let renderer = Renderer::headless().expect("headless");
+    // Flat XY quad whose left corners have normal (1, 0, 0) (dot with +Z = 0 -> ambient 0.2)
+    // and right corners have normal (0, 0, 1) (dot with +Z = 1 -> full 1.0).
+    let mut pd = Attributes::new();
+    let ni = pd.push(
+        Array::new(
+            "Normals",
+            3,
+            DataArray::F32(Arc::from([
+                1.0, 0.0, 0.0, // left-bottom
+                0.0, 0.0, 1.0, // right-bottom
+                0.0, 0.0, 1.0, // right-top
+                1.0, 0.0, 0.0, // left-top
+            ])),
+        )
+        .expect("normals"),
+    );
+    pd.set_active(Attribute::Normals, ni).expect("active normals");
+    let poly = quad_poly(0.0).with_point_data(pd).expect("pd");
+
+    let mut scene = Scene::new(front_camera(), [0, 0, 0]);
+    scene.add(Actor::new(&poly, [200, 200, 200]).expect("actor").lit(true));
+    let img = renderer.draw(&scene, 64, 64).expect("draw");
+    // Left side inside quad (x=18, y=32) is much darker than right side (x=46, y=32).
+    let left = img.pixel(18, 32).expect("left")[0];
+    let right = img.pixel(46, 32).expect("right")[0];
+    assert!(left < 90, "expected dark left from grazing normal, got {left}");
+    assert!(right > 150, "expected bright right from facing normal, got {right}");
+}

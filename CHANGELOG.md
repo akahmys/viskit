@@ -4,6 +4,23 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.5.0 (2026-12-08)
+
+Closes stage 10, unstructured contouring, deformation, normals and edges (ROADMAP.md §2,
+ADR-0045). Nothing breaks `1.4.0`'s public API (`cargo-semver-checks` passes against
+`v1.4.0`, TESTING.md V9). The minimum Rust version stays 1.98 (ADR-0005).
+
+### Added
+
+- `viskit-filters`: `Contour` over `UnstructuredGrid` (all linear 3D cell types),
+  `WarpByVector` and `WarpByScalar` over `PolyData`, `UnstructuredGrid` and `ImageData`,
+  `PointDataToCellData` over `ImageData`, `UnstructuredGrid` and `PolyData`,
+  `PolyDataNormals` (point and optional cell normals), and `ExtractEdges` over `PolyData`,
+  `UnstructuredGrid` and `ImageData` — all deterministic in parallel via `rayon` and
+  verified against VTK 9.7.2 (ADR-0045).
+- `viskit-render`: smooth per-vertex headlight shading on lit triangle actors when active
+  point `Normals` are present on `PolyData` (ADR-0045).
+
 ## 1.4.0 (2026-12-07)
 
 Closes stage 9, surface extraction, triangulation, cell-to-point averaging and render

@@ -64,14 +64,38 @@ struct OutputBuckets {
 
 const CHUNK_SIZE: usize = 256;
 
+/// Inputs required to construct a contoured or sliced [`PolyData`] from indexed cells.
+pub(crate) struct ContourMeshInput<'a> {
+    pub(crate) points: &'a Points,
+    pub(crate) point_data: &'a Attributes,
+    pub(crate) cell_data: &'a Attributes,
+    pub(crate) field_data: &'a Attributes,
+    pub(crate) cells: &'a [IndexedCell<'a>],
+    pub(crate) values: &'a [f64],
+    pub(crate) offsets: &'a [f64],
+}
+
 /// Slices indexed cells along each signed distance offset of `plane` (ADR-0031).
 pub(crate) fn slice_indexed_cells(input: &SliceMeshInput<'_>) -> Result<PolyData, Error> {
     let distances = mesh_distances(input.points, input.plane);
+    contour_indexed_cells(&ContourMeshInput {
+        points: input.points,
+        point_data: input.point_data,
+        cell_data: input.cell_data,
+        field_data: input.field_data,
+        cells: input.cells,
+        values: &distances,
+        offsets: input.offsets,
+    })
+}
+
+/// Extracts isocontours from indexed cells along `values` at each level in `offsets` (ADR-0045).
+pub(crate) fn contour_indexed_cells(input: &ContourMeshInput<'_>) -> Result<PolyData, Error> {
     let mut samples = Vec::new();
     let mut buckets = OutputBuckets::default();
 
     for &offset in input.offsets {
-        let ctx = SliceEval { points: input.points, distances: &distances, offset };
+        let ctx = SliceEval { points: input.points, distances: input.values, offset };
         let chunks: Vec<ChunkCuts> = input
             .cells
             .par_chunks(CHUNK_SIZE)
@@ -80,7 +104,7 @@ pub(crate) fn slice_indexed_cells(input: &SliceMeshInput<'_>) -> Result<PolyData
             .collect();
         let keys = collect_cut_keys(&chunks);
         let base_vertex = samples.len();
-        append_cut_samples(&keys, &distances, offset, &mut samples);
+        append_cut_samples(&keys, input.values, offset, &mut samples);
         remap_cut_buckets(&chunks, &keys, base_vertex, &mut buckets);
     }
 
@@ -88,7 +112,7 @@ pub(crate) fn slice_indexed_cells(input: &SliceMeshInput<'_>) -> Result<PolyData
 }
 
 fn build_sliced_poly(
-    input: &SliceMeshInput<'_>,
+    input: &ContourMeshInput<'_>,
     samples: &[EdgeSample],
     mut buckets: OutputBuckets,
 ) -> Result<PolyData, Error> {

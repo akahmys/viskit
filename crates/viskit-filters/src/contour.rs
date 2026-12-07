@@ -1,9 +1,11 @@
 //! `Contour`: Marching Cubes triangle isosurface extraction from 3D `ImageData`.
 
-use viskit_core::{Association, ImageData, PolyData};
+use viskit_core::{Association, ImageData, PolyData, UnstructuredGrid};
 
 use crate::gather::{resolve_scalar, scalar_as_f64};
+use crate::grid::IndexedCell;
 use crate::marching_cubes::extract_image_surfaces;
+use crate::slice_mesh::{ContourMeshInput, contour_indexed_cells};
 use crate::{Error, Filter, ScalarSource};
 
 /// Extracts triangle isosurfaces from a 3D [`ImageData`] by Marching Cubes (ADR-0030).
@@ -64,6 +66,31 @@ impl Filter<ImageData> for Contour {
 
     fn execute(&self, input: &ImageData) -> Result<PolyData, Error> {
         contour_image(input, &self.source, &self.values)
+    }
+}
+
+impl Filter<UnstructuredGrid> for Contour {
+    type Output = PolyData;
+
+    fn execute(&self, input: &UnstructuredGrid) -> Result<PolyData, Error> {
+        let (_assoc, scalars) =
+            resolve_scalar(input.point_data(), input.cell_data(), &self.source)?;
+        let values: Vec<f64> = (0..input.n_points()).map(|pt| scalar_as_f64(scalars, pt)).collect();
+        let cells: Vec<IndexedCell<'_>> = input
+            .types()
+            .iter()
+            .zip(input.cells().iter())
+            .map(|(&cell_type, points)| IndexedCell { cell_type, points })
+            .collect();
+        contour_indexed_cells(&ContourMeshInput {
+            points: input.points(),
+            point_data: input.point_data(),
+            cell_data: input.cell_data(),
+            field_data: input.field_data(),
+            cells: &cells,
+            values: &values,
+            offsets: &self.values,
+        })
     }
 }
 

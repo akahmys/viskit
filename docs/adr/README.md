@@ -74,3 +74,4 @@ A record is `Proposed` until the human accepts it.
 | [0042](0042-python-bindings-live-in-python-outside-the-workspace.md) | Python bindings live in `python/` outside the Rust crates.io workspace |
 | [0043](0043-surface-extraction-triangulation-and-cell-to-point-filters.md) | `ExtractSurface`, `Triangulate` and `CellDataToPointData` filters |
 | [0044](0044-lines-points-and-opacity-rendering.md) | Line, point and translucent actor rendering in `viskit-render` |
+| [0045](0045-stage-10-unstructured-contour-warp-normals-and-edges.md) | Stage 10 unstructured `Contour`, warp, point-to-cell, normals and edge filters |
