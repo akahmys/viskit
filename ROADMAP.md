@@ -16,12 +16,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: Stage 8 Python bindings (`python/`, `pyo3` 0.30 + `numpy` 0.30,
-  `maturin`) implemented and verified on 2026-12-07: exposes `viskit-core`, `viskit-io`,
-  `viskit-filters`, `viskit-pipeline` and headless `viskit-render`, compiles with zero
-  `cc` C/C++ build dependencies, builds a release wheel into `target/wheels/`, and passes
-  all 23 `pytest` tests including VTK 9.7.2 XML round-trips and headless WebGPU drawing.
-- **Next**: close Stage 8 (retrospective, version bump to `1.3.0`, full compliance gate).
+- **Done, last**: Stage 8 closed and `1.3.0` release prepared (ADR-0042, TESTING.md V2,
+  V9) on 2026-12-07: added `python/` (`pyo3` 0.30 + `numpy` 0.30 + `maturin`) bindings
+  with zero `cc` dependencies, passed all 23 `pytest` tests (VTK 9.7.2 XML round-trips,
+  filters, pipeline and headless WebGPU drawing), built release wheel into `target/wheels/`,
+  bumped all crates and `python/` to `1.3.0`, and verified the full compliance gate.
+- **Next**: tag `v1.3.0`, create GitHub Release and publish `1.3.0` crates; all planned
+  stages (0 through 8) are complete.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
@@ -251,8 +252,10 @@ Python and NumPy workflows. Opened by the owner on 2026-12-07.
       `viskit-pipeline` and headless `viskit-render` with NumPy array interop
 - [x] Python test suite comparing VTK XML round-trips against VTK's Python in
       `out/vtk-venv` (TESTING.md T13)
-- [ ] The retrospective and refactoring (PLANNING.md §7)
-- [ ] The closing checks the owner chooses; the version `1.3.0` (TESTING.md V2)
+- [x] The retrospective and refactoring (PLANNING.md §7): no further rule changes; removed
+      unused `PyArray2` import and dead helper from `python/src/arrays.rs` and added
+      `python` to root `Cargo.toml` `exclude`
+- [x] The closing checks the owner chooses; the version `1.3.0` (TESTING.md V2)
 
 **Exit**: a wheel built from source installs into Python, reads and writes VTK XML files
 matching VTK's Python, runs filters and renders headless images to NumPy arrays.

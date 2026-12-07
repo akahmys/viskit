@@ -4,6 +4,23 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.3.0 (2026-12-07)
+
+Closes stage 8, Python bindings (ROADMAP.md §2, ADR-0042). Nothing breaks `1.2.0`'s
+public Rust API (`cargo-semver-checks` passes against `v1.2.0`, TESTING.md V9). The
+minimum Rust version stays 1.98 (ADR-0005).
+
+### Added
+
+- `python/`: standalone `pyo3` + `numpy` Python extension built with `maturin` (no C/C++
+  build dependencies) exposing `viskit-core` (`ImageData`, `PolyData`, `UnstructuredGrid`,
+  `MultiBlock`, `CellType` with 1-to-1 NumPy dtype exchange across all ten VTK scalar
+  types), `viskit-io` (`read_vti`/`vtp`/`vtu`/`vtm`/`pvti`/`pvtp`/`pvtu`/`vtk` and
+  `write_vti`/`vtp`/`vtu`/`vtm`), `viskit-filters` (`Threshold`, `Contour`, `Plane`,
+  `Slice`, `Clip`, `Glyph`), `viskit-pipeline` (`Pipeline`) and headless `viskit-render`
+  (`ColourMap`, `Camera`, `Actor`, `Scene`, `Renderer` returning RGBA8 `uint8` NumPy
+  arrays), verified by a `pytest` suite against VTK 9.7.2 Python (ADR-0042).
+
 ## 1.2.0 (2026-12-07)
 
 Closes stage 7, parallel and legacy VTK readers (ROADMAP.md §2, ADR-0041). Nothing breaks

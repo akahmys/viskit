@@ -20,6 +20,6 @@ maturin build --release -m python/pyproject.toml -o target/wheels
 Or install into a virtual environment for development and testing:
 
 ```bash
-out/vtk-venv/bin/maturin develop --release -m python/pyproject.toml
-out/vtk-venv/bin/pytest python/tests
+out/vtk-venv/bin/maturin develop --release -m python/Cargo.toml
+PYTHONDONTWRITEBYTECODE=1 out/vtk-venv/bin/pytest python/tests
 ```
