@@ -126,8 +126,9 @@ impl Scene {
                 Kind::Triangles { corners, colours } => {
                     projected.reserve(corners.len());
                     for (t, &colour) in corners.as_chunks::<3>().0.iter().zip(colours) {
-                        for &c in t {
-                            projected.push((self.camera.project(c, aspect), colour));
+                        let tri = t.map(|c| self.camera.project(c, aspect));
+                        for p in clip_triangle(tri) {
+                            projected.push((p, colour));
                         }
                     }
                 }
@@ -199,6 +200,53 @@ impl Depth {
     fn of(&self, distance: f64) -> f64 {
         if self.span > 0.0 { (distance - self.near) / self.span } else { 0.5 }
     }
+}
+
+/// Clips a projected triangle in f64 against the normalised device square `[-1, 1]²` so
+/// that corners beyond `f32`'s range stay finite when rounded for the GPU.
+fn clip_triangle(tri: [[f64; 3]; 3]) -> Vec<[f64; 3]> {
+    let mut poly = tri.to_vec();
+    for (axis, bound, keep_ge) in
+        [(0, -1.0, true), (0, 1.0, false), (1, -1.0, true), (1, 1.0, false)]
+    {
+        poly = clip_plane(&poly, axis, bound, keep_ge);
+        if poly.len() < 3 {
+            return Vec::new();
+        }
+    }
+    let mut out = Vec::with_capacity((poly.len() - 2) * 3);
+    for pair in poly[1..].windows(2) {
+        out.push(poly[0]);
+        out.push(pair[0]);
+        out.push(pair[1]);
+    }
+    out
+}
+
+/// One Sutherland-Hodgman pass against `p[axis] >= bound` (`keep_ge`) or `<= bound`.
+fn clip_plane(poly: &[[f64; 3]], axis: usize, bound: f64, keep_ge: bool) -> Vec<[f64; 3]> {
+    let inside = |p: [f64; 3]| if keep_ge { p[axis] >= bound } else { p[axis] <= bound };
+    let mut out = Vec::with_capacity(poly.len() + 1);
+    for (&a, &b) in poly.iter().zip(poly.iter().cycle().skip(1)) {
+        match (inside(a), inside(b)) {
+            (true, true) => out.push(b),
+            (true, false) => out.push(intersect(a, b, axis, bound)),
+            (false, true) => {
+                out.push(intersect(a, b, axis, bound));
+                out.push(b);
+            }
+            (false, false) => {}
+        }
+    }
+    out
+}
+
+/// Where the segment from `a` to `b` crosses `p[axis] = bound`.
+fn intersect(a: [f64; 3], b: [f64; 3], axis: usize, bound: f64) -> [f64; 3] {
+    let t = (bound - a[axis]) / (b[axis] - a[axis]);
+    let mut p = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+    p[axis] = bound;
+    p
 }
 
 #[expect(

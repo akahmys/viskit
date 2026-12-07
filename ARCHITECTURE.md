@@ -347,8 +347,9 @@ Built in Stage 5 (ADR-0035):
   in world units. The image is the background where no triangle covers a pixel's centre,
   and else the colour of the triangle nearest the camera there, every triangle drawn,
   behind the camera's position or in front of it, as a parallel projection sees both. Points reach the camera's
-  frame in f64 and only then are rounded to f32, so that `F64` points far from the origin
-  are drawn as near it. What wgpu reports is returned as an error, never left to its
+  frame in f64, and triangles are clipped to the image in f64 before rounding to f32, so
+  that `F64` points far from the origin or reaching beyond `f32`'s range are drawn as near
+  it. What wgpu reports is returned as an error, never left to its
   handler, which panics. Lights and transforms are held.
 - Built (ADR-0025): `Actor::slice` cuts an `ImageData`, or a `MultiBlock` of them nested
   to any depth, by the plane perpendicular to an `Axis` at a world coordinate. A cell is

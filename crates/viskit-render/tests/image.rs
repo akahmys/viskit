@@ -283,6 +283,40 @@ fn points_far_from_the_origin_are_drawn_as_computed() {
 }
 
 #[test]
+fn triangles_reaching_beyond_f32_range_are_drawn_as_computed() {
+    // Vertices at 1e39 overflow f32 to infinity unless triangles are clipped to the image
+    // in f64 before rounding. Each edge of the image is crossed, and two sloping triangles
+    // cross in depth inside the image so depth interpolation along clipped edges is held.
+    let view =
+        View { focal: [0.0; 3], position: [0.0, 0.0, 10.0], up: [0.0, 1.0, 0.0], scale: 2.0 };
+    let huge = 1.0e39;
+    let parts = [
+        Part {
+            triangles: vec![
+                [[-1.0, -0.8, 0.0], [huge, 0.0, 0.0], [-1.0, 0.8, 0.0]],
+                [[1.0, -0.6, 1.0], [-huge, 0.2, 1.0], [1.0, 0.6, 1.0]],
+            ],
+            colour: [220, 60, 50],
+            f32: false,
+        },
+        Part {
+            triangles: vec![
+                [[-0.7, -1.0, 0.5], [0.7, -1.0, 0.5], [0.0, huge, 0.5]],
+                [[-0.5, 1.0, -0.5], [0.5, 1.0, -0.5], [0.2, -huge, 2.5]],
+                // Wholly outside the image: must be dropped cleanly.
+                [[huge, 0.0, 0.0], [2.0 * huge, 1.0, 0.0], [2.0 * huge, -1.0, 0.0]],
+            ],
+            colour: [40, 180, 90],
+            f32: false,
+        },
+    ];
+    let image = draw(view, [10, 20, 30], &parts, 64, 64);
+    let expected = expected(view, [10, 20, 30], &parts, 64, 64);
+    let (decided, covered) = check(&image, &expected, [10, 20, 30]);
+    assert!(covered > decided / 3, "{covered} of {decided} covered");
+}
+
+#[test]
 fn a_scene_drawn_again_gives_the_same_bytes() {
     let view =
         View { focal: [0.0; 3], position: [1.0, 2.0, 10.0], up: [0.0, 1.0, 0.0], scale: 5.0 };

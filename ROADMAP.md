@@ -16,23 +16,18 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
   mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
   2026-12-05.
-- **Done, last**: 1.0.0 release prepared (ADR-0039, TESTING.md V5), on 2026-12-06: bumped
-  all six workspace crates to `1.0.0`, finalized `CHANGELOG.md`, and verified the full
-  compliance gate and `cargo publish --workspace --dry-run`.
-- **Next**: owner publishes the repository, pushes tag `v1.0.0` / GitHub Release, and runs
-  `cargo publish` in layer order (TESTING.md V4).
-- **Unresolved**: one edge case measured on 2026-12-06: a `PolyData` point beyond `f32`'s
-  range is drawn as nothing, its triangles dropped without an error (a triangle reaching
-  `1e39` drew none of its pixels).
+- **Done, last**: 1.0.0 published on GitHub and crates.io, `brodo` updated to `1.4.0` in
+  `Cargo.lock`, README and logos expanded, repository verified `public` with private
+  vulnerability reporting enabled on 2026-12-07, and `viskit-render` triangles clipped to
+  the image in `f64` before rounding to `f32` so vertices beyond `f32`'s range draw as
+  computed.
+- **Next**: Stage 6 — answer `Q-012` (facade features, colour-map presets and drawing API
+  additions) in an ADR, then build the `viskit` facade crate and `viskit-render` usability
+  additions under `1.x` semver (TESTING.md V2, V9).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
   measure it.
-- **Unresolved**: the repository is private, and pull requests are opened by
-  collaborators only (AGENTS.md S5), read from the API on 2026-12-06. Private
-  vulnerability reporting, where SECURITY.md sends a report, was on when read on
-  2026-11-07; on 2026-12-06 the API answered 404 for it, the repository being private, so
-  it is read again once the owner makes the repository public.
 - **Unresolved**: the XML tree's count is measured on `roxmltree` 0.21.2, not proven; a
   test measures it again on each run, and the fuzzer's memory limit watches it.
 - **Unresolved**: the Image-tier tests pass on GitHub Actions' Linux runner on Mesa's
@@ -183,20 +178,95 @@ burden; or an interactive viewer needs it. Opened by the owner on 2026-11-29.
       2026-11-29: 2,424 of 2,424 mutants reported, none missed, 0 unresolved timeouts, 0
       exclusions in `.cargo/mutants.toml`); the version 0.6.0 (TESTING.md V2)
 
+### Stage 6 — facade and drawing usability
+
+**Trigger**: downstream users want a single `viskit` dependency and richer colour-mapped
+and interactive drawing without breaking `1.0`'s API (TESTING.md V2, V9). Opened by the
+owner on 2026-12-07.
+
+- [ ] Q-012 answered (§3) in an ADR: the `viskit` facade crate's feature set, preset
+      colour maps and additive `viskit-render` APIs
+- [ ] `viskit` facade crate (`crates/viskit/`, ARCHITECTURE.md §4): re-exporting
+      `viskit-core` and feature-gated `io`, `brodo`, `filters`, `render` and `pipeline`,
+      with its `README.md`, `AGENTS.md` table row and layer entry
+- [ ] `viskit-render`: `ColourMap` presets and `Actor::slice` point-scalar colouring
+- [ ] `viskit-render`: scalar-coloured and camera-lit `PolyData` triangles, verified
+      against `f64` reference checks and golden images (TESTING.md §1, Image tier)
+- [ ] `viskit-render`: `Camera::perspective` and a small input-agnostic orbit/pan/zoom
+      controller (ARCHITECTURE.md §9) shared by `examples/view.rs` and `examples/web.rs`
+- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [ ] The closing checks the owner chooses, T11's run; the version `1.1.0` (TESTING.md V2)
+
+**Exit**: a downstream crate depends only on `viskit` with default or selected features,
+and headless and interactive viewers draw scalar-coloured surfaces, point-scalar slices
+and perspective scenes verified against `f64` reference checks and golden images.
+
+### Stage 7 — parallel and legacy VTK readers
+
+**Trigger**: reading output from parallel solvers (`.pvtu`, `.pvtp`, `.pvti`) and legacy
+`.vtk` files in pure Rust. Opened by the owner on 2026-12-07.
+
+- [ ] Q-013 answered (§3) in an ADR: whether parallel XML readers return a `MultiBlock` of
+      pieces or merge them into one dataset
+- [ ] `docs/formats.md`: legacy `.vtk` (pre-5.1 and 5.1 cell layouts, ASCII and big-endian
+      binary) and XML parallel pieces (`.pvtu`, `.pvtp`, `.pvti`) stated before code
+      (TESTING.md T13)
+- [ ] Golden files written by VTK (`scripts/audit/vtk_golden.py`) for legacy `.vtk` and
+      parallel `.pvtu`/`.pvtp`/`.pvti` (TESTING.md T13)
+- [ ] `viskit-io`: legacy `.vtk` reader (`StructuredPoints`, `PolyData`,
+      `UnstructuredGrid`, ASCII and big-endian binary) under caller-set allocation limits,
+      listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
+- [ ] `viskit-io`: parallel XML piece readers (`.pvtu`, `.pvtp`, `.pvti`) under caller-set
+      allocation limits, resolving piece paths strictly within the parent directory,
+      listed in `UNTRUSTED_INPUT` (CODING.md Rule 3)
+- [ ] Fuzz targets in `fuzz/` for every new reader entry point (TESTING.md T6)
+- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [ ] The closing checks the owner chooses, T6's (900 s per new target) and T11's runs;
+      the version `1.2.0` (TESTING.md V2)
+
+**Exit**: every VTK-written legacy and parallel golden file is read by `viskit-io` with
+the same values as VTK (TESTING.md T13), and every new fuzz target passes 900 s with no
+finding (TESTING.md T6).
+
+### Stage 8 — Python bindings
+
+**Trigger**: using viskit's VTK I/O, filters, pipeline and headless WebGPU drawing from
+Python and NumPy workflows. Opened by the owner on 2026-12-07.
+
+- [ ] Q-014 answered (§3) in an ADR: where the `pyo3` bindings live, how wheels are built,
+      NumPy array exchange and how `CODING.md` L1, Rule 12 and `TESTING.md` V8 apply
+- [ ] Python extension exposing `viskit-core`, `viskit-io`, `viskit-filters`,
+      `viskit-pipeline` and headless `viskit-render` with NumPy array interop
+- [ ] Python test suite comparing VTK XML round-trips against VTK's Python in
+      `out/vtk-venv` (TESTING.md T13)
+- [ ] The retrospective and refactoring (PLANNING.md §7)
+- [ ] The closing checks the owner chooses; the version `1.3.0` (TESTING.md V2)
+
+**Exit**: a wheel built from source installs into Python, reads and writes VTK XML files
+matching VTK's Python, runs filters and renders headless images to NumPy arrays.
+
 ### Later, unordered
 
-- Python bindings (pyo3)
 - VTKHDF, after an exception to CODING.md Rule 12 for HDF5
-- Legacy `.vtk` reading
-- Parallel pieces (`.pvtu` and the like)
 - Higher-order cells and polyhedra
+- `.pvd` time series, once an oracle exists
+- `RectilinearGrid`, `StructuredGrid` and `Table`
 
 ## 3. Open questions
 
 Each is answered by a measurement or the owner's decision, recorded in an ADR (PLANNING.md
 §2), never by an implementation.
 
-None.
+- **Q-012** (Stage 6): Which default features should the `viskit` facade crate enable,
+  which preset colour maps should `ColourMap` offer, and what additive API should
+  `viskit-render` expose for scalar-coloured/lit `PolyData`, point-scalar slices and
+  perspective camera control without breaking `1.0`?
+- **Q-013** (Stage 7): Should parallel XML readers (`.pvtu`, `.pvtp`, `.pvti`) return a
+  `MultiBlock` of pieces or merge pieces into a single dataset (and how should duplicate
+  boundary/ghost points be handled)?
+- **Q-014** (Stage 8): Where should the `pyo3` Python bindings live (`crates/` or a
+  separate directory outside the Rust crates.io workspace), how are wheels built, and how
+  do `CODING.md` L1, Rule 12 and `TESTING.md` V8 apply to them?
 
 Answered: how much of brodo's process viskit adopts, all of it (ADR-0001); Q-001, points
 `f32` or `f64` as given (ADR-0003); Q-002, cell indices `i64` in memory (ADR-0004); Q-003,
