@@ -15,7 +15,9 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-09, the owner published the seven crates' 1.8.0 to crates.io
+- **Done, last**: on 2026-12-09, the gate checks each released version's tag (TESTING.md
+  V4, ADR-0049), the first unit of the refactoring the owner approved that day, of the
+  code, the rules, the tools and the documents. Before it, the owner published the seven crates' 1.8.0 to crates.io
   from the tag `v1.8.0`, in the layer order, by `cargo publish` (TESTING.md V4), after
   `cargo publish --workspace --dry-run` passed. On 2026-12-08, the tags `v1.5.0`, `v1.6.0` and `v1.7.0`, missing from
   their release commits, were pushed and released on GitHub, each once its commit's Actions
@@ -26,7 +28,10 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   reaching `1e30`; `SparseVolume::new` on 65,536 leaves and no tile took 8 ms, where 0.6.0
   took 70 ms; and the rustdoc of `ScaleMode::Off`, `Screen` and `Error::TooLarge` says
   what the review asked.
-- **Next**: none planned; the next stage or request is the owner's to name (§2, §4).
+- **Next**: the refactoring's second unit: the secret scan's sub-steps timed, and a scan
+  another covers removed (ADR to be proposed); then lints, benchmarks, the Python bindings
+  in the gate, the rules enforced by nothing, the rules' text, the scripts, the code and
+  the documents, each unit's decision put to the owner.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks on the workspace manifests and the layout (CODING.md Rules 4, 11, 19, 20, L1, L3 and
-L4; TESTING.md V1, V3, V7, V8, T6).
+L4; TESTING.md V1, V3, V4, V7, V8, T6).
 
 1. Every member sits in `crates/` or is `xtask`, so `spikes/` never joins the build, and
    every crate in `crates/` is a member.
@@ -13,7 +13,10 @@ L4; TESTING.md V1, V3, V7, V8, T6).
    workspace version is `MAJOR.MINOR.PATCH` with no pre-release or build part (V1),
    and it is the newest released version in CHANGELOG.md, or 0.0.0 while there is none
    (V3). A version whose PATCH is above 0 states the `rust-version` that tag
-   `vMAJOR.MINOR.0`'s `Cargo.toml` states (V7); the tag missing fails.
+   `vMAJOR.MINOR.0`'s `Cargo.toml` states (V7); the tag missing fails. Every version
+   CHANGELOG.md names has the tag `v` + the version, whose `Cargo.toml` states it, merged
+   into HEAD (V4, ADR-0049); the newest is spared the tag while no commit follows the one
+   that sets it, the tag being made only once that commit has passed.
 5. Every dependency of a member is inherited from `[workspace.dependencies]` (Rule 20).
 6. No cargo configuration in the repository sets `rustflags`, which can switch any lint
    off without a trace in the code (Rule 19). The audit also runs with `RUSTFLAGS` empty,
@@ -38,6 +41,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 from paths import committable
 from project import LAYERS, TOOLS, UNTRUSTED_INPUT, crate_of
@@ -153,6 +157,38 @@ def release_table() -> list[str]:
         found = stated.group(1) if stated else "none"
         return [f"  Cargo.toml version {found}, CHANGELOG.md's newest release is {expected} (V3)"]
     return []
+
+
+def manifest_version(rev: str) -> Optional[str]:
+    """The workspace version `rev`'s `Cargo.toml` states, or None where git has none."""
+    shown = subprocess.run(["git", "show", f"{rev}:Cargo.toml"], cwd=ROOT, capture_output=True, text=True)
+    stated = WORKSPACE_VERSION.search(shown.stdout) if shown.returncode == 0 else None
+    return stated.group(1) if stated else None
+
+
+def release_tags() -> list[str]:
+    """Each released version's tag (V4, ADR-0049)."""
+    releases = RELEASE.findall((ROOT / "CHANGELOG.md").read_text())
+    failures = []
+    for index, version in enumerate(releases):
+        tag = f"refs/tags/v{version}"
+        tagged = manifest_version(tag)
+        if tagged is None:
+            # The newest is tagged once its commit has passed (V4): it is spared while it is
+            # not yet committed or HEAD is the commit that sets it.
+            newest_untagged = index == 0 and (
+                manifest_version("HEAD") != version or manifest_version("HEAD^") != version
+            )
+            if not newest_untagged:
+                failures.append(f"  version {version} has no tag v{version}, or no Cargo.toml in it (V4)")
+            continue
+        if tagged != version:
+            failures.append(f"  tag v{version} holds a Cargo.toml of version {tagged} (V4)")
+            continue
+        merged = subprocess.run(["git", "merge-base", "--is-ancestor", tag, "HEAD"], cwd=ROOT, capture_output=True)
+        if merged.returncode != 0:
+            failures.append(f"  tag v{version} is not merged into HEAD (V4)")
+    return failures
 
 
 def version_rules() -> list[str]:
@@ -276,7 +312,7 @@ def strays(packages: list[dict]) -> list[str]:
 
 def main() -> int:
     packages = metadata()["packages"]
-    failures = strays(packages) + release_table() + version_rules() + cargo_config() + fuzzer() + layout()
+    failures = strays(packages) + release_table() + release_tags() + version_rules() + cargo_config() + fuzzer() + layout()
     failures += publishing(packages)
     for pkg in packages:
         failures += check_package(pkg)
