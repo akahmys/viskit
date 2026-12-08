@@ -13,9 +13,11 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   to 5, with the fixes 0.3.1 and 0.6.1; 1.0.0 (ADR-0039); and 1.1.0 to 1.8.0 for stages 6
   to 13, the last on 2026-12-08 (ADR-0048). Each version is tagged and released on
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
-  seven crates stand at 1.3.0, read from its API on 2026-12-08; 1.4.0 to 1.8.0 are not
-  published there (TESTING.md V4: the owner runs `cargo publish`).
-- **Done, last**: on 2026-12-08, the tags `v1.5.0`, `v1.6.0` and `v1.7.0`, missing from
+  seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
+  published there.
+- **Done, last**: on 2026-12-09, the owner published the seven crates' 1.8.0 to crates.io
+  from the tag `v1.8.0`, in the layer order, by `cargo publish` (TESTING.md V4), after
+  `cargo publish --workspace --dry-run` passed. On 2026-12-08, the tags `v1.5.0`, `v1.6.0` and `v1.7.0`, missing from
   their release commits, were pushed and released on GitHub, each once its commit's Actions
   run passed; 1.7.0's macOS job, cancelled twice for want of a runner, passed on its third
   attempt. The Low findings of the review of 0.6.0 were measured again on 1.8.0 by a probe
