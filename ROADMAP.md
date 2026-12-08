@@ -9,24 +9,29 @@ the design is in [ARCHITECTURE.md](ARCHITECTURE.md); versions are in
 Overwritten at the end of every unit of work (PLANNING.md §1). History is in git; what
 each version holds is in CHANGELOG.md, and why in docs/adr/.
 
-- **Done**: stages 0 to 5 (§2), each closed by its retrospective, the closing checks the
-  owner chose and a version released on GitHub with its CHANGELOG.md section as notes:
-  0.1.0 (the map and the rules), 0.2.0 and the fix 0.3.1 (data model and VTK files),
-  0.3.0 (brodo's grids), 0.4.0 (drawing), 0.5.0 (filters) and 0.6.0 (pipeline), the
-  last on 2026-11-29. 0.6.0's T11 run, on the owner's machine, reported 2,424 of 2,424
-  mutants, none missed, none excluded; `mutants.yml` run 47523231657 found the same on
-  2026-12-05.
-- **Done, last**: Stage 13 closed and `1.8.0` release prepared (ADR-0048, TESTING.md V2,
-  V9) on 2026-12-08: added native `SparseVolume` CSG/gradient (`SparseCsg`,
-  `SparseGradient`) and oblique slicing, WebGPU compute-shader gradient magnitude
-  (`Renderer::compute_gradient_magnitude`), zero-copy `LiveSession` and memory-bounded
-  `load_vtk_bytes` (`viskit::live`), and Python bindings parity for Stages 9–12.
-- **Next**: all planned stages (0 through 13) are complete; commit/push and tag `v1.8.0`
-  upon owner approval.
+- **Done**: stages 0 to 13 (§2), each closed by a version: 0.1.0 to 0.6.0 for stages 0
+  to 5, with the fixes 0.3.1 and 0.6.1; 1.0.0 (ADR-0039); and 1.1.0 to 1.8.0 for stages 6
+  to 13, the last on 2026-12-08 (ADR-0048). Each version but 1.7.0 is tagged and released
+  on GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
+  seven crates stand at 1.3.0, read from its API on 2026-12-08; 1.4.0 to 1.8.0 are not
+  published there (TESTING.md V4: the owner runs `cargo publish`).
+- **Done, last**: on 2026-12-08, the tags `v1.5.0` and `v1.6.0`, missing from their
+  release commits, were pushed and released on GitHub, each commit's Actions run having
+  passed. The Low findings of the review of 0.6.0 were measured again on 1.8.0 by a probe
+  outside the repository, in release builds: `write_vtm` refuses a path with no extension
+  by `Error::PathName`, writing nothing; a triangle reaching `1e39` or `1e300` draws as one
+  reaching `1e30`; `SparseVolume::new` on 65,536 leaves and no tile took 8 ms, where 0.6.0
+  took 70 ms; and the rustdoc of `ScaleMode::Off`, `Screen` and `Error::TooLarge` says
+  what the review asked.
+- **Next**: tagging and releasing `v1.7.0` on 4806e38 once its Actions run's macOS job
+  passes: GitHub gave it no macOS runner on 2026-12-07 nor on its rerun on 2026-12-08, the
+  job cancelled for capacity, its gate and Windows jobs passed (TESTING.md V4).
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can
   measure it.
+- **Unresolved**: `viskit-brodo`'s `Blocks::new` reads the view's regions and its `add`
+  reads them again, read from the code on 2026-12-08; left for a use that measures it slow.
 - **Unresolved**: the XML tree's count is measured on `roxmltree` 0.21.2, not proven; a
   test measures it again on each run, and the fuzzer's memory limit watches it.
 - **Unresolved**: the Image-tier tests pass on GitHub Actions' Linux runner on Mesa's
