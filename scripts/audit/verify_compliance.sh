@@ -261,8 +261,18 @@ if [ $REMOTE -eq 1 ]; then
 elif [ ! -f "$PERSONAL" ]; then
     fail "no personal rules at \$PERSONAL_LEAKS or the default (AUDITING.md §2)"
 else
-    betterleaks dir . --no-banner --redact -c "$PERSONAL" >/dev/null 2>&1 \
+    # The personal rules hold no allow-list, so the tree is read through one that extends
+    # them with `.betterleaks.toml`'s, skipping the git-ignored output as every other scan
+    # of the tree does (ADR-0014, amended).
+    PERSONAL_TREE=target/audit-personal-tree.toml
+    { printf '[extend]\npath = "%s"\n\n' "$PERSONAL"
+      awk '/^\[\[allowlists\]\]/ {on = 1} /^\[/ && !/^\[\[allowlists\]\]/ {on = 0} on' .betterleaks.toml
+    } > "$PERSONAL_TREE"
+    [ "$(count -c "$PERSONAL_TREE")" = "$(count -c "$PERSONAL")" ] \
+        || fail "$PERSONAL_TREE loads $(count -c "$PERSONAL_TREE") rules, the personal rules $(count -c "$PERSONAL")"
+    betterleaks dir . --no-banner --redact -c "$PERSONAL_TREE" >/dev/null 2>&1 \
         || fail "personal data in the working tree"
+    rm -f "$PERSONAL_TREE"
     betterleaks stdin --no-banner --redact -c "$PERSONAL" < "$LEAK_DUMP" >/dev/null 2>&1 \
         || fail "personal data, read through standard input"
     if git rev-parse --verify -q HEAD >/dev/null; then

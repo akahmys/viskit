@@ -135,7 +135,10 @@ where no path is matched.
 
 **Personal data** (the owner's name) is matched by rules kept outside the repository,
 because a committed rule naming a person leaks the name. The file is `$PERSONAL_LEAKS`,
-or by default `~/.config/betterleaks/personal.toml`.
+or by default `~/.config/betterleaks/personal.toml`. It holds no allow-list, so the audit
+reads the working tree with it through a configuration written under `target/` that
+extends it with `.betterleaks.toml`'s allow-list, and fails unless that loads as many rules
+as the file alone (ADR-0014, amended).
 
 ## 3. Licences and advisories (`cargo-deny`)
 
