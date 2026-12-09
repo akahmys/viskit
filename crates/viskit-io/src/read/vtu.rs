@@ -99,7 +99,7 @@ pub(crate) fn cell_arrays(
     for node in element.children().filter(Node::is_element) {
         let name = node.attribute("Name").unwrap_or_default();
         let slot = names.iter().position(|n| *n == name).and_then(|k| found.get_mut(k));
-        let slot = slot.ok_or(Error::Unsupported { what: "cell array", value: name.into() })?;
+        let slot = slot.ok_or_else(|| Error::Unsupported { what: "cell array", value: name.into() })?;
         if slot.replace(node).is_some() {
             return Err(Error::Unsupported { what: "second cell array", value: name.into() });
         }

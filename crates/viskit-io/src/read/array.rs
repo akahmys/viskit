@@ -64,7 +64,7 @@ pub(crate) fn attributes(
     for (xml, role) in ROLES {
         if let Some(name) = element.attribute(xml) {
             let index = out.arrays().iter().position(|a| a.name() == name);
-            let index = index.ok_or(Error::Invalid { what: "active array", value: name.into() })?;
+            let index = index.ok_or_else(|| Error::Invalid { what: "active array", value: name.into() })?;
             out.set_active(role, index)?;
         }
     }
@@ -134,7 +134,7 @@ pub(crate) fn array(
     };
     let count = tuples
         .checked_mul(components)
-        .ok_or(Error::Values { array: name.into(), reason: "has too many values" })?;
+        .ok_or_else(|| Error::Values { array: name.into(), reason: "has too many values" })?;
     let format = tree::value_of(node, "format", &[("ascii", 0), ("binary", 1), ("appended", 2)])?;
     let mut reading = Reading { file, budget, name };
     let data = match format {
@@ -221,7 +221,7 @@ fn appended(
 ) -> Result<DataArray, Error> {
     let (encoding, data) = reading.file.appended.ok_or(Error::Missing("AppendedData"))?;
     let offset: usize = tree::number_or(node, "offset", None)?;
-    let src = data.get(offset..).ok_or(Error::Values {
+    let src = data.get(offset..).ok_or_else(|| Error::Values {
         array: reading.name.into(),
         reason: "has an offset past the end of the data",
     })?;

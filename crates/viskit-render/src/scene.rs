@@ -525,13 +525,13 @@ impl Scene {
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), d| (lo.min(d), hi.max(d)));
         let depth = Depth::new(near, far);
         let opaque = to_vertices(opaque_proj, &depth);
-        let translucent = sort_and_to_vertices(trans_proj, &depth);
+        let translucent = sort_and_to_vertices(&trans_proj, &depth);
         let mut overlay = Vec::new();
         if let Some(bar) = &self.scalar_bar {
             bar.append_vertices(width, height, &mut overlay);
         }
-        if let Some(axes) = &self.axes_overlay {
-            axes.append_vertices(&self.camera, width, height, &mut overlay);
+        if self.axes_overlay.is_some() {
+            AxesOverlay::append_vertices(&self.camera, width, height, &mut overlay);
         }
         let frame = self.camera.frame(aspect);
         let focal = self.camera.depth(frame.focal_point);
@@ -775,7 +775,7 @@ fn to_vertices(projected: Vec<(Projected, u8)>, depth: &Depth) -> Vec<Vertex> {
 
 type SortedTri = (f64, usize, [(Projected, u8); 3]);
 
-fn sort_and_to_vertices(projected: Vec<(Projected, u8)>, depth: &Depth) -> Vec<Vertex> {
+fn sort_and_to_vertices(projected: &[(Projected, u8)], depth: &Depth) -> Vec<Vertex> {
     let mut tris: Vec<SortedTri> = projected
         .as_chunks::<3>()
         .0

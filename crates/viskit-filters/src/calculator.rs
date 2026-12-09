@@ -150,7 +150,7 @@ fn resolve_slot(
         .arrays()
         .iter()
         .position(|a| a.name() == name)
-        .ok_or(Error::MissingArray { association: assoc, name: name.clone() })?;
+        .ok_or_else(|| Error::MissingArray { association: assoc, name: name.clone() })?;
     if attrs.arrays()[idx].components() != 1 {
         return Err(Error::ScalarComponents { name, components: attrs.arrays()[idx].components() });
     }

@@ -64,7 +64,6 @@ impl AxesOverlay {
     }
 
     pub(crate) fn append_vertices(
-        &self,
         camera: &Camera,
         width: u32,
         height: u32,

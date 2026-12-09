@@ -207,7 +207,10 @@ impl Filter<Vec<PolyData>> for AppendDatasets {
             append_cell_arrays(&p_refs)?,
             append_cell_arrays(&s_refs)?,
         )?;
-        Ok(inputs.first().map_or(poly.clone(), |f| poly.with_field_data(f.field_data().clone())))
+        Ok(match inputs.first() {
+            Some(first) => poly.with_field_data(first.field_data().clone()),
+            None => poly,
+        })
     }
 }
 
@@ -229,7 +232,10 @@ impl Filter<Vec<UnstructuredGrid>> for AppendDatasets {
         }
         let points = Points::new(DataArray::F64(Arc::from(flat_pts)))?;
         let grid = UnstructuredGrid::new(points, append_cell_arrays(&c_refs)?, Arc::from(types))?;
-        Ok(inputs.first().map_or(grid.clone(), |f| grid.with_field_data(f.field_data().clone())))
+        Ok(match inputs.first() {
+            Some(first) => grid.with_field_data(first.field_data().clone()),
+            None => grid,
+        })
     }
 }
 

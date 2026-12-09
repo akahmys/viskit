@@ -217,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn each_number_from_1_to_14_is_its_cell_type() -> Result<(), Error> {
+    fn each_number_from_1_to_14_is_its_cell_type() {
         let numbered = [
             (1, CellType::Vertex),
             (2, CellType::PolyVertex),
@@ -238,7 +238,6 @@ mod tests {
             assert_eq!(CellType::try_from(id), Ok(cell_type));
             assert_eq!(cell_type.id(), id);
         }
-        Ok(())
     }
 
     #[test]
