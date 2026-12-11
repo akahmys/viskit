@@ -381,9 +381,9 @@ fn label_components(n_points: usize, cells: &[&[i64]]) -> (Vec<i32>, Vec<i32>) {
         while let Some(cid) = stack.pop() {
             for &id in cells[cid] {
                 if let Ok(p) = usize::try_from(id) {
-                    if pt_region[p] < 0 {
-                        pt_region[p] = next_region;
-                    }
+                    // Every cell through a point lies in one region, so its label is
+                    // the same whichever of them reaches it.
+                    pt_region[p] = next_region;
                     for &nbr in &pt_cells[p] {
                         if cell_region[nbr] < 0 {
                             cell_region[nbr] = next_region;
@@ -558,7 +558,8 @@ fn cluster_key(p: [f64; 3], lo: [f64; 3], span: [f64; 3], divs: [usize; 3]) -> [
             0
         } else {
             let t = ((p[a] - lo[a]) / span[a]).clamp(0.0, 1.0);
-            ((t * len_f64(divs[a] - 1)).round() as usize).min(divs[a] - 1)
+            // t is clamped to 0..=1, so the index is at most divs - 1.
+            (t * len_f64(divs[a] - 1)).round() as usize
         }
     })
 }

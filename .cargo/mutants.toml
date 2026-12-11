@@ -5,4 +5,8 @@
 # why, and matches at least one mutant (`scripts/audit/mutants.py`). Leave line numbers
 # out of a pattern, so that it survives an edit above it.
 exclude_re = [
+    # `span <= 0 || divs <= 1` → `&&`: when only one holds, the else branch gives 0 too,
+    # since a zero span makes t NaN, which clamps and casts to 0, and one division
+    # multiplies t by 0. [same]
+    'replace \|\| with && in cluster_key',
 ]

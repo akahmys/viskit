@@ -32,3 +32,11 @@ Every hand-applied mutant of Stage 2 was guarded by a test in `tests/`, run with
 `--test <target>` instead; Stage 2's retrospective found the command did not say so. The
 owner chose, when asked in that retrospective, that it should: §3 says a test in `tests/`
 runs the same way with `--test <target>` for `--lib`.
+
+## Amendment, 2026-12-11
+
+Filling the test gaps of `mesh_ops.rs` and `calculator.rs` left four mutants no test could
+tell from the original. The owner chose, when asked on 2026-12-11, to delete the code two
+of them stood on, a guard and a bound that changed nothing, and to exclude the other in
+`.cargo/mutants.toml` as `[same]`: `||` → `&&` in `cluster_key`, where either condition
+alone already gives index 0. It was the file's first exclusion.
