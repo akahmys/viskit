@@ -53,8 +53,11 @@ impl Actor {
     }
 }
 
+/// The plane's in-plane axes: `u` is `n × x`, or `n × y` when `n`'s x is strictly its largest
+/// component, so that the reference is never parallel to `n`; `v` is `n × u`.
 fn plane_basis(n: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let ref_v = if n[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+    let x_leads = n[0].abs() > n[1].abs().max(n[2].abs());
+    let ref_v = if x_leads { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] };
     let u = unit(cross(n, ref_v)).unwrap_or([1.0, 0.0, 0.0]);
     let v = cross(n, u);
     (u, v)
@@ -109,8 +112,7 @@ fn slice_sparse_oblique(
                     cut_unit_cube(
                         v0,
                         val,
-                        plane_origin,
-                        normal,
+                        (plane_origin, normal),
                         basis,
                         colour_map,
                         out_corners,
@@ -122,38 +124,26 @@ fn slice_sparse_oblique(
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "internal sparse voxel cutter avoids extra wrapper")]
-fn cut_unit_cube(
-    v0: [f64; 3],
-    scalar: f64,
-    plane_origin: [f64; 3],
-    normal: [f64; 3],
+/// The offset of each of a voxel's 8 corners, in x-y-z binary order, x fastest.
+const CORNERS: [[u8; 3]; 8] =
+    [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+
+/// Each corner's signed distance from the plane through `origin` with unit `normal`.
+fn plane_distances(pts: &[[f64; 3]; 8], origin: [f64; 3], normal: [f64; 3]) -> [f64; 8] {
+    pts.map(|p| dot([p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]], normal))
+}
+
+/// Cuts the voxel of corners `pts` at `dists` from the plane where each edge crosses it, a
+/// corner on the plane counting as in front, colours each cut point by `colour_at` of the
+/// edge's ends and the fraction along it, and fans the cut in `basis`' angular order.
+fn cut_box(
+    pts: &[[f64; 3]; 8],
+    dists: &[f64; 8],
+    colour_at: impl Fn(usize, usize, f64) -> [u8; 3],
     basis: ([f64; 3], [f64; 3]),
-    colour_map: &ColourMap,
     out_corners: &mut Vec<[f64; 3]>,
     out_colours: &mut Vec<[u8; 3]>,
 ) {
-    let mut pts = [[0.0_f64; 3]; 8];
-    let mut dists = [0.0_f64; 8];
-    let mut has_pos = false;
-    let mut has_neg = false;
-    for corner in 0..8 {
-        let p = [
-            v0[0] + f64::from(u8::try_from(corner & 1).unwrap_or(0)),
-            v0[1] + f64::from(u8::try_from((corner >> 1) & 1).unwrap_or(0)),
-            v0[2] + f64::from(u8::try_from((corner >> 2) & 1).unwrap_or(0)),
-        ];
-        let d =
-            dot([p[0] - plane_origin[0], p[1] - plane_origin[1], p[2] - plane_origin[2]], normal);
-        has_pos |= d >= 0.0;
-        has_neg |= d < 0.0;
-        pts[corner] = p;
-        dists[corner] = d;
-    }
-    if !(has_pos && has_neg) {
-        return;
-    }
-    let col = colour_map.colour(scalar);
     let mut hits: Vec<([f64; 3], [u8; 3])> = Vec::with_capacity(6);
     for [a, b] in VOXEL_EDGES {
         let (da, db) = (dists[a], dists[b]);
@@ -166,9 +156,25 @@ fn cut_unit_cube(
             pts[a][1] + t * (pts[b][1] - pts[a][1]),
             pts[a][2] + t * (pts[b][2] - pts[a][2]),
         ];
-        hits.push((pos, col));
+        hits.push((pos, colour_at(a, b, t)));
     }
     emit_sorted_fan(&mut hits, basis, out_corners, out_colours);
+}
+
+fn cut_unit_cube(
+    v0: [f64; 3],
+    scalar: f64,
+    plane: ([f64; 3], [f64; 3]),
+    basis: ([f64; 3], [f64; 3]),
+    colour_map: &ColourMap,
+    out_corners: &mut Vec<[f64; 3]>,
+    out_colours: &mut Vec<[u8; 3]>,
+) {
+    let pts = CORNERS
+        .map(|c| [v0[0] + f64::from(c[0]), v0[1] + f64::from(c[1]), v0[2] + f64::from(c[2])]);
+    let dists = plane_distances(&pts, plane.0, plane.1);
+    let col = colour_map.colour(scalar);
+    cut_box(&pts, &dists, |_, _, _| col, basis, out_corners, out_colours);
 }
 
 fn push_blocks_rev<'a>(block: &'a MultiBlock, stack: &mut Vec<&'a DataObject>) {
@@ -255,53 +261,31 @@ fn cut_voxel(
     out_corners: &mut Vec<[f64; 3]>,
     out_colours: &mut Vec<[u8; 3]>,
 ) {
-    let mut pts = [[0.0_f64; 3]; 8];
-    let mut dists = [0.0_f64; 8];
-    let mut pvals = [0.0_f64; 8];
-    let mut has_pos = false;
-    let mut has_neg = false;
-    for corner in 0..8 {
-        let ci = ijk[0] + (corner & 1);
-        let cj = ijk[1] + ((corner >> 1) & 1);
-        let ck = ijk[2] + ((corner >> 2) & 1);
-        let p = [
-            orig[0] + f64::from(u32::try_from(ci).unwrap_or(u32::MAX)) * sp[0],
-            orig[1] + f64::from(u32::try_from(cj).unwrap_or(u32::MAX)) * sp[1],
-            orig[2] + f64::from(u32::try_from(ck).unwrap_or(u32::MAX)) * sp[2],
-        ];
-        let d =
-            dot([p[0] - plane_origin[0], p[1] - plane_origin[1], p[2] - plane_origin[2]], normal);
-        has_pos |= d >= 0.0;
-        has_neg |= d < 0.0;
-        pts[corner] = p;
-        dists[corner] = d;
-        if let ObliqueScalars::Point(data) = scalars {
-            let pid = ci + cj * nxy[0] + ck * nxy[0] * nxy[1];
-            pvals[corner] = scalar_value(data, pid);
+    let corner_ijk = CORNERS.map(|c| {
+        [ijk[0] + usize::from(c[0]), ijk[1] + usize::from(c[1]), ijk[2] + usize::from(c[2])]
+    });
+    let pts = corner_ijk.map(|c| {
+        [
+            orig[0] + f64::from(u32::try_from(c[0]).unwrap_or(u32::MAX)) * sp[0],
+            orig[1] + f64::from(u32::try_from(c[1]).unwrap_or(u32::MAX)) * sp[1],
+            orig[2] + f64::from(u32::try_from(c[2]).unwrap_or(u32::MAX)) * sp[2],
+        ]
+    });
+    let dists = plane_distances(&pts, plane_origin, normal);
+    match scalars {
+        ObliqueScalars::Cell(data) => {
+            let col = colour_map.colour(scalar_value(data, cid));
+            cut_box(&pts, &dists, |_, _, _| col, basis, out_corners, out_colours);
+        }
+        ObliqueScalars::Point(data) => {
+            let pvals = corner_ijk
+                .map(|c| scalar_value(data, c[0] + c[1] * nxy[0] + c[2] * nxy[0] * nxy[1]));
+            let colour_at = |a: usize, b: usize, t: f64| {
+                colour_map.colour(pvals[a] + t * (pvals[b] - pvals[a]))
+            };
+            cut_box(&pts, &dists, colour_at, basis, out_corners, out_colours);
         }
     }
-    if !(has_pos && has_neg) {
-        return;
-    }
-    let mut hits: Vec<([f64; 3], [u8; 3])> = Vec::with_capacity(6);
-    for [a, b] in VOXEL_EDGES {
-        let (da, db) = (dists[a], dists[b]);
-        if (da >= 0.0) == (db >= 0.0) {
-            continue;
-        }
-        let t = da / (da - db);
-        let pos = [
-            pts[a][0] + t * (pts[b][0] - pts[a][0]),
-            pts[a][1] + t * (pts[b][1] - pts[a][1]),
-            pts[a][2] + t * (pts[b][2] - pts[a][2]),
-        ];
-        let val = match scalars {
-            ObliqueScalars::Cell(data) => scalar_value(data, cid),
-            ObliqueScalars::Point(_) => pvals[a] + t * (pvals[b] - pvals[a]),
-        };
-        hits.push((pos, colour_map.colour(val)));
-    }
-    emit_sorted_fan(&mut hits, basis, out_corners, out_colours);
 }
 
 fn emit_sorted_fan(
