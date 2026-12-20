@@ -114,9 +114,7 @@ pub(crate) fn shade_blinn_phong(
             light.direction[1] + view_dir[1],
             light.direction[2] + view_dir[2],
         ];
-        let spec = if material.specular > 0.0
-            && let Some(h) = unit(half_vec)
-        {
+        let spec = if let Some(h) = unit(half_vec) {
             material.specular * dot(n, h).abs().powf(material.shininess) * light.intensity
         } else {
             0.0
@@ -188,4 +186,19 @@ pub(crate) fn ray_triangle(origin: [f64; 3], dir: [f64; 3], tri: [[f64; 3]; 3]) 
         return None;
     }
     Some(dot(e2, qvec) * inv_det)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Holds `pixel_ray` to `Scene::pick`'s contract that a zero-width or zero-height viewport
+    /// yields no ray rather than a non-finite ray.
+    #[test]
+    fn pixel_ray_returns_none_when_either_dimension_is_zero() {
+        let cam = Camera::parallel([0.0, 0.0, 0.0], [0.0, 0.0, 10.0], [0.0, 1.0, 0.0], 2.0)
+            .expect("camera");
+        assert!(pixel_ray(&cam, 0, 10, 0.0, 0.0).is_none());
+        assert!(pixel_ray(&cam, 10, 0, 0.0, 0.0).is_none());
+    }
 }
