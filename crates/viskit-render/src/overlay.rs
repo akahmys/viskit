@@ -77,14 +77,11 @@ impl AxesOverlay {
         let cx = 36.0;
         let cy = h - 36.0;
         let len = 24.0;
-        let axes: [([f64; 3], [u8; 3], &str); 3] = [
-            ([1.0, 0.0, 0.0], [230, 50, 50], "X"),
-            ([0.0, 1.0, 0.0], [50, 220, 60], "Y"),
-            ([0.0, 0.0, 1.0], [60, 110, 240], "Z"),
-        ];
+        let axes: [(usize, [u8; 3], &str); 3] =
+            [(0, [230, 50, 50], "X"), (1, [50, 220, 60], "Y"), (2, [60, 110, 240], "Z")];
         for (axis, col, label) in axes {
-            let sx = axis[0] * right[0] + axis[1] * right[1] + axis[2] * right[2];
-            let sy = axis[0] * up[0] + axis[1] * up[1] + axis[2] * up[2];
+            let sx = right[axis];
+            let sy = up[axis];
             let ex = cx + sx * len;
             let ey = cy - sy * len;
             push_screen_line([cx, cy], [ex, ey], 2.0, col, w, h, out);
