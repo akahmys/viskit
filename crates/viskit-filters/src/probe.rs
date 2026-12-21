@@ -193,3 +193,87 @@ impl ResampleToImage {
         self.spacing
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use viskit_core::Attribute;
+
+    use super::*;
+
+    const TOL: f64 = 1e-11;
+
+    fn linear_image() -> ImageData {
+        // Covers [-5, 19] x [-5, 19] x [-5, 19] with exact linear scalar f = 2x + 3y + 5z + 7.
+        let origin = [-5.0, -5.0, -5.0];
+        let spacing = [8.0, 8.0, 8.0];
+        let dims = [4, 4, 4];
+        let mut vals = Vec::with_capacity(64);
+        for k in 0..4_u32 {
+            for j in 0..4_u32 {
+                for i in 0..4_u32 {
+                    let x = origin[0] + f64::from(i) * spacing[0];
+                    let y = origin[1] + f64::from(j) * spacing[1];
+                    let z = origin[2] + f64::from(k) * spacing[2];
+                    vals.push(2.0 * x + 3.0 * y + 5.0 * z + 7.0);
+                }
+            }
+        }
+        let mut pd = Attributes::new();
+        let si = pd.push(Array::new("f", 1, DataArray::F64(Arc::from(vals))).expect("f"));
+        pd.set_active(Attribute::Scalars, si).expect("active");
+        ImageData::new(dims, origin, spacing).expect("img").with_point_data(pd).expect("pd")
+    }
+
+    /// Holds `PlotOverLine` to exact 3D segment coordinates and `arc_length` on a diagonal line.
+    #[test]
+    fn plot_over_line_emits_exact_3d_points_and_arc_lengths() {
+        let img = linear_image();
+        // d = [3, 4, 12], total_len = 13.0 exact.
+        let p1 = [1.0, 2.0, 3.0];
+        let p2 = [4.0, 6.0, 15.0];
+        let out = PlotOverLine::new(p1, p2, 4).expect("pol").execute(&img).expect("exec");
+        let DataArray::F64(pts) = out.points().data() else { panic!("expected F64 pts") };
+        let DataArray::F64(arc) = out.point_data().get("arc_length").expect("arc").data() else {
+            panic!("expected F64 arc")
+        };
+        assert_eq!(arc.len(), 5);
+        for (i, &a) in arc.iter().enumerate() {
+            let t = f64::from(u32::try_from(i).expect("i")) / 4.0;
+            assert!((a - t * 13.0).abs() < TOL, "arc[{i}]: {a}");
+            for c in 0..3 {
+                let want = p1[c] + t * (p2[c] - p1[c]);
+                assert!((pts[i * 3 + c] - want).abs() < TOL, "pt[{i}][{c}]");
+            }
+        }
+    }
+
+    /// Holds `ResampleToImage` to exact output spacing and per-point `(i, j, k)` world sampling.
+    #[test]
+    fn resample_to_image_preserves_spacing_and_samples_every_grid_point() {
+        let img = linear_image();
+        let dims = [3, 4, 5];
+        let origin = [1.0, -2.0, 3.0];
+        let spacing = [0.5, 1.5, 2.5];
+        let out = ResampleToImage::new(dims, origin, spacing)
+            .expect("resample")
+            .execute(&img)
+            .expect("exec");
+        assert_eq!(out.spacing().map(f64::to_bits), spacing.map(f64::to_bits));
+        let DataArray::F64(vals) = out.point_data().get("f").expect("f").data() else {
+            panic!("expected F64")
+        };
+        assert_eq!(vals.len(), 60);
+        for k in 0..5_usize {
+            for j in 0..4_usize {
+                for i in 0..3_usize {
+                    let x = origin[0] + f64::from(u32::try_from(i).expect("i")) * spacing[0];
+                    let y = origin[1] + f64::from(u32::try_from(j).expect("j")) * spacing[1];
+                    let z = origin[2] + f64::from(u32::try_from(k).expect("k")) * spacing[2];
+                    let want = 2.0 * x + 3.0 * y + 5.0 * z + 7.0;
+                    let idx = i + j * 3 + k * 12;
+                    assert!((vals[idx] - want).abs() < TOL, "idx {idx}: {} vs {want}", vals[idx]);
+                }
+            }
+        }
+    }
+}

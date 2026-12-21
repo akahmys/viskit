@@ -349,3 +349,99 @@ impl Filter<ImageData> for WarpByScalar {
         image_to_warped_ug(input, pts)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use viskit_core::{Array, Points};
+
+    use super::*;
+
+    const TOL64: f64 = 1e-11;
+    const TOL32: f32 = 1e-4;
+
+    /// Holds `WarpByVector` to exact `p + scale * v` across `F32` `PolyData`, `F64`
+    /// `UnstructuredGrid`, and `ImageData`.
+    #[test]
+    fn warp_by_vector_displaces_f32_poly_f64_ug_and_image_with_non_unit_scale() {
+        let vecs = Array::new("v", 3, DataArray::F64(Arc::from([1.5, -2.5, 3.5, -4.0, 5.0, -6.0])))
+            .expect("v");
+        let mut pd = Attributes::new();
+        let vi = pd.push(vecs);
+        pd.set_active(Attribute::Vectors, vi).expect("active");
+        let warp = WarpByVector::new(VectorSource::ActiveVectors).scale_factor(2.5).expect("scale");
+
+        // F32 PolyData with 2 points (exercises pt = 0 and pt = 1).
+        let poly = PolyData::new(
+            Points::new(DataArray::F32(Arc::from([1.0_f32, 2.0, 3.0, 10.0, 20.0, 30.0])))
+                .expect("pts"),
+            CellArray::empty(),
+            CellArray::empty(),
+            CellArray::empty(),
+            CellArray::empty(),
+        )
+        .expect("poly")
+        .with_point_data(pd.clone())
+        .expect("pd");
+        let out_poly = warp.execute(&poly).expect("poly warp");
+        let DataArray::F32(got_p) = out_poly.points().data() else { panic!("expected F32") };
+        let want_p = [4.75_f32, -4.25, 11.75, 0.0, 32.5, 15.0];
+        for (g, w) in got_p.iter().zip(want_p) {
+            assert!((g - w).abs() < TOL32, "poly F32: {g} vs {w}");
+        }
+
+        let ug = UnstructuredGrid::new(
+            Points::new(DataArray::F64(Arc::from([1.0, 2.0, 3.0, 10.0, 20.0, 30.0]))).expect("pts"),
+            CellArray::empty(),
+            Arc::from([]),
+        )
+        .expect("ug")
+        .with_point_data(pd.clone())
+        .expect("pd");
+        let out_ug = warp.execute(&ug).expect("ug warp");
+        let DataArray::F64(got_u) = out_ug.points().data() else { panic!("expected F64") };
+        for (g, w) in got_u.iter().zip([4.75_f64, -4.25, 11.75, 0.0, 32.5, 15.0]) {
+            assert!((g - w).abs() < TOL64, "ug F64: {g} vs {w}");
+        }
+
+        let img = ImageData::new([2, 1, 1], [1.0, 2.0, 3.0], [1.0; 3])
+            .expect("img")
+            .with_point_data(pd)
+            .expect("pd");
+        let out_img = warp.execute(&img).expect("img warp");
+        assert_eq!(out_img.n_cells(), 1);
+        let DataArray::F64(got_i) = out_img.points().data() else { panic!("expected F64") };
+        for (g, w) in got_i.iter().zip([4.75_f64, -4.25, 11.75, -8.0, 14.5, -12.0]) {
+            assert!((g - w).abs() < TOL64, "img F64: {g} vs {w}");
+        }
+    }
+
+    /// Holds `WarpByScalar::normal` normalization and `scalar_warp_points` to exact `p + s * n`.
+    #[test]
+    fn warp_by_scalar_normalizes_tilted_normal_and_scales_all_three_axes() {
+        let mut pd = Attributes::new();
+        let si = pd.push(Array::new("s", 1, DataArray::F64(Arc::from([6.5]))).expect("s"));
+        pd.set_active(Attribute::Scalars, si).expect("active");
+        let poly = PolyData::new(
+            Points::new(DataArray::F64(Arc::from([1.0, -2.0, 4.0]))).expect("pts"),
+            CellArray::empty(),
+            CellArray::empty(),
+            CellArray::empty(),
+            CellArray::empty(),
+        )
+        .expect("poly")
+        .with_point_data(pd)
+        .expect("pd");
+        // Normal [3, 4, 12] has len = 13 (no component equals 2); s * scale = 13 => disp = [3, 4, 12].
+        let warp = WarpByScalar::new(ScalarSource::Active(Association::Point))
+            .expect("warp")
+            .scale_factor(2.0)
+            .expect("scale")
+            .normal([3.0, 4.0, 12.0])
+            .expect("normal");
+        let out = warp.execute(&poly).expect("exec");
+        let DataArray::F64(got) = out.points().data() else { panic!("expected F64") };
+        for (g, w) in got.iter().zip([4.0_f64, 2.0, 16.0]) {
+            assert!((g - w).abs() < TOL64, "scalar warp: {g} vs {w}");
+        }
+    }
+}
