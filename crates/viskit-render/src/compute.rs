@@ -138,13 +138,13 @@ fn build_compute_resources(
     let d_buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: byte_len,
-        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        usage: wgpu::BufferUsages::STORAGE.union(wgpu::BufferUsages::COPY_SRC),
         mapped_at_creation: false,
     });
     let r_buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: byte_len,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        usage: wgpu::BufferUsages::COPY_DST.union(wgpu::BufferUsages::MAP_READ),
         mapped_at_creation: false,
     });
     let layout = pipeline.get_bind_group_layout(0);

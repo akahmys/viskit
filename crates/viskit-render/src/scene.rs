@@ -782,8 +782,8 @@ fn sort_and_to_vertices(projected: Vec<(Projected, u8)>, depth: &Depth) -> Vec<V
         .iter()
         .enumerate()
         .map(|(idx, tri)| {
-            let centroid_z = (tri[0].0.0[2] + tri[1].0.0[2] + tri[2].0.0[2]) / 3.0;
-            (centroid_z, idx, *tri)
+            let depth_sum = tri[0].0.0[2] + tri[1].0.0[2] + tri[2].0.0[2];
+            (depth_sum, idx, *tri)
         })
         .collect();
     // Back-to-front: larger depth is farther from the camera.
