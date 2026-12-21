@@ -89,30 +89,22 @@ fn parse_symbol(b: u8, expect_unary: bool) -> Result<Token, Error> {
 }
 
 fn tokenize(expr: &str) -> Result<Vec<Token>, Error> {
-    let bytes = expr.as_bytes();
+    let mut rest = expr;
     let mut tokens = Vec::new();
-    let mut i = 0;
     let mut expect_unary = true;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b.is_ascii_whitespace() {
-            i += 1;
-            continue;
-        }
+    while !rest.is_empty() {
+        rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace());
+        let Some(&b) = rest.as_bytes().first() else { break };
         if b.is_ascii_digit() || b == b'.' {
-            let start = i;
-            while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-                i += 1;
-            }
-            let val: f64 = expr[start..i].parse().map_err(|_| Error::NonFiniteBound(f64::NAN))?;
+            let len = rest.bytes().take_while(|c| c.is_ascii_digit() || *c == b'.').count();
+            let (num, tail) = rest.split_at(len);
+            let val: f64 = num.parse().map_err(|_| Error::NonFiniteBound(f64::NAN))?;
             tokens.push(Token::Num(val));
             expect_unary = false;
+            rest = tail;
         } else if b.is_ascii_alphabetic() || b == b'_' {
-            let start = i;
-            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
-                i += 1;
-            }
-            let word = &expr[start..i];
+            let len = rest.bytes().take_while(|c| c.is_ascii_alphanumeric() || *c == b'_').count();
+            let (word, tail) = rest.split_at(len);
             match word {
                 "abs" => tokens.push(Token::Op(Op::Abs)),
                 "sqrt" => tokens.push(Token::Op(Op::Sqrt)),
@@ -123,11 +115,12 @@ fn tokenize(expr: &str) -> Result<Vec<Token>, Error> {
                     expect_unary = false;
                 }
             }
+            rest = tail;
         } else {
             let tok = parse_symbol(b, expect_unary)?;
             expect_unary = !matches!(tok, Token::RParen);
             tokens.push(tok);
-            i += 1;
+            rest = &rest[1..];
         }
     }
     Ok(tokens)
