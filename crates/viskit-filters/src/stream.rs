@@ -131,7 +131,7 @@ fn axis_cell_frac(
     if dim == 1 {
         return ((world - origin).abs() <= 1e-12).then_some((0, 0, 0.0));
     }
-    if spacing == 0.0 || !spacing.is_finite() {
+    if !spacing.is_finite() {
         return None;
     }
     let u = (world - origin) / spacing;
@@ -183,7 +183,12 @@ pub(crate) fn trilinear_sample(
     true
 }
 
-fn sample_vel(image: &ImageData, vecs: &DataArray, pos: [f64; 3], sign: f64) -> Option<[f64; 3]> {
+fn sample_vel(
+    image: &ImageData,
+    vecs: &DataArray,
+    pos: [f64; 3],
+    backward: bool,
+) -> Option<[f64; 3]> {
     let mut v = [0.0_f64; 3];
     if !trilinear_sample(image, vecs, 3, pos, &mut v) {
         return None;
@@ -195,7 +200,7 @@ fn sample_vel(image: &ImageData, vecs: &DataArray, pos: [f64; 3], sign: f64) -> 
     if mag2 <= 1e-24 {
         return None;
     }
-    Some([v[0] * sign, v[1] * sign, v[2] * sign])
+    Some(if backward { [-v[0], -v[1], -v[2]] } else { v })
 }
 
 fn trace_one_dir(
@@ -204,28 +209,28 @@ fn trace_one_dir(
     seed: [f64; 3],
     h: f64,
     max_steps: usize,
-    sign: f64,
+    backward: bool,
 ) -> Vec<[f64; 3]> {
     let mut pts = Vec::new();
     let mut p = seed;
-    if sample_vel(image, vecs, p, sign).is_none() {
+    if sample_vel(image, vecs, p, backward).is_none() {
         return pts;
     }
     pts.push(p);
     for _ in 0..max_steps {
-        let Some(k1) = sample_vel(image, vecs, p, sign) else { break };
+        let Some(k1) = sample_vel(image, vecs, p, backward) else { break };
         let p2 = [p[0] + 0.5 * h * k1[0], p[1] + 0.5 * h * k1[1], p[2] + 0.5 * h * k1[2]];
-        let Some(k2) = sample_vel(image, vecs, p2, sign) else { break };
+        let Some(k2) = sample_vel(image, vecs, p2, backward) else { break };
         let p3 = [p[0] + 0.5 * h * k2[0], p[1] + 0.5 * h * k2[1], p[2] + 0.5 * h * k2[2]];
-        let Some(k3) = sample_vel(image, vecs, p3, sign) else { break };
+        let Some(k3) = sample_vel(image, vecs, p3, backward) else { break };
         let p4 = [p[0] + h * k3[0], p[1] + h * k3[1], p[2] + h * k3[2]];
-        let Some(k4) = sample_vel(image, vecs, p4, sign) else { break };
+        let Some(k4) = sample_vel(image, vecs, p4, backward) else { break };
         let next = [
             p[0] + (h / 6.0) * (k1[0] + 2.0 * k2[0] + 2.0 * k3[0] + k4[0]),
             p[1] + (h / 6.0) * (k1[1] + 2.0 * k2[1] + 2.0 * k3[1] + k4[1]),
             p[2] + (h / 6.0) * (k1[2] + 2.0 * k2[2] + 2.0 * k3[2] + k4[2]),
         ];
-        if sample_vel(image, vecs, next, sign).is_none() {
+        if sample_vel(image, vecs, next, backward).is_none() {
             break;
         }
         pts.push(next);
@@ -242,19 +247,17 @@ fn trace_seed(
 ) -> Vec<[f64; 3]> {
     match tracer.direction {
         IntegrationDirection::Forward => {
-            trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, 1.0)
+            trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, false)
         }
         IntegrationDirection::Backward => {
-            trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, -1.0)
+            trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, true)
         }
         IntegrationDirection::Both => {
             let mut back =
-                trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, -1.0);
-            let fwd = trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, 1.0);
+                trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, true);
+            let fwd = trace_one_dir(image, vecs, seed, tracer.step_size, tracer.max_steps, false);
             back.reverse();
-            if !back.is_empty() && !fwd.is_empty() {
-                back.pop();
-            }
+            back.pop();
             back.extend(fwd);
             back
         }
