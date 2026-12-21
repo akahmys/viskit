@@ -276,3 +276,66 @@ impl Filter<PolyData> for PointDataToCellData {
         .with_field_data(input.field_data().clone()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use viskit_core::{CellArray, Points};
+
+    use super::*;
+
+    const TOL: f64 = 1e-11;
+
+    /// Holds `PointDataToCellData` to exact multi-component averaging on `ImageData` (F64 and
+    /// F32) and `PolyData` (F64) across cells with point IDs >= 2.
+    #[test]
+    fn point_to_cell_averages_multicomponent_f64_and_f32_arrays_on_image_and_poly() {
+        let mut f64_vals = Vec::with_capacity(36);
+        let mut f32_vals = Vec::with_capacity(36);
+        for p in 1..=12_u16 {
+            let (v64, v32) = (f64::from(p), f32::from(p));
+            f64_vals.extend_from_slice(&[v64, 10.0 * v64, 100.0 * v64]);
+            f32_vals.extend_from_slice(&[v32, 10.0 * v32, 100.0 * v32]);
+        }
+        let mut pd = Attributes::new();
+        pd.push(Array::new("v64", 3, DataArray::F64(Arc::from(f64_vals))).expect("v64"));
+        pd.push(Array::new("v32", 3, DataArray::F32(Arc::from(f32_vals))).expect("v32"));
+        let img = ImageData::new([3, 2, 2], [0.0; 3], [1.0; 3])
+            .expect("img")
+            .with_point_data(pd)
+            .expect("pd");
+        let out = PointDataToCellData::new().execute(&img).expect("exec");
+        let DataArray::F64(c64) = out.cell_data().get("v64").expect("c64").data() else {
+            panic!("F64")
+        };
+        let DataArray::F32(c32) = out.cell_data().get("v32").expect("c32").data() else {
+            panic!("F32")
+        };
+        for (i, want) in [6.0_f64, 60.0, 600.0, 7.0, 70.0, 700.0].into_iter().enumerate() {
+            assert!((c64[i] - want).abs() < TOL);
+            assert!((f64::from(c32[i]) - want).abs() < 1e-4);
+        }
+
+        let mut ppd = Attributes::new();
+        let pv = [1.0, 10.0, 100.0, 2.0, 20.0, 200.0, 3.0, 30.0, 300.0, 6.0, 60.0, 600.0];
+        ppd.push(Array::new("v", 3, DataArray::F64(Arc::from(pv))).expect("v"));
+        let poly = PolyData::new(
+            Points::new(DataArray::F64(Arc::from([0.0; 12]))).expect("pts"),
+            CellArray::empty(),
+            CellArray::empty(),
+            CellArray::new(Arc::from([0, 3, 6]), Arc::from([0, 1, 2, 1, 2, 3])).expect("p"),
+            CellArray::empty(),
+        )
+        .expect("poly")
+        .with_point_data(ppd)
+        .expect("pd");
+        let pout = PointDataToCellData::new().execute(&poly).expect("pexec");
+        let DataArray::F64(pc) = pout.cell_data().get("v").expect("pc").data() else {
+            panic!("F64")
+        };
+        for (i, want) in
+            [2.0_f64, 20.0, 200.0, 11.0 / 3.0, 110.0 / 3.0, 1100.0 / 3.0].into_iter().enumerate()
+        {
+            assert!((pc[i] - want).abs() < TOL);
+        }
+    }
+}

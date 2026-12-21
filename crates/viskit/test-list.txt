@@ -1,4 +1,5 @@
 doc viskit crates/viskit/src/../README.md - #1
+lib viskit live::tests::live_error_display_loaders_and_session_updates_work_for_all_types
 test facade facade_reexports_core_and_enabled_layers
 test live live_session_updates_in_place_and_renders
 test live load_vtk_bytes_parses_vtu_and_enforces_memory_limit

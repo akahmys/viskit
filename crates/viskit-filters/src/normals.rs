@@ -168,3 +168,75 @@ impl Filter<PolyData> for PolyDataNormals {
         .with_field_data(input.field_data().clone()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use viskit_core::CellArray;
+
+    use super::*;
+
+    const TOL: f32 = 1e-4;
+
+    /// Holds `PolyDataNormals` to exact Newell polygon normals, vertex averaging, degenerate
+    /// polygon handling, in-place `"Normals"` replacement, and cell-normal offset indexing.
+    #[test]
+    fn polydata_normals_computes_tilted_vertex_and_cell_normals_and_replaces_existing() {
+        // Points: 0..3 form tilted tri 0 (n0 = unit([-7, -1, 11])),
+        // 0, 2, 3 form tilted tri 1 (distinct normal), 4 is unreferenced, 5..7 are collinear.
+        let pts = Points::new(DataArray::F64(Arc::from([
+            1.0, 2.0, 3.0, 4.0, 3.0, 5.0, 2.0, 6.0, 4.0, 0.0, 4.0, 7.0, 9.0, 9.0, 9.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0,
+        ])))
+        .expect("pts");
+        // 2 verts + 3 lines + 4 polys (2 valid tilted tris, 1 degenerate 2-pt poly, 1 collinear).
+        let verts = CellArray::new(Arc::from([0, 1, 2]), Arc::from([4, 5])).expect("v");
+        let lines =
+            CellArray::new(Arc::from([0, 2, 4, 6]), Arc::from([0, 1, 1, 2, 2, 3])).expect("l");
+        let polys = CellArray::new(
+            Arc::from([0, 3, 6, 8, 11, 15]),
+            Arc::from([0, 1, 2, 0, 2, 3, 0, 1, 5, 6, 7, 0, 1, 2, 3]),
+        )
+        .expect("p");
+        let mut pd = Attributes::new();
+        pd.push(Array::new("Other", 1, DataArray::F64(Arc::from([0.0; 8]))).expect("o"));
+        pd.push(Array::new("Normals", 3, DataArray::F32(Arc::from([0.0; 24]))).expect("old n"));
+        let poly = PolyData::new(pts, verts, lines, polys, CellArray::empty())
+            .expect("poly")
+            .with_point_data(pd)
+            .expect("pd");
+
+        let out = PolyDataNormals::new().compute_cell_normals(true).execute(&poly).expect("exec");
+        assert!(out.point_data().get("Other").is_some());
+        let DataArray::F32(pn) = out.point_data().active(Attribute::Normals).expect("pn").data()
+        else {
+            panic!("expected F32")
+        };
+        let DataArray::F32(cn) = out.cell_data().active(Attribute::Normals).expect("cn").data()
+        else {
+            panic!("expected F32")
+        };
+
+        // Tri 0 normal: e1 = (3, 1, 2), e2 = (1, 4, 1) => cross = (-7, -1, 11), len = sqrt(171).
+        let l0 = 171.0_f64.sqrt();
+        let n0 = [-7.0 / l0, -1.0 / l0, 11.0 / l0];
+        // Tri 1 normal: e1 = (1, 4, 1), e2 = (-1, 2, 4) => cross = (14, -5, 6), len = sqrt(257).
+        let l1 = 257.0_f64.sqrt();
+        let n1 = [14.0 / l1, -5.0 / l1, 6.0 / l1];
+
+        // Cell normals: poly_base = 2 + 3 = 5 => tri 0 at 5, tri 1 at 6, deg at 7,8, quad at 9.
+        let qn = [cn[9 * 3], cn[9 * 3 + 1], cn[9 * 3 + 2]];
+        assert!((qn[0] * qn[0] + qn[1] * qn[1] + qn[2] * qn[2] - 1.0).abs() < TOL);
+        let s0 = [
+            n0[0] + n1[0] + f64::from(qn[0]),
+            n0[1] + n1[1] + f64::from(qn[1]),
+            n0[2] + n1[2] + f64::from(qn[2]),
+        ];
+        let ls0 = (s0[0] * s0[0] + s0[1] * s0[1] + s0[2] * s0[2]).sqrt();
+        for c in 0..3 {
+            assert!((cn[5 * 3 + c] - to_f32(n0[c])).abs() < TOL);
+            assert!((cn[6 * 3 + c] - to_f32(n1[c])).abs() < TOL);
+            assert!((cn[7 * 3 + c]).abs() < TOL && (cn[8 * 3 + c]).abs() < TOL);
+            assert!((pn[c] - to_f32(s0[c] / ls0)).abs() < TOL && (pn[4 * 3 + c]).abs() < TOL);
+        }
+    }
+}

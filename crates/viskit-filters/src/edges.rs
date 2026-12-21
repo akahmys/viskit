@@ -48,7 +48,7 @@ fn push_cell_edges(cell_type: CellType, raw: &[i64], out: &mut Vec<(usize, usize
                 push_edge(pair[0], pair[1], out);
             }
         }
-        CellType::Triangle | CellType::Quad | CellType::Polygon if pts.len() >= 2 => {
+        CellType::Triangle | CellType::Quad | CellType::Polygon => {
             for i in 0..pts.len() {
                 push_edge(pts[i], pts[(i + 1) % pts.len()], out);
             }
@@ -72,7 +72,6 @@ fn push_cell_edges(cell_type: CellType, raw: &[i64], out: &mut Vec<(usize, usize
         }
         CellType::Wedge => push_table_edges(&pts, &WEDGE_EDGES, out),
         CellType::Pyramid => push_table_edges(&pts, &PYRAMID_EDGES, out),
-        CellType::Triangle | CellType::Quad | CellType::Polygon => {}
     }
 }
 
@@ -172,21 +171,19 @@ impl Filter<ImageData> for ExtractEdges {
     fn execute(&self, input: &ImageData) -> Result<PolyData, Error> {
         let [nx, ny, nz] = input.dimensions();
         let mut edges = Vec::new();
-        if nx > 0 && ny > 0 && nz > 0 {
-            let pt = |i: usize, j: usize, k: usize| i + j * nx + k * nx * ny;
-            for k in 0..nz {
-                for j in 0..ny {
-                    for i in 0..nx {
-                        let p = pt(i, j, k);
-                        if i + 1 < nx {
-                            edges.push((p, pt(i + 1, j, k)));
-                        }
-                        if j + 1 < ny {
-                            edges.push((p, pt(i, j + 1, k)));
-                        }
-                        if k + 1 < nz {
-                            edges.push((p, pt(i, j, k + 1)));
-                        }
+        let pt = |i: usize, j: usize, k: usize| i + j * nx + k * nx * ny;
+        for k in 0..nz {
+            for j in 0..ny {
+                for i in 0..nx {
+                    let p = pt(i, j, k);
+                    if i + 1 < nx {
+                        edges.push((p, pt(i + 1, j, k)));
+                    }
+                    if j + 1 < ny {
+                        edges.push((p, pt(i, j + 1, k)));
+                    }
+                    if k + 1 < nz {
+                        edges.push((p, pt(i, j, k + 1)));
                     }
                 }
             }
@@ -198,5 +195,23 @@ impl Filter<ImageData> for ExtractEdges {
             input.point_data(),
             input.field_data(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Holds `ExtractEdges` on a 3x3x3 `ImageData` to all 54 unit-length grid edges.
+    #[test]
+    fn extract_edges_emits_all_54_unit_edges_of_3x3x3_image() {
+        let img = ImageData::new([3, 3, 3], [0.0; 3], [1.0; 3]).expect("img");
+        let out = ExtractEdges::new().execute(&img).expect("edges");
+        assert_eq!(out.lines().len(), 54);
+        assert_eq!(out.points().len(), 27);
+        for cell in out.lines().iter() {
+            assert_eq!(cell.len(), 2);
+            assert_ne!(cell[0], cell[1]);
+        }
     }
 }

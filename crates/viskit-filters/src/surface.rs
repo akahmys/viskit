@@ -154,18 +154,8 @@ fn collect_exterior_faces(input: &UnstructuredGrid) -> Vec<FaceEntry> {
             a
         });
     faces.par_sort_unstable_by_key(|f| (f.key, f.cell_id, f.face_id));
-    let mut exterior = Vec::new();
-    let mut i = 0;
-    while i < faces.len() {
-        let mut j = i + 1;
-        while j < faces.len() && faces[j].key == faces[i].key {
-            j += 1;
-        }
-        if j - i == 1 {
-            exterior.push(faces[i]);
-        }
-        i = j;
-    }
+    let mut exterior: Vec<FaceEntry> =
+        faces.chunk_by(|a, b| a.key == b.key).filter(|g| g.len() == 1).map(|g| g[0]).collect();
     exterior.par_sort_unstable_by_key(|f| (f.cell_id, f.face_id));
     exterior
 }
@@ -357,8 +347,7 @@ fn push_x_faces(dims: [usize; 3], out: &mut Vec<(usize, [usize; 4])>) {
 }
 
 fn image_quad_faces_3d(dims: [usize; 3]) -> Vec<(usize, [usize; 4])> {
-    let [nx, ny, nz] = dims;
-    let (cx, cy, cz) = (nx - 1, ny - 1, nz - 1);
+    let [cx, cy, cz] = dims.map(|d| d.saturating_sub(1));
     let mut out = Vec::with_capacity(2 * (cx * cy + cy * cz + cz * cx));
     push_z_faces(dims, &mut out);
     push_y_faces(dims, &mut out);
@@ -460,5 +449,107 @@ impl Filter<ImageData> for ExtractSurface {
         .with_cell_data(cell_data)?
         .with_field_data(input.field_data().clone());
         Ok(poly)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use viskit_core::{Array, Attributes, DataArray, Points};
+
+    use super::*;
+
+    fn image_with_cell_ids(dims: [usize; 3]) -> ImageData {
+        let img = ImageData::new(dims, [0.0; 3], [1.0; 3]).expect("img");
+        let n_cells = img.n_cells();
+        let ids: Vec<f64> = (0..n_cells).map(|c| f64::from(u32::try_from(c).expect("c"))).collect();
+        let mut cd = Attributes::new();
+        cd.push(Array::new("cid", 1, DataArray::F64(Arc::from(ids))).expect("arr"));
+        img.with_cell_data(cd).expect("cd")
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "unit-spaced non-negative test grid coordinates"
+    )]
+    fn floor_index(v: f64) -> usize {
+        (v - 1e-6).max(0.0).floor() as usize
+    }
+
+    fn assert_unit_quads_and_cell_ids(out: &PolyData, dims: [usize; 3], expected_quads: usize) {
+        assert_eq!(out.polys().len(), expected_quads);
+        let DataArray::F64(raw) = out.points().data() else { panic!("expected F64") };
+        let pts = raw.as_chunks::<3>().0;
+        let DataArray::F64(cids) = out.cell_data().get("cid").expect("cid").data() else {
+            panic!("expected F64 cid")
+        };
+        let cx = dims[0].saturating_sub(1).max(1);
+        let cy = dims[1].saturating_sub(1).max(1);
+        for (qi, q) in out.polys().iter().enumerate() {
+            assert_eq!(q.len(), 4);
+            let mut center = [0.0; 3];
+            for e in 0..4 {
+                let a = pts[usize::try_from(q[e]).expect("a")];
+                let b = pts[usize::try_from(q[(e + 1) % 4]).expect("b")];
+                let d2 = (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2);
+                assert!((d2 - 1.0).abs() < 1e-11, "non-unit quad edge: {a:?} -> {b:?}");
+                for ax in 0..3 {
+                    center[ax] += a[ax] * 0.25;
+                }
+            }
+            let (ix, iy, iz) =
+                (floor_index(center[0]), floor_index(center[1]), floor_index(center[2]));
+            let want = f64::from(u32::try_from(ix + iy * cx + iz * cx * cy).expect("want"));
+            assert!(
+                (cids[qi] - want).abs() < 1e-9,
+                "quad {qi} at {center:?}: got {}, want {want}",
+                cids[qi]
+            );
+        }
+    }
+
+    /// Holds `ExtractSurface` to deterministic face ordering on `Wedge` and `Pyramid` and exact
+    /// unit-square exterior quads and cell IDs on 3D, 2D, and degenerate `ImageData`.
+    #[test]
+    fn extract_surface_orders_wedge_pyramid_faces_and_emits_unit_quads_on_4x5x6_image() {
+        // Wedge: 2 tris (face_id 0, 1) followed by 3 quads (face_id 2, 3, 4).
+        let w_pts = Points::new(DataArray::F64(Arc::from([
+            0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0,
+            1.0,
+        ])))
+        .expect("w_pts");
+        let wedge = UnstructuredGrid::new(
+            w_pts,
+            CellArray::new(Arc::from([0, 6]), Arc::from([0, 1, 2, 3, 4, 5])).expect("wc"),
+            Arc::from([CellType::Wedge]),
+        )
+        .expect("wedge");
+        let w_out = ExtractSurface::new().execute(&wedge).expect("w_out");
+        let w_lens: Vec<usize> = w_out.polys().iter().map(<[i64]>::len).collect();
+        assert_eq!(w_lens, vec![3, 3, 4, 4, 4]);
+
+        // Pyramid with apex at point 0 (tri key < quad key): quad (face_id 0) must still sort
+        // before all 4 tris (face_id 1..=4).
+        let p_pts = Points::new(DataArray::F64(Arc::from([
+            0.5, 0.5, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0,
+        ])))
+        .expect("p_pts");
+        let pyr = UnstructuredGrid::new(
+            p_pts,
+            CellArray::new(Arc::from([0, 5]), Arc::from([1, 2, 3, 4, 0])).expect("pc"),
+            Arc::from([CellType::Pyramid]),
+        )
+        .expect("pyr");
+        let p_out = ExtractSurface::new().execute(&pyr).expect("p_out");
+        let p_lens: Vec<usize> = p_out.polys().iter().map(<[i64]>::len).collect();
+        assert_eq!(p_lens, vec![4, 3, 3, 3, 3]);
+
+        // 3D 4x5x6, 2D in all three planes, and degenerate 1D/empty images.
+        for (dims, quads) in [([4, 5, 6], 94), ([4, 5, 1], 12), ([4, 1, 5], 12), ([1, 4, 5], 12)] {
+            let out = ExtractSurface::new().execute(&image_with_cell_ids(dims)).expect("img");
+            assert_unit_quads_and_cell_ids(&out, dims, quads);
+        }
+        assert_eq!(image_surface_quads([4, 1, 1]).len(), 0);
+        assert_eq!(image_surface_quads([0, 4, 5]).len(), 0);
     }
 }

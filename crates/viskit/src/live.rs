@@ -211,3 +211,105 @@ impl LiveSession {
         Ok(scene)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use viskit_core::{CellArray, CellType, DataArray, Points};
+    use viskit_io::{WriteOptions, write_vti, write_vtp};
+
+    use super::*;
+
+    fn sample_poly(x0: f64) -> PolyData {
+        let pts = Points::new(DataArray::F64(Arc::from([
+            x0,
+            0.0,
+            0.0,
+            x0 + 1.0,
+            0.0,
+            0.0,
+            x0,
+            1.0,
+            0.0,
+            x0,
+            0.0,
+            1.0,
+        ])))
+        .expect("pts");
+        PolyData::new(
+            pts,
+            CellArray::empty(),
+            CellArray::empty(),
+            CellArray::new(Arc::from([0, 3]), Arc::from([0, 1, 2])).expect("p"),
+            CellArray::empty(),
+        )
+        .expect("poly")
+    }
+
+    fn sample_ug(x0: f64) -> UnstructuredGrid {
+        let pts = Points::new(DataArray::F64(Arc::from([
+            x0,
+            0.0,
+            0.0,
+            x0 + 1.0,
+            0.0,
+            0.0,
+            x0,
+            1.0,
+            0.0,
+            x0,
+            0.0,
+            1.0,
+        ])))
+        .expect("pts");
+        UnstructuredGrid::new(
+            pts,
+            CellArray::new(Arc::from([0, 4]), Arc::from([0, 1, 2, 3])).expect("c"),
+            Arc::from([CellType::Tetra]),
+        )
+        .expect("ug")
+    }
+
+    /// Holds `LiveError::fmt`, `load_vtk_bytes` (`vtp`, `vti`, `vtk`), and `LiveSession`
+    /// update methods to their documented behaviour.
+    #[test]
+    fn live_error_display_loaders_and_session_updates_work_for_all_types() {
+        assert!(!LiveError::UnsupportedExtension.to_string().is_empty());
+        let (poly, img, ug) = (
+            sample_poly(0.0),
+            ImageData::new([2, 2, 2], [0.0; 3], [1.0; 3]).expect("i"),
+            sample_ug(0.0),
+        );
+
+        let mut vtp = Vec::new();
+        write_vtp(&poly, &WriteOptions::default(), &mut vtp).expect("write vtp");
+        assert!(matches!(load_vtk_bytes("vtp", &vtp, 1 << 20), Ok(DataObject::Poly(_))));
+        let mut vti = Vec::new();
+        write_vti(&img, &WriteOptions::default(), &mut vti).expect("write vti");
+        assert!(matches!(load_vtk_bytes(".VTI", &vti, 1 << 20), Ok(DataObject::Image(_))));
+        let legacy = b"# vtk DataFile Version 3.0\nt\nASCII\nDATASET POLYDATA\nPOINTS 3 float\n0 0 0 1 0 0 0 1 0\nPOLYGONS 1 4\n3 0 1 2\n";
+        assert!(matches!(load_vtk_bytes("vtk", legacy, 1 << 20), Ok(DataObject::Poly(_))));
+
+        let cam = Camera::parallel([0.0; 3], [0.0, 0.0, 5.0], [0.0, 1.0, 0.0], 2.0).expect("cam");
+        let mut s_ug = LiveSession::from_unstructured(ug.clone()).expect("s_ug");
+        assert!(matches!(s_ug.update_image(img.clone()), Err(LiveError::UnsupportedExtension)));
+        assert!(matches!(s_ug.update_poly(poly.clone()), Err(LiveError::UnsupportedExtension)));
+        let b_ug = s_ug.build_scene(cam.clone(), [0; 3], None, [200; 3]).expect("b1");
+        s_ug.update_unstructured(sample_ug(2.0)).expect("upd ug");
+        assert_ne!(s_ug.build_scene(cam.clone(), [0; 3], None, [200; 3]).expect("b2"), b_ug);
+
+        let mut s_img = LiveSession::from_image(img).expect("s_img");
+        assert!(matches!(s_img.update_unstructured(ug), Err(LiveError::UnsupportedExtension)));
+        let b_img = s_img.build_scene(cam.clone(), [0; 3], None, [200; 3]).expect("bi1");
+        s_img
+            .update_image(ImageData::new([2, 2, 2], [5.0; 3], [1.0; 3]).expect("i2"))
+            .expect("u_i");
+        assert_ne!(s_img.build_scene(cam.clone(), [0; 3], None, [200; 3]).expect("bi2"), b_img);
+
+        let mut s_poly = LiveSession::from_poly(poly).expect("s_poly");
+        let b_poly = s_poly.build_scene(cam.clone(), [0; 3], None, [200; 3]).expect("bp1");
+        s_poly.update_poly(sample_poly(5.0)).expect("u_p");
+        assert_ne!(s_poly.build_scene(cam, [0; 3], None, [200; 3]).expect("bp2"), b_poly);
+    }
+}
