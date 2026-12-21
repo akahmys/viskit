@@ -303,7 +303,7 @@ fn split(bytes: &[u8]) -> Result<(Vec<u8>, Option<&[u8]>), Error> {
     let tag_end = from_open
         .iter()
         .position(|&b| b == b'>')
-        .ok_or(Error::Xml("the AppendedData element does not close its start".into()))?;
+        .ok_or_else(|| Error::Xml("the AppendedData element does not close its start".into()))?;
     let (tag, after_tag) =
         from_open.split_at_checked(tag_end + 1).ok_or(Error::Missing("AppendedData"))?;
     let spaces = after_tag.iter().take_while(|b| b.is_ascii_whitespace()).count();

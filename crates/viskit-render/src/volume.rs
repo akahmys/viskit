@@ -155,7 +155,7 @@ impl Actor {
         }
         let vol = match dataset {
             DataObject::Image(img) => pack_image_volume(img, tf, step_size)?,
-            DataObject::Sparse(sparse) => pack_sparse_volume(sparse, tf, step_size)?,
+            DataObject::Sparse(sparse) => pack_sparse_volume(sparse, tf, step_size),
             DataObject::Poly(_) => return Err(Error::NotSliced("PolyData")),
             DataObject::Unstructured(_) => return Err(Error::NotSliced("UnstructuredGrid")),
             DataObject::Multi(_) => return Err(Error::NotSliced("MultiBlock")),
@@ -206,11 +206,7 @@ fn pack_image_volume(
     })
 }
 
-fn pack_sparse_volume(
-    sparse: &SparseVolume,
-    tf: &TransferFunction,
-    step_size: f64,
-) -> Result<Volume, Error> {
+fn pack_sparse_volume(sparse: &SparseVolume, tf: &TransferFunction, step_size: f64) -> Volume {
     let mut lo = [i32::MAX; 3];
     let mut hi = [i32::MIN; 3];
     for &o in sparse.leaves() {
@@ -220,7 +216,7 @@ fn pack_sparse_volume(
         }
     }
     if lo[0] >= hi[0] {
-        return Ok(Volume {
+        return Volume {
             dims: [1, 1, 1],
             origin: [0.0; 3],
             spacing: [1.0; 3],
@@ -228,7 +224,7 @@ fn pack_sparse_volume(
             step_size,
             scalars: vec![sparse.background()],
             lut: tf.bake_lut(),
-        });
+        };
     }
     let dims_usize: [usize; 3] =
         std::array::from_fn(|a| usize::try_from(hi[a] - lo[a]).unwrap_or(1));
@@ -248,7 +244,7 @@ fn pack_sparse_volume(
             }
         }
     }
-    Ok(Volume {
+    Volume {
         dims: dims_usize.map(|d| u32::try_from(d).unwrap_or(1)),
         origin: lo.map(f64::from),
         spacing: [1.0; 3],
@@ -256,7 +252,7 @@ fn pack_sparse_volume(
         step_size,
         scalars,
         lut: tf.bake_lut(),
-    })
+    }
 }
 
 #[cfg(test)]

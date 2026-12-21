@@ -174,7 +174,8 @@ fn read_f32_buffer(
     });
     let gpu = |e: &dyn std::fmt::Display| Error::Gpu(e.to_string());
     device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| gpu(&e))?;
-    match mapped.lock().map_err(|e| gpu(&e))?.take() {
+    let state = mapped.lock().map_err(|e| gpu(&e))?.take();
+    match state {
         Some(Ok(())) => {}
         Some(Err(e)) => return Err(gpu(&e)),
         None => return Err(Error::Gpu("compute buffer was not read back".into())),

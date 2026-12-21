@@ -22,11 +22,11 @@ fn root() -> PathBuf {
 fn read_back_by_vtk(
     name: &str,
     write: impl FnOnce(std::fs::File) -> Result<(), Error>,
-    expected: Vec<String>,
+    expected: &[String],
 ) {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     write(std::fs::File::create(&path).expect("create")).expect("write");
-    compare(&path, &expected);
+    compare(&path, expected);
 }
 
 /// Has VTK read `path`, and compares what it read with `expected`.
@@ -51,15 +51,15 @@ fn tree_by(tree: &MultiBlock, name: &str, options: &WriteOptions) {
 }
 
 fn grid_by(grid: &UnstructuredGrid, name: &str, options: &WriteOptions) {
-    read_back_by_vtk(name, |file| write_vtu(grid, options, file), grid_lines(grid));
+    read_back_by_vtk(name, |file| write_vtu(grid, options, file), &grid_lines(grid));
 }
 
 fn poly_by(data: &PolyData, name: &str, options: &WriteOptions) {
-    read_back_by_vtk(name, |file| write_vtp(data, options, file), poly_lines(data));
+    read_back_by_vtk(name, |file| write_vtp(data, options, file), &poly_lines(data));
 }
 
 fn image_by(image: &ImageData, name: &str, options: &WriteOptions) {
-    read_back_by_vtk(name, |file| write_vti(image, options, file), image_lines(image));
+    read_back_by_vtk(name, |file| write_vti(image, options, file), &image_lines(image));
 }
 
 fn grid(grid: &UnstructuredGrid, name: &str) {

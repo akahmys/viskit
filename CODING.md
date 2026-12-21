@@ -33,6 +33,7 @@ The crates, modules and directories the rules name are listed once, in
 | **19** | An exception is `#[expect(lint, reason = "…")]`, never `#[allow]`, so it fails once nothing needs it. It covers only the lints of Rules 1, 2, 4 (`unsafe_code`, in the files Rule 4 names), 7, 10 (`too_many_arguments`), 17 and 18. No `rustflags` in the repository's cargo configuration (`.cargo/`) | clippy `allow_attributes`, `allow_attributes_without_reason`; `scripts/audit/source.py` for the lint list, directly or under `cfg_attr`, in every target and a `src/` file's test module (brodo ADR-0021); `scripts/audit/workspace.py` for `rustflags`, and the audit runs with `RUSTFLAGS` empty |
 | **20** | Every dependency is declared once in `[workspace.dependencies]` and inherited with `workspace = true`. A new external dependency is approved by the human before it is added | `scripts/audit/workspace.py`; the approval, **nothing** |
 | **21** | Input or an option the project does not support is a typed error that names it, never a silent default | nothing |
+| **22** | No work is done for nothing: no value is built, cloned or allocated for the path that does not use it, no `Result` or `Option` is returned that cannot fail, no owned argument is only read, no lock guard is held past the value taken from it, and no `self` is taken that is never read (ADR-0050) | clippy `or_fun_call`, `unnecessary_wraps`, `needless_pass_by_value`, `significant_drop_in_scrutinee`, `unused_self` |
 
 ## 2. Where files go
 

@@ -79,3 +79,4 @@ A record is `Proposed` until the human accepts it.
 | [0047](0047-stage-12-advanced-rendering.md) | Stage 12 advanced `viskit-render` drawing (overlays, oblique slices, lighting/materials/transforms, DVR, textures and picking) |
 | [0048](0048-stage-13-viskit-unique-capabilities-and-python-parity.md) | Stage 13 viskit-unique capabilities and Python parity |
 | [0049](0049-the-gate-checks-each-release-s-tag.md) | The gate checks each release's tag |
+| [0050](0050-no-work-is-done-for-nothing.md) | No work is done for nothing |

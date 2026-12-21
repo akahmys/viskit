@@ -15,17 +15,18 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-09, the first two units of the refactoring the owner approved
-  that day, of the code, the rules, the tools and the documents. The gate checks each
-  released version's tag (TESTING.md V4, ADR-0049); and it reads the working tree with the
-  personal rules through `.betterleaks.toml`'s allow-list (ADR-0014, amended), where it
-  read 28.45 GB of `target/` and `out/` in 75.7 s. Before them, the owner published the
-  seven crates' 1.8.0 to crates.io from the tag `v1.8.0`, in the layer order (TESTING.md
-  V4).
-- **Next**: the refactoring's third unit, the lints that the measurement on 2026-12-09
-  found real waste with, added to the workspace's (ADR to be proposed); then benchmarks,
-  the Python bindings in the gate, the rules enforced by nothing, the rules' text, the
-  scripts, the code and the documents, each unit's decision put to the owner.
+- **Done, last**: on 2026-12-09, the first three units of the refactoring the owner
+  approved that day, of the code, the rules, the tools and the documents. The gate checks
+  each released version's tag (TESTING.md V4, ADR-0049); it reads the working tree with the
+  personal rules through `.betterleaks.toml`'s allow-list (ADR-0014, amended), which took
+  its scan step from 140 s to 1.6 s; and CODING.md Rule 22 denies five clippy lints of work
+  done for nothing (ADR-0050), their 18 hits fixed. Before them, the owner published the
+  seven crates' 1.8.0 to crates.io from the tag `v1.8.0` (TESTING.md V4).
+- **Next**: the refactoring's fourth unit, benchmarks: brodo's harness copied and a
+  benchmark for `viskit-filters`, `viskit-io` and `viskit-render`, with dated baselines
+  (TESTING.md T5, T10; ADR to be proposed); then the Python bindings in the gate, the rules
+  enforced by nothing, the rules' text, the scripts, the code and the documents, each
+  unit's decision put to the owner.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

@@ -63,13 +63,7 @@ impl AxesOverlay {
         Self
     }
 
-    pub(crate) fn append_vertices(
-        &self,
-        camera: &Camera,
-        width: u32,
-        height: u32,
-        out: &mut Vec<Vertex>,
-    ) {
+    pub(crate) fn append_vertices(camera: &Camera, width: u32, height: u32, out: &mut Vec<Vertex>) {
         let w = f64::from(width);
         let h = f64::from(height);
         let right = camera.right();

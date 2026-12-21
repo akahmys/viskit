@@ -107,7 +107,7 @@ where
     F: Filter<In, Output = Out>,
 {
     fn run(&self, node: NodeId, input: &DataObject) -> Result<DataObject, Error> {
-        let typed = In::from_object(input).ok_or(Error::TypeMismatch {
+        let typed = In::from_object(input).ok_or_else(|| Error::TypeMismatch {
             node,
             expected: In::KIND,
             found: object_kind(input),
@@ -410,7 +410,7 @@ impl Pipeline {
         let _ = self.update_all(&[node.id], request)?;
         let entry = self.nodes.get(node.id.0).ok_or(Error::MissingNode(node.id))?;
         let cached = entry.cache.as_ref().ok_or(Error::MissingNode(node.id))?;
-        T::from_object(&cached.output).ok_or(Error::TypeMismatch {
+        T::from_object(&cached.output).ok_or_else(|| Error::TypeMismatch {
             node: node.id,
             expected: T::KIND,
             found: object_kind(&cached.output),

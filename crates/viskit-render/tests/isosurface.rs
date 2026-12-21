@@ -112,7 +112,7 @@ impl<'a> Lookup<'a> {
         if let Some(&n) = self.leaves.get(&k) {
             return Entry::Leaf(n);
         }
-        Entry::Constant(self.tile(k, 8).unwrap_or(f64::from(self.volume.background())))
+        Entry::Constant(self.tile(k, 8).unwrap_or_else(|| f64::from(self.volume.background())))
     }
 
     /// Voxel `v`'s value, in block entry `e`.

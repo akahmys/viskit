@@ -346,7 +346,9 @@ mod browser {
             drop(state);
             schedule_draw(app);
         })?;
-        add_listener(win_target, "keydown", app, handle_key_event)
+        add_listener(win_target, "keydown", app, |app, event: KeyboardEvent| {
+            handle_key_event(app, &event);
+        })
     }
 
     fn attach_pointer_listeners(
@@ -408,7 +410,7 @@ mod browser {
         })
     }
 
-    fn handle_key_event(app: &Rc<RefCell<WebApp>>, event: KeyboardEvent) {
+    fn handle_key_event(app: &Rc<RefCell<WebApp>>, event: &KeyboardEvent) {
         let mut state = app.borrow_mut();
         let changed = match event.key().as_str() {
             "x" | "X" => {
