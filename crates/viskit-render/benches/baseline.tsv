@@ -1,0 +1,4 @@
+name	fastest_ns	date	model
+render_poly_512_x2	3694167	2026-12-21	Apple M5
+render_slice_512_x2	3536917	2026-12-21	Apple M5
+render_sparse_iso_512_x2	4401958	2026-12-21	Apple M5

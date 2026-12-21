@@ -20,5 +20,9 @@ viskit-core.workspace = true
 [dev-dependencies]
 viskit-io.workspace = true
 
+[[bench]]
+name = "viskit-filters"
+harness = false
+
 [lints]
 workspace = true

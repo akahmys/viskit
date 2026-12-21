@@ -1,0 +1,7 @@
+name	fastest_ns	date	model
+clip_ug_24	10254042	2026-12-21	Apple M5
+contour_image_64_x2	5047291	2026-12-21	Apple M5
+extract_surface_ug_24_x2	4617750	2026-12-21	Apple M5
+normals_poly_x20	4114042	2026-12-21	Apple M5
+slice_image_64	3391708	2026-12-21	Apple M5
+threshold_image_64_x3	4548958	2026-12-21	Apple M5

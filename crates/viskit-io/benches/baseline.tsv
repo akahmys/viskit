@@ -1,0 +1,13 @@
+name	fastest_ns	date	model
+vti_read_lz4_x6	4295833	2026-12-21	Apple M5
+vti_read_raw_x16	3632833	2026-12-21	Apple M5
+vti_read_zlib_x2	3838834	2026-12-21	Apple M5
+vti_write_lz4_x2	3981084	2026-12-21	Apple M5
+vti_write_raw_x12	4403708	2026-12-21	Apple M5
+vti_write_zlib	12240750	2026-12-21	Apple M5
+vtp_read_raw_x24	3374041	2026-12-21	Apple M5
+vtp_write_raw_x24	3827833	2026-12-21	Apple M5
+vtu_read_lz4_x4	4179292	2026-12-21	Apple M5
+vtu_read_raw_x8	3362875	2026-12-21	Apple M5
+vtu_write_lz4_x2	5802708	2026-12-21	Apple M5
+vtu_write_raw_x10	4123583	2026-12-21	Apple M5

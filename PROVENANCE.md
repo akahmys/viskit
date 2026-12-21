@@ -28,6 +28,10 @@ The governance and phase documents, the tool configuration and every script unde
 `scripts/audit/` and `scripts/hooks/` were copied from brodo's working tree at commit
 `0d15bca20ba8e050fa7cebe5e6de47feff577e4c` and changed for viskit (ADR-0001, AGENTS.md S2).
 
+`crates/viskit-core/benches/harness/mod.rs` was copied from brodo's
+`crates/brodo/benches/harness/mod.rs` at commit `7e1a392b78433ba0b9e7571acdeb047672652ccb`
+and adapted for viskit (ADR-0051, AGENTS.md S2).
+
 ## brodo's golden files
 
 `crates/viskit-brodo/tests/data/frozen_v2_f32.bin` and `frozen_v2_f64x3.bin` were copied

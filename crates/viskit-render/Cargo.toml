@@ -25,6 +25,8 @@ miniz_oxide.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # brodo's golden grid, converted and drawn (ADR-0026); brodo builds for 64-bit targets alone.
 brodo.workspace = true
+# Shared benchmark harness configures rayon's pool size (ADR-0051).
+rayon.workspace = true
 viskit-brodo.workspace = true
 # Windowed example alone (ADR-0027).
 winit.workspace = true
@@ -42,6 +44,10 @@ test = true
 [[example]]
 name = "web"
 test = true
+
+[[bench]]
+name = "viskit-render"
+harness = false
 
 [lints]
 workspace = true

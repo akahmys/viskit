@@ -22,6 +22,12 @@ viskit-core.workspace = true
 
 [dev-dependencies]
 peak_alloc.workspace = true
+# Shared benchmark harness configures rayon's pool size (ADR-0051).
+rayon.workspace = true
+
+[[bench]]
+name = "viskit-io"
+harness = false
 
 [lints]
 workspace = true

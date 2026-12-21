@@ -15,16 +15,15 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-09, the first three units of the refactoring the owner
-  approved that day, of the code, the rules, the tools and the documents. The gate checks
-  each released version's tag (TESTING.md V4, ADR-0049); it reads the working tree with the
-  personal rules through `.betterleaks.toml`'s allow-list (ADR-0014, amended), which took
-  its scan step from 140 s to 1.6 s; and CODING.md Rule 22 denies five clippy lints of work
-  done for nothing (ADR-0050), their 18 hits fixed. Before them, the owner published the
-  seven crates' 1.8.0 to crates.io from the tag `v1.8.0` (TESTING.md V4).
-- **Next**: the refactoring's fourth unit, benchmarks: brodo's harness copied and a
-  benchmark for `viskit-filters`, `viskit-io` and `viskit-render`, with dated baselines
-  (TESTING.md T5, T10; ADR to be proposed); then the Python bindings in the gate, the rules
+- **Done, last**: on 2026-12-22, the refactoring's fourth unit, benchmarks (ADR-0051):
+  brodo's harness copied into `crates/viskit-core/benches/harness/mod.rs` and benchmarks
+  with dated `Apple M5` baselines added for `viskit-io` (12 items), `viskit-filters` (6
+  items) and `viskit-render` (3 items) (TESTING.md T5, T10). Before it, every missed mutant
+  from stages 10–13 was eliminated (mutants run `50876218162` reported 0 missed across all
+  5,698 mutants, and the one remaining infinite-loop timeout in `calculator::tokenize` was
+  removed in `f7cb796`), after the first three refactoring units (V4 tag check, ADR-0049;
+  working-tree secret scan, ADR-0014 amended; Rule 22 clippy lints, ADR-0050).
+- **Next**: the refactoring's fifth unit, the Python bindings in the gate; then the rules
   enforced by nothing, the rules' text, the scripts, the code and the documents, each
   unit's decision put to the owner.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose

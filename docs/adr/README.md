@@ -80,3 +80,4 @@ A record is `Proposed` until the human accepts it.
 | [0048](0048-stage-13-viskit-unique-capabilities-and-python-parity.md) | Stage 13 viskit-unique capabilities and Python parity |
 | [0049](0049-the-gate-checks-each-release-s-tag.md) | The gate checks each release's tag |
 | [0050](0050-no-work-is-done-for-nothing.md) | No work is done for nothing |
+| [0051](0051-benchmarks-use-brodo-s-harness-for-io-filters-and-render.md) | Benchmarks use brodo's harness for `viskit-io`, `viskit-filters` and `viskit-render` |
