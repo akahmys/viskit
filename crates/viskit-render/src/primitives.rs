@@ -177,3 +177,158 @@ pub(crate) fn project_point_marker(
     out.extend(clip_triangle([v0, v1, v2]));
     out.extend(clip_triangle([v0, v2, v3]));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TOL: f64 = 1e-11;
+
+    fn persp_near2() -> (Camera, f64, f64) {
+        let fov_y = 50.0_f64.to_radians();
+        let tan_half = (0.5 * fov_y).tan();
+        // focal_distance = 2e6 => near_clip = 2.0 (non-zero, non-unit).
+        let cam = Camera::perspective([0.0, 0.0, 0.0], [0.0, 0.0, 2e6], [0.0, 1.0, 0.0], fov_y)
+            .expect("persp");
+        (cam, tan_half, 2.0)
+    }
+
+    fn assert_proj_close(got: Projected, want: Projected) {
+        for c in 0..3 {
+            assert!((got.0[c] - want.0[c]).abs() < TOL, "pos[{c}]: {} vs {}", got.0[c], want.0[c]);
+            assert!((got.1[c] - want.1[c]).abs() < TOL, "col[{c}]: {} vs {}", got.1[c], want.1[c]);
+        }
+    }
+
+    fn assert_verts_close(mut got: Vec<Projected>, mut want: Vec<Projected>) {
+        assert_eq!(got.len(), want.len());
+        let key = |a: &Projected, b: &Projected| {
+            a.0[0]
+                .total_cmp(&b.0[0])
+                .then_with(|| a.0[1].total_cmp(&b.0[1]))
+                .then_with(|| a.0[2].total_cmp(&b.0[2]))
+        };
+        got.sort_by(key);
+        want.sort_by(key);
+        for (g, w) in got.into_iter().zip(want) {
+            assert_proj_close(g, w);
+        }
+    }
+
+    /// Holds `project_line_segment` to `Actor::lines`'s contract: diagonal expansion uses
+    /// pixel-scaled `(dx, dy)` and emits all four offset corners around `(a, b)`.
+    #[test]
+    fn line_segment_expands_diagonal_quad_in_non_square_viewport() {
+        let cam =
+            Camera::parallel([0.0, 0.0, 0.0], [0.0, 0.0, 10.0], [0.0, 1.0, 0.0], 2.0).expect("cam");
+        let dims = [160.0, 100.0];
+        let seg = [[-0.6, -0.4, 0.0], [0.8, 0.5, 0.0]];
+        let cs = [[40, 120, 200], [220, 60, 80]];
+        let width_px = 6.0;
+        let mut out = Vec::new();
+        project_line_segment(&cam, seg, cs, width_px, dims, &mut out);
+        assert_eq!(out.len(), 6);
+
+        let a_ndc = cam.project_parallel(seg[0], dims[0] / dims[1], 2.0);
+        let b_ndc = cam.project_parallel(seg[1], dims[0] / dims[1], 2.0);
+        let dx = (b_ndc[0] - a_ndc[0]) * dims[0];
+        let dy = (b_ndc[1] - a_ndc[1]) * dims[1];
+        let len = dx.hypot(dy);
+        let ox = (-dy / len) * width_px / dims[0];
+        let oy = (dx / len) * width_px / dims[1];
+        let ca = cs[0].map(f64::from);
+        let cb = cs[1].map(f64::from);
+        let v0 = ([a_ndc[0] + ox, a_ndc[1] + oy, a_ndc[2]], ca);
+        let v1 = ([a_ndc[0] - ox, a_ndc[1] - oy, a_ndc[2]], ca);
+        let v2 = ([b_ndc[0] + ox, b_ndc[1] + oy, b_ndc[2]], cb);
+        let v3 = ([b_ndc[0] - ox, b_ndc[1] - oy, b_ndc[2]], cb);
+        let want = vec![v0, v1, v2, v1, v3, v2];
+        assert_verts_close(out, want);
+    }
+
+    /// Holds `clip_and_project_segment` and `lerp_near` to `Actor::lines`'s perspective near
+    /// clipping contract (both behind, straddling either way, and both in front).
+    #[test]
+    fn perspective_segment_clips_against_near_plane_and_interpolates_position_and_colour() {
+        let (cam, tan_half, near) = persp_near2();
+        let aspect = 1.6;
+        let c0 = [40.0, 120.0, 200.0];
+        let c1 = [220.0, 60.0, 80.0];
+
+        // Both behind near_clip (z_view = -1.0 and 1.0 < 2.0) -> None.
+        assert!(
+            clip_and_project_segment(
+                &cam,
+                [[0.2, 0.3, 2e6 + 1.0], [0.4, 0.5, 2e6 - 1.0]],
+                [c0, c1],
+                aspect
+            )
+            .is_none()
+        );
+
+        // Both in front (z_view = 5.0 and 8.0) -> exact perspective NDC.
+        let p_in0 = [0.6, -0.4, 2e6 - 5.0];
+        let p_in1 = [-0.5, 0.7, 2e6 - 8.0];
+        let (pa, pb) = clip_and_project_segment(&cam, [p_in0, p_in1], [c0, c1], aspect)
+            .expect("both in front");
+        let hy0 = 5.0 * tan_half;
+        let hy1 = 8.0 * tan_half;
+        assert_proj_close(pa, ([0.6 / (hy0 * aspect), -0.4 / hy0, 5.0], c0));
+        assert_proj_close(pb, ([-0.5 / (hy1 * aspect), 0.7 / hy1, 8.0], c1));
+
+        // Straddling: a behind (z_view = -1.0), b in front (z_view = 11.0) => t = 3/12 = 0.25.
+        let p_out = [0.4, -0.8, 2e6 + 1.0];
+        let p_in = [1.2, 0.4, 2e6 - 11.0];
+        let t = (near - (-1.0)) / (11.0 - (-1.0));
+        let cx = 0.4 + t * (1.2 - 0.4);
+        let cy = -0.8 + t * (0.4 - (-0.8));
+        let c_mid = [0, 1, 2].map(|i| c0[i] + t * (c1[i] - c0[i]));
+        let hy_near = near * tan_half;
+        let want_clipped = ([cx / (hy_near * aspect), cy / hy_near, near], c_mid);
+
+        let (ca, _) =
+            clip_and_project_segment(&cam, [p_out, p_in], [c0, c1], aspect).expect("a clipped");
+        assert_proj_close(ca, want_clipped);
+
+        // Reversed: b behind, a in front => clips b identically.
+        let (_, cb) =
+            clip_and_project_segment(&cam, [p_in, p_out], [c1, c0], aspect).expect("b clipped");
+        assert_proj_close(cb, want_clipped);
+    }
+
+    /// Holds `project_point_marker` to `Actor::points`'s near-clipping and pixel-size quad
+    /// expansion contract on a non-square perspective viewport.
+    #[test]
+    fn point_marker_clips_at_near_plane_and_expands_square_in_perspective() {
+        let (cam, tan_half, near) = persp_near2();
+        let dims = [160.0, 100.0];
+        let aspect = dims[0] / dims[1];
+        let col = [20, 180, 90];
+
+        // Strictly behind near_clip -> empty.
+        let mut behind = Vec::new();
+        project_point_marker(&cam, [0.0, 0.0, 2e6 - (near - 0.1)], col, 10.0, dims, &mut behind);
+        assert!(behind.is_empty());
+
+        // Exactly on near_clip -> kept (kills < -> <=).
+        let mut on_near = Vec::new();
+        project_point_marker(&cam, [0.0, 0.0, 2e6 - near], col, 10.0, dims, &mut on_near);
+        assert_eq!(on_near.len(), 6);
+
+        // Off-centre point in front at z_view = 5.0 -> exact quad corners.
+        let mut out = Vec::new();
+        let size_px = 12.0;
+        project_point_marker(&cam, [0.4, -0.3, 2e6 - 5.0], col, size_px, dims, &mut out);
+        assert_eq!(out.len(), 6);
+        let hy_view = 5.0 * tan_half;
+        let ndc = [0.4 / (hy_view * aspect), -0.3 / hy_view, 5.0];
+        let hx = size_px / dims[0];
+        let hy = size_px / dims[1];
+        let cf = col.map(f64::from);
+        let v0 = ([ndc[0] - hx, ndc[1] - hy, ndc[2]], cf);
+        let v1 = ([ndc[0] + hx, ndc[1] - hy, ndc[2]], cf);
+        let v2 = ([ndc[0] + hx, ndc[1] + hy, ndc[2]], cf);
+        let v3 = ([ndc[0] - hx, ndc[1] + hy, ndc[2]], cf);
+        assert_verts_close(out, vec![v0, v1, v2, v0, v2, v3]);
+    }
+}
