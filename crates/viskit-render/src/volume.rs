@@ -258,3 +258,71 @@ fn pack_sparse_volume(
         lut: tf.bake_lut(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Camera;
+
+    /// Holds `TransferFunction::bake_lut` to its contract of 256 normalized `[r, g, b, a]`
+    /// entries sampled linearly over `colour_map.range()`.
+    #[test]
+    fn bake_lut_samples_colour_and_opacity_linearly_over_non_unit_range() {
+        let map = ColourMap::new(
+            vec![(0.0, [20, 60, 220]), (1.0, [220, 160, 20])],
+            [10.0, 90.0],
+            [0, 0, 0],
+        )
+        .expect("map");
+        let tf = TransferFunction::new(map, vec![(10.0, 0.1), (90.0, 0.9)]).expect("tf");
+        let lut = tf.bake_lut();
+        assert_eq!(lut.len(), 256 * 4);
+        // Entry 0 -> v = 10.0, rgb = [20, 60, 220], a = 0.1.
+        assert!((f64::from(lut[0]) - 20.0 / 255.0).abs() < 1e-6);
+        assert!((f64::from(lut[1]) - 60.0 / 255.0).abs() < 1e-6);
+        assert!((f64::from(lut[2]) - 220.0 / 255.0).abs() < 1e-6);
+        assert!((f64::from(lut[3]) - 0.1).abs() < 1e-6);
+        // Entry 153 -> t = 153/255 = 0.6, v = 58.0, rgb = [140, 120, 100], a = 0.58.
+        let base = 153 * 4;
+        assert!((f64::from(lut[base]) - 140.0 / 255.0).abs() < 1e-5);
+        assert!((f64::from(lut[base + 1]) - 120.0 / 255.0).abs() < 1e-5);
+        assert!((f64::from(lut[base + 2]) - 100.0 / 255.0).abs() < 1e-5);
+        assert!((f64::from(lut[base + 3]) - 0.58).abs() < 1e-5);
+    }
+
+    /// Holds `Volume::corners` and `Volume::params` to the volume's exact world bounding box
+    /// and range span `[range[0], range[1] - range[0]]` used by the DVR shader.
+    #[test]
+    fn volume_corners_and_params_encode_exact_box_and_range_span() {
+        let vol = Volume {
+            dims: [4, 5, 6],
+            origin: [2.0, -3.0, 5.0],
+            spacing: [0.5, 2.0, 3.0],
+            range: [10.0, 90.0],
+            step_size: 0.25,
+            scalars: vec![0.0; 120],
+            lut: vec![0.0; 1024],
+        };
+        let corners = vol.corners();
+        let expected = [
+            [2.0, -3.0, 5.0],
+            [3.5, -3.0, 5.0],
+            [2.0, 5.0, 5.0],
+            [3.5, 5.0, 5.0],
+            [2.0, -3.0, 20.0],
+            [3.5, -3.0, 20.0],
+            [2.0, 5.0, 20.0],
+            [3.5, 5.0, 20.0],
+        ];
+        assert_eq!(corners.map(|c| c.map(f64::to_bits)), expected.map(|c| c.map(f64::to_bits)));
+
+        let cam =
+            Camera::parallel([0.0, 0.0, 0.0], [0.0, 0.0, 10.0], [0.0, 1.0, 0.0], 2.0).expect("cam");
+        let frame = cam.frame(1.0);
+        let bytes = vol.params(&frame, [64, 64]);
+        assert_eq!(bytes.len(), 128);
+        // Row 4, lane 3 (bytes 76..80) holds range[1] - range[0] = 80.0.
+        let span = f32::from_le_bytes(bytes[76..80].try_into().expect("4 bytes"));
+        assert!((f64::from(span) - 80.0).abs() < 1e-6);
+    }
+}
