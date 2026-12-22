@@ -15,17 +15,18 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-22, the refactoring's fourth unit, benchmarks (ADR-0051):
-  brodo's harness copied into `crates/viskit-core/benches/harness/mod.rs` and benchmarks
-  with dated `Apple M5` baselines added for `viskit-io` (12 items), `viskit-filters` (6
-  items) and `viskit-render` (3 items) (TESTING.md T5, T10). Before it, every missed mutant
-  from stages 10–13 was eliminated (mutants run `50876218162` reported 0 missed across all
-  5,698 mutants, and the one remaining infinite-loop timeout in `calculator::tokenize` was
-  removed in `f7cb796`), after the first three refactoring units (V4 tag check, ADR-0049;
-  working-tree secret scan, ADR-0014 amended; Rule 22 clippy lints, ADR-0050).
-- **Next**: the refactoring's fifth unit, the Python bindings in the gate; then the rules
-  enforced by nothing, the rules' text, the scripts, the code and the documents, each
-  unit's decision put to the owner.
+- **Done, last**: on 2026-12-22, the refactoring's fifth unit, the Python bindings in the
+  gate (ADR-0042, amended): `scripts/audit/workspace.py` checks `python/Cargo.toml` and
+  `python/pyproject.toml` version sync; `scripts/audit/verify_compliance.sh` runs
+  `[Python]` (`cargo fmt`, `cargo clippy`, Rule 12 `cc`, Rule 13 `cargo deny`, pinned
+  `maturin` and `pytest` in `out/vtk-venv`, `maturin develop` and `pytest -q python/tests`);
+  and `.github/workflows/audit.yml` installs pinned `maturin==1.16.0` and `pytest==9.2.0`
+  into `out/vtk-venv`. Before it, the fourth unit added brodo's benchmark harness and dated
+  `Apple M5` baselines for `viskit-io`, `viskit-filters` and `viskit-render` (ADR-0051),
+  and every missed mutant from stages 10–13 was eliminated (mutants run `50876218162`: 0
+  missed across 5,698 mutants; `calculator::tokenize` fixed in `f7cb796`).
+- **Next**: the refactoring's sixth unit, the rules enforced by nothing; then the rules'
+  text, the scripts, the code and the documents, each unit's decision put to the owner.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

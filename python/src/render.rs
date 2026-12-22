@@ -205,7 +205,13 @@ impl PyScene {
         Self { inner }
     }
 
-    fn pick(&self, width: u32, height: u32, px: f64, py: f64) -> Option<(usize, usize, [f64; 3], f64)> {
+    fn pick(
+        &self,
+        width: u32,
+        height: u32,
+        px: f64,
+        py: f64,
+    ) -> Option<(usize, usize, [f64; 3], f64)> {
         self.inner
             .pick(width, height, px, py)
             .map(|r| (r.actor_index, r.triangle_index, r.world_position, r.depth))

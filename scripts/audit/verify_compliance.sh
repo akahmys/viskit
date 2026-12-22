@@ -308,6 +308,43 @@ elif out=$(cargo test --workspace --all-features --quiet -- --ignored oracle_ 2>
         | awk '{s += $4} END {print s + 0}') tests, $version)"
 else echo "$out" | grep -E "^test .* FAILED|^error|panicked" | head -20; fail "the oracle"; fi
 
+echo "[Python] Python bindings (python/): format, clippy, Rule 12, Rule 13, maturin and pytest..."
+ERROR_BEFORE=$ERROR; ERROR=0
+if ! cargo fmt --manifest-path python/Cargo.toml --check >/dev/null 2>&1; then
+    cargo fmt --manifest-path python/Cargo.toml --check 2>&1 | grep '^Diff in' | sort -u
+    fail "run 'cargo fmt --manifest-path python/Cargo.toml'"
+fi
+if ! out=$(cargo clippy --manifest-path python/Cargo.toml --all-targets --quiet -- -D warnings 2>&1); then
+    errors_only <<<"$out"; fail "clippy python/Cargo.toml"
+fi
+if ! tree=$(cargo tree --manifest-path python/Cargo.toml --edges normal,build --prefix none 2>&1); then
+    fail "cargo tree python/Cargo.toml"
+elif grep -q '^cc v' <<<"$tree"; then
+    fail "python/Cargo.toml pulls cc (Rule 12)"
+fi
+if ! out=$(cargo deny --manifest-path python/Cargo.toml check 2>&1); then
+    echo "$out" | grep -E "^error" | head -20; fail "cargo deny python/Cargo.toml"
+fi
+MATURIN_BIN=out/vtk-venv/bin/maturin
+PYTEST_BIN=out/vtk-venv/bin/pytest
+pinned_maturin=$(sed -nE 's/.*maturin==([0-9][0-9.]*).*/\1/p' .github/workflows/audit.yml | head -1)
+pinned_pytest=$(sed -nE 's/.*pytest==([0-9][0-9.]*).*/\1/p' .github/workflows/audit.yml | head -1)
+running_maturin=$("$MATURIN_BIN" --version 2>/dev/null | awk '{print $2}')
+running_pytest=$("$PYTEST_BIN" --version 2>/dev/null | awk '{print $2}')
+if [ ! -x "$MATURIN_BIN" ] || [ -z "$pinned_maturin" ] || [ "$running_maturin" != "$pinned_maturin" ]; then
+    fail "maturin ${running_maturin:-none} runs in out/vtk-venv, .github/workflows/audit.yml installs ${pinned_maturin:-none}"
+elif [ ! -x "$PYTEST_BIN" ] || [ -z "$pinned_pytest" ] || [ "$running_pytest" != "$pinned_pytest" ]; then
+    fail "pytest ${running_pytest:-none} runs in out/vtk-venv, .github/workflows/audit.yml installs ${pinned_pytest:-none}"
+elif ! out=$(VIRTUAL_ENV="$PWD/out/vtk-venv" "$MATURIN_BIN" develop --manifest-path python/Cargo.toml --quiet 2>&1); then
+    echo "$out" | tail -20; fail "maturin develop python/Cargo.toml"
+elif out=$(PYTHONDONTWRITEBYTECODE=1 "$PYTEST_BIN" -p no:cacheprovider -q python/tests 2>&1); then
+    passed=$(grep -oE '[0-9]+ passed' <<<"$out" | tail -1)
+    [ $ERROR -eq 0 ] && echo "  PASS (${passed:-ok}, maturin@$running_maturin pytest@$running_pytest)"
+else
+    echo "$out" | tail -20; fail "pytest python/tests"
+fi
+[ $ERROR_BEFORE -eq 0 ] || ERROR=1
+
 echo "[T2] Every test is in its crate's test-list.txt, and every listed test exists..."
 python3 scripts/audit/tests.py || ERROR=1
 

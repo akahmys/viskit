@@ -310,9 +310,29 @@ def strays(packages: list[dict]) -> list[str]:
             for m in sorted((ROOT / "crates").glob("*/Cargo.toml")) if m.resolve() not in members]
 
 
+def python_bindings() -> list[str]:
+    """`python/Cargo.toml` and `python/pyproject.toml` stay at the workspace version (ADR-0042)."""
+    stated = WORKSPACE_VERSION.search((ROOT / "Cargo.toml").read_text())
+    workspace = stated.group(1) if stated else "none"
+    out = []
+    for rel, pattern in (
+        ("python/Cargo.toml", r'^\[package\]\s*\n(?:[^\[\n].*\n)*?version\s*=\s*"([^"]+)"'),
+        ("python/pyproject.toml", r'^\[project\]\s*\n(?:[^\[\n].*\n)*?version\s*=\s*"([^"]+)"'),
+    ):
+        path = ROOT / rel
+        if not path.is_file():
+            out.append(f"  {rel} is missing (ADR-0042)")
+            continue
+        found = re.search(pattern, path.read_text(), re.MULTILINE)
+        ver = found.group(1) if found else "none"
+        if ver != workspace:
+            out.append(f"  {rel} states version {ver}, not the workspace's {workspace} (ADR-0042)")
+    return out
+
+
 def main() -> int:
     packages = metadata()["packages"]
-    failures = strays(packages) + release_table() + release_tags() + version_rules() + cargo_config() + fuzzer() + layout()
+    failures = strays(packages) + release_table() + release_tags() + version_rules() + cargo_config() + fuzzer() + python_bindings() + layout()
     failures += publishing(packages)
     for pkg in packages:
         failures += check_package(pkg)

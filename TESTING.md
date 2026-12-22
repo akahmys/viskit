@@ -55,7 +55,7 @@ the version `scripts/audit/vtk_oracle.py` names, with `uv`, since VTK's wheels n
 Python than a system's may be (ADR-0010):
 
 ```bash
-uv venv --python 3.13 out/vtk-venv && uv pip install --python out/vtk-venv/bin/python vtk==<the version vtk_oracle.py names>
+uv venv --python 3.13 out/vtk-venv && uv pip install --python out/vtk-venv/bin/python vtk==<the version vtk_oracle.py names> maturin==1.16.0 pytest==9.2.0
 ```
 
 The golden files the readers are held to, and each one's `.oracle` file, are written

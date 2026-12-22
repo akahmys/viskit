@@ -32,7 +32,7 @@ grep -E '^echo "\[' scripts/audit/verify_compliance.sh
 | :--- | :--- |
 | Toolchain: `rust-version`, `rust-toolchain.toml` and the running `rustc` agree | — |
 | Tools: `cargo-deny`, `cargo-mutants` and `cargo-semver-checks` run the versions `audit.yml`'s `cargo install` line names, and no workflow installs another | TESTING.md §3 |
-| `scripts/audit/workspace.py`: members, every crate a member, lint inheritance, layer order, version and licence inheritance, the version's form, CHANGELOG.md's version, each released version's tag, `rust-version` unchanged in a PATCH, dependency inheritance, `rustflags`, the fuzzer's reach, the root's entries against ARCHITECTURE.md §3, where scripts lie, where each crate is published, its dependency on each of the workspace's crates by version and what its package holds | 4, 11, 19, 20, L1, L3, L4, V1, V3, V4, V7, V8, T6 |
+| `scripts/audit/workspace.py`: members, every crate a member, lint inheritance, layer order, version and licence inheritance, the version's form, CHANGELOG.md's version, each released version's tag, `rust-version` unchanged in a PATCH, dependency inheritance, `rustflags`, the fuzzer's reach, `python/` manifest versions, the root's entries against ARCHITECTURE.md §3, where scripts lie, where each crate is published, its dependency on each of the workspace's crates by version and what its package holds | 4, 11, 19, 20, L1, L3, L4, V1, V3, V4, V7, V8, T6, ADR-0042 |
 | `cargo clippy --workspace --all-targets -- -D warnings`, with the lints in `Cargo.toml` and the bans in `clippy.toml` | 1, 4, 6, 7, 9, 10, 16, 17, 18, 19, 22 |
 | `cargo clippy --all-targets -D warnings` per member with no default features and with each feature alone | 10 |
 | clippy's panic lints over `--lib --bins` with every feature, filtered by `scripts/audit/lint_filter.py` (sharing one JSON clippy pass with Rule 3, ADR-0038) | 2 |
@@ -51,6 +51,7 @@ grep -E '^echo "\[' scripts/audit/verify_compliance.sh
 | hooks installed; betterleaks the version `audit.yml` installs, and over the tree and the history, personal rules, `scripts/audit/paths.py` (also: each of `OUTPUT_DIRS` and `FUZZ_DIRS` git-ignored and in betterleaks' allow-list) | 14, L2 |
 | `cargo test --workspace --all-features`, a crate README's code among the doctests | TESTING.md §4; AGENTS.md, crate READMEs |
 | the Oracle-tier tests, `cargo test --workspace --all-features -- --ignored oracle_`, after `scripts/audit/vtk_oracle.py --check` finds `out/vtk-venv` holding the VTK it names, which `audit.yml` installs on GitHub Actions (ADR-0010) | `docs/formats.md`, TESTING.md T13 |
+| `python/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo tree` (`cc`), `cargo deny check`, pinned `maturin` and `pytest` versions in `out/vtk-venv`, `maturin develop` and `pytest -q python/tests` (ADR-0042, amended) | 10, 12, 13, ADR-0042 |
 | `scripts/audit/tests.py`: every test, with every feature, of each member's library, binaries, tests and examples, and every doctest by its item, is in its `test-list.txt`, and every listed test exists | T2 |
 
 **Two traps the script guards against.** A path in `clippy.toml` that resolves to nothing

@@ -1,6 +1,6 @@
 # ADR-0042: Python bindings live in `python/` outside the Rust crates.io workspace
 
-- **Status**: Accepted
+- **Status**: Amended
 - **Date**: 2026-12-07
 
 ## Context
@@ -72,3 +72,21 @@ workspace in the repository (`fuzz/`).
   with NumPy and VTK's Python.
 - `python/` has its own `Cargo.lock` and is built and tested with `maturin` and `pytest`
   against VTK 9.7.2 in `out/vtk-venv`.
+
+## Amendment (2026-12-22)
+
+Keeping `python/` outside the Rust crates.io workspace left its manifest versions,
+formatting, lints, dependency rules and `pytest` suite outside `verify_compliance.sh` and
+`.github/workflows/audit.yml`, so a drift in `python/src/render.rs` formatting went
+unnoticed until measured.
+
+The audit gate now checks `python/` directly without making it a Rust workspace member:
+
+1. `scripts/audit/workspace.py` verifies that `python/Cargo.toml` and
+   `python/pyproject.toml` state the workspace version.
+2. `scripts/audit/verify_compliance.sh` runs a `[Python]` step checking `cargo fmt`,
+   `cargo clippy --all-targets -- -D warnings`, Rule 12 (`cargo tree` pulls no `cc`),
+   Rule 13 (`cargo deny check`), pinned `maturin` and `pytest` versions in `out/vtk-venv`
+   matching `.github/workflows/audit.yml`, `maturin develop`, and `pytest -q python/tests`.
+3. `.github/workflows/audit.yml` installs pinned `maturin==1.16.0` and `pytest==9.2.0`
+   into `out/vtk-venv` alongside VTK so the same `[Python]` step runs on GitHub Actions.
