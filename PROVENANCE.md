@@ -32,6 +32,9 @@ The governance and phase documents, the tool configuration and every script unde
 `crates/brodo/benches/harness/mod.rs` at commit `7e1a392b78433ba0b9e7571acdeb047672652ccb`
 and adapted for viskit (ADR-0051, AGENTS.md S2).
 
+`scripts/audit/selftest.py` and `scripts/hooks/pre-push` were copied from brodo at commit
+`7e1a392b78433ba0b9e7571acdeb047672652ccb` and adapted for viskit (ADR-0056, AGENTS.md S2).
+
 ## brodo's golden files
 
 `crates/viskit-brodo/tests/data/frozen_v2_f32.bin` and `frozen_v2_f64x3.bin` were copied

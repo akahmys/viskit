@@ -32,6 +32,7 @@ grep -E '^echo "\[' scripts/audit/verify_compliance.sh
 | :--- | :--- |
 | Toolchain: `rust-version`, `rust-toolchain.toml` and the running `rustc` agree | — |
 | Tools: `cargo-deny`, `cargo-mutants` and `cargo-semver-checks` run the versions `audit.yml`'s `cargo install` line names, and no workflow installs another | TESTING.md §3 |
+| `scripts/audit/selftest.py`: each hand-written audit and hook script passes on a clean copy in `target/selftest/` and fails on a defect it exists to find (ADR-0056) | T3 |
 | `scripts/audit/workspace.py`: members, every crate a member, lint inheritance, layer order, version and licence inheritance, the version's form, CHANGELOG.md's version, each released version's tag, `rust-version` unchanged in a PATCH, dependency inheritance, `brodo` isolation (S4), `rustflags`, the fuzzer's reach, `python/` manifest versions, the root's entries against ARCHITECTURE.md §3, where scripts lie, where each crate is published, crates.io/docs.rs metadata, its dependency on each of the workspace's crates by version and what its package holds | 4, 11, 19, 20, L1, L3, L4, S4, V1, V3, V4, V7, V8, T6, ADR-0042, ADR-0053 |
 | `cargo clippy --workspace --all-targets -- -D warnings`, with the lints in `Cargo.toml` and the bans in `clippy.toml` | 1, 4, 6, 7, 9, 10, 16, 17, 18, 19, 22 |
 | `cargo clippy --all-targets -D warnings` per member with no default features and with each feature alone | 10 |
@@ -70,6 +71,7 @@ break the rule once and watch the step fail (TESTING.md T3).
 | :--- | :--- |
 | `scripts/hooks/pre-commit` | the staged change, and every staged text file through standard input (`leak_input.py`); also runs `paths.py` |
 | `scripts/hooks/commit-msg` | the commit message (up to the scissors line of `git commit -v`); `commit_msg_check.py` checks English (AGENTS.md writing rule 6), no closing keywords (AGENTS.md S5, ADR-0053), a staged ADR for rule changes (AGENTS.md, "Changing the rules") or removed tests (TESTING.md T2), a `Benchmarks` line and fresh `report.tsv` (TESTING.md T10), and `ROADMAP.md` §1 updates (PLANNING.md §1) |
+| `scripts/hooks/pre-push` | refuses a push while the working tree has changes or when any pushed commit lacks `target/gate-passed/<sha>`, written by `verify_compliance.sh` only on a clean tree (TESTING.md §4, ADR-0056) |
 | the audit | the working tree and the whole history, and every text file and blob of either through standard input (`leak_input.py`), and every commit message; with the personal rules also every commit message and author |
 
 **On GitHub Actions** (`.github/workflows/audit.yml`, started by each push to `main` and by hand) the gate skips the

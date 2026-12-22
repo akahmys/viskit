@@ -85,3 +85,4 @@ A record is `Proposed` until the human accepts it.
 | [0053](0053-mechanize-s4-s5-and-v8-checks.md) | Mechanize S4 `brodo` isolation, S5 closing-keyword ban and V8 package metadata |
 | [0054](0054-upgrade-to-brodo-3-and-viskit-2-0-0.md) | Upgrade `viskit-brodo` to `brodo` 3.0 and release viskit 2.0.0 |
 | [0055](0055-bench-single-codegen-unit-and-shared-audit-root.md) | Benchmarks compile in one codegen unit and audit scripts share `ROOT` |
+| [0056](0056-audit-selftest-and-pre-push-gate-hook.md) | Audit self-test and clean-tree `pre-push` gate hook |
