@@ -12,6 +12,10 @@ viskit's docs/formats.md; VTK reads back what this crate writes with the same va
   encoding, header width, byte order and compression docs/formats.md §7 lists, making no
   more bytes from a file than the limit [`ReadOptions`] sets; [`read_vtm`] reads a
   `MultiBlock` and each dataset's file beside it, under one limit for them all.
+- [`read_pvtu`], [`read_pvtp`] and [`read_pvti`] read VTK parallel XML piece collections
+  into `MultiBlock` (docs/formats.md §9), and [`read_vtk`] reads legacy `.vtk` files
+  (ASCII and big-endian binary, v2.0 to v5.1, docs/formats.md §10), all under the same
+  allocation limit.
 
 ```rust
 use std::sync::Arc;

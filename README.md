@@ -11,26 +11,36 @@ deterministic parallel filters and cached pipelines, read and write VTK's XML fo
 draw scenes natively or in the browser with WebGPU — with no C or C++ to build or link.
 
 - **[viskit](crates/viskit/README.md)**: facade crate re-exporting all layers from one
-  dependency (`core`, `io`, `filters`, `pipeline` by default; opt-in `render` and `brodo`).
+  dependency (`core`, `io`, `filters`, `pipeline` by default; opt-in `render` and `brodo`),
+  plus `viskit::live` (`load_vtk_bytes` and `LiveSession`) for browser and in-situ viewers.
 - **[viskit-core](crates/viskit-core/README.md)**: the immutable, reference-counted data
   model (`ImageData`, `PolyData`, `UnstructuredGrid`, `SparseVolume`, `MultiBlock`,
   `DataObject`), named `Array`s across VTK's ten element types, `Attributes`, and VTK's
   linear `CellType` numbering.
 - **[viskit-io](crates/viskit-io/README.md)**: pure-Rust readers and writers for VTK's XML
-  formats (`.vtu`, `.vtp`, `.vti`, `.vtm`) and parallel piece readers (`.pvtu`, `.pvtp`,
-  `.pvti`), supporting appended raw and base64 encodings and zlib or LZ4 compression; what
-  viskit writes, VTK reads back with the same values.
+  formats (`.vtu`, `.vtp`, `.vti`, `.vtm`), parallel piece readers (`.pvtu`, `.pvtp`,
+  `.pvti`) and legacy `.vtk` (ASCII and binary, v2.0–v5.1), supporting appended raw and
+  base64 encodings and zlib or LZ4 compression; what viskit writes, VTK reads back with the
+  same values.
 - **[viskit-brodo](crates/viskit-brodo/README.md)**: converts frozen `brodo` sparse grids
   without thawing them into `MultiBlock` datasets for VTK/ParaView or into `SparseVolume`
   for direct ray-marched rendering.
 - **[viskit-filters](crates/viskit-filters/README.md)**: pure, deterministic parallel
-  filters (`Threshold`, `Contour`, `Slice`, `Clip`, `Glyph`, `SparseToBlocks`) that hold
-  only their parameters and run directly without mutable pipeline state.
+  filters (`Threshold`, `Contour`, `Slice`, `Clip`, `Glyph`, `ExtractSurface`,
+  `Triangulate`, `CellDataToPointData`, `PointDataToCellData`, `WarpByVector`,
+  `WarpByScalar`, `PolyDataNormals`, `ExtractEdges`, `StreamTracer`, `GradientFilter`,
+  `ProbeFilter`, `PlotOverLine`, `ResampleToImage`, mesh ops, `Calculator`, implicit
+  slice/clip, `SparseToBlocks`, `SparseCsg`, `SparseGradient`) that run directly without
+  mutable pipeline state.
 - **[viskit-render](crates/viskit-render/README.md)**: WebGPU (`wgpu`) drawing of
-  surfaces, coloured grid slices and ray-marched sparse-volume isosurfaces, either
-  off-screen to an RGBA8 `Image` or live to a native window or WebAssembly canvas.
+  surfaces, lines, points, translucency, multi-light Blinn-Phong materials, textures,
+  axis-aligned and oblique slices, direct volume rendering (DVR), ray-marched sparse-volume
+  isosurfaces, overlays, picking and GPU compute gradients — off-screen to an RGBA8 `Image`
+  or live to a native window or WebAssembly canvas.
 - **[viskit-pipeline](crates/viskit-pipeline/README.md)**: a cached, pull-based DAG over
   `viskit-filters` with typed node handles that recomputes only stale branches in parallel.
+- **[python/](python/README.md)**: `pyo3` + `numpy` Python bindings built with `maturin`
+  and tested against VTK 9.7.2 in the gate (outside the crates.io workspace).
 
 Each crate's README has an example that runs as a test.
 

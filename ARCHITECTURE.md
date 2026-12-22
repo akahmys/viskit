@@ -318,7 +318,7 @@ pub trait Filter<Input>: Send + Sync + 'static {
 
 ## 7. Pipeline (`viskit-pipeline`, built)
 
-Built in Stage 5 (ADR-0035):
+Built (ADR-0035):
 
 - Nodes live in a `slotmap` arena addressed by `NodeId`: no reference cycles, no `RefCell`,
   and no `unsafe`.
@@ -385,7 +385,7 @@ Built in Stage 5 (ADR-0035):
   frame in f64, and triangles are clipped to the image in f64 before rounding to f32, so
   that `F64` points far from the origin or reaching beyond `f32`'s range are drawn as near
   it. What wgpu reports is returned as an error, never left to its
-  handler, which panics. Lights and transforms are held.
+  handler, which panics.
 - Built (ADR-0025): `Actor::slice` cuts an `ImageData`, or a `MultiBlock` of them nested
   to any depth, by the plane perpendicular to an `Axis` at a world coordinate. A cell is
   cut when the coordinate lies from its lower face up to, not including, its upper one, so
@@ -398,8 +398,7 @@ Built in Stage 5 (ADR-0035):
   `plasma`, `coolwarm`, `grayscale`; ADR-0040), colours a value linearly in RGB between the
   two around it, rounded to 8 bits, clamps a value outside the range to the nearer end's
   colour, as VTK's `vtkColorTransferFunction` does by default, and gives a NaN its own
-  colour. Colours are computed on the CPU, once per cell or per corner; oblique planes are
-  held.
+  colour. Colours are computed on the CPU, once per cell or per corner.
 - Built (ADR-0026): `Actor::isosurface` draws the surface where a `SparseVolume`'s field
   equals a finite value, ray marched on the GPU rather than expanded. The field is the
   trilinear interpolation between voxel centres, voxel `v` at `v + ½`, leaves, tiles and

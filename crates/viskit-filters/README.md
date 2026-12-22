@@ -9,9 +9,9 @@ Filters:
 - [`Threshold`] extracts cells of an `UnstructuredGrid` or `ImageData` whose values pass a
   scalar predicate (`Threshold::between`, `Threshold::below`, `Threshold::above`),
   compacting surviving points and preserving point, cell and field attributes.
-- [`Contour`] extracts triangle isosurfaces (`PolyData`) from a 3D `ImageData` over a
-  point scalar array using Marching Cubes (`Contour::value`, `Contour::values`), merging
-  shared vertices topologically and interpolating `point_data`.
+- [`Contour`] extracts triangle isosurfaces (`PolyData`) from a 3D `ImageData` or
+  `UnstructuredGrid` over a point scalar array (`Contour::value`, `Contour::values`),
+  merging shared vertices topologically and interpolating `point_data`.
 - [`Slice`] cuts an `ImageData`, `UnstructuredGrid` or `PolyData` along one or more offsets
   of a [`Plane`] (`Slice::plane`, `Slice::offsets`), mapping 3D cells to triangles, 2D cells
   to lines and 1D/0D cells to vertices while preserving attributes.
@@ -21,9 +21,14 @@ Filters:
 - [`Glyph`] places a scaled and oriented template `PolyData` (`Glyph::new`, `ScaleMode`,
   `VectorSource`) at kept points of an `ImageData`, `UnstructuredGrid` or `PolyData`,
   replicating point and source cell attributes in parallel.
-- [`SparseToBlocks`] expands a `SparseVolume` into a two-child `MultiBlock` (`"leaves"` and
-  `"tiles"`) of `ImageData` cell-scalar blocks with configurable world origin, voxel size,
-  and tile inclusion.
+- Surface, mesh and attribute filters: [`ExtractSurface`], [`Triangulate`],
+  [`CellDataToPointData`], [`PointDataToCellData`], [`WarpByVector`], [`WarpByScalar`],
+  [`PolyDataNormals`], [`ExtractEdges`], [`TransformFilter`], [`AppendDatasets`],
+  [`CleanPolyData`], [`Connectivity`], [`Smooth`], [`Decimate`] and [`Calculator`].
+- Flow, field, sampling and implicit filters: [`StreamTracer`], [`GradientFilter`],
+  [`ProbeFilter`], [`PlotOverLine`], [`ResampleToImage`], [`ImplicitSlice`] and
+  [`ImplicitClip`] (over [`Sphere`] and [`Cylinder`]).
+- Sparse-volume filters: [`SparseToBlocks`], [`SparseCsg`] and [`SparseGradient`].
 
 viskit's ARCHITECTURE.md §6 has the rest.
 

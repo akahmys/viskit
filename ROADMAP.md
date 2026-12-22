@@ -15,14 +15,13 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-22, the refactoring's seventh unit, mechanizing the remaining
-  enforceable rules (ADR-0053): `commit_msg_check.py` rejects closing keywords (AGENTS.md
-  S5), and `workspace.py` enforces `brodo` normal/build dependency isolation in
-  `viskit-brodo` (AGENTS.md S4) and crates.io `keywords`/`categories`/`docs.rs` metadata
-  (TESTING.md V8, with `[package.metadata.docs.rs]` added to `crates/viskit/Cargo.toml`).
-  Before it, ADR-0052 tightened the rule documents to their declared roles, ADR-0042
-  (amended) brought `python/` into the gate, and ADR-0051 added benchmarks and baselines.
-- **Next**: the refactoring's remaining areas — the scripts, the code and the documents —
+- **Done, last**: on 2026-12-22, the refactoring's documentation refresh: removed internal
+  contradictions and past tense from `ARCHITECTURE.md` (§7, §9), and updated `README.md`
+  and the crate READMEs (`viskit`, `viskit-io`, `viskit-filters`, `viskit-render`) to match
+  stages 7–13 (`v1.8.0`). Before it, ADR-0053 mechanized S4, S5 and V8 checks, ADR-0052
+  tightened the rule documents, ADR-0042 (amended) brought `python/` into the gate, and
+  ADR-0051 added benchmarks and baselines.
+- **Next**: the refactoring's remaining areas — scripts and code review — or a new stage,
   each unit's decision put to the owner.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,

@@ -1,14 +1,19 @@
 # viskit-render
 
-Drawing viskit's datasets with wgpu. A [`Renderer`] draws a [`Scene`], [`Actor`]s seen by
-a [`Camera`] on a background, to an [`Image`] of RGBA8 pixels, without a window, and a
-[`Screen`] draws the same scene to a window or canvas surface ([`Screen::new_async`] and
-[`Screen::draw_async`] for WebAssembly). An actor
-is a `PolyData`'s triangles in one colour, unlit; a slice of grids coloured by a
-[`ColourMap`]; or the isosurface of a `SparseVolume`, ray marched and lit by a light at the
-camera. The camera projects in parallel, as VTK's names it. The renderer runs on the adapter wgpu chooses, a software one where a machine
-has no GPU, and returns what wgpu reports as an error rather than panicking. viskit's
-ARCHITECTURE.md §9 has the rest.
+Drawing viskit's datasets with wgpu. A [`Renderer`] draws a [`Scene`] — [`Actor`]s,
+[`Light`]s and optional [`ScalarBar`] / [`AxesOverlay`] overlays seen by a parallel or
+perspective [`Camera`] ([`OrbitController`] for interaction) — to an off-screen RGBA8
+[`Image`], and a [`Screen`] draws the same scene to a native window or WebAssembly canvas
+([`Screen::new_async`] and [`Screen::draw_async`]).
+
+Actors cover solid, scalar-mapped, lit/Blinn-Phong ([`Material`]), textured ([`Texture`])
+and translucent triangles, screen-space lines and points, axis-aligned and oblique slices
+coloured by a [`ColourMap`], direct volume rendering ([`TransferFunction`]), and GPU
+ray-marched `SparseVolume` isosurfaces; [`Scene::pick`] performs exact `f64` ray-triangle
+picking and [`Renderer::compute_gradient_magnitude`] runs GPU compute gradients. The
+renderer runs on the adapter wgpu chooses (including a software adapter where no GPU is
+present) and returns wgpu errors rather than panicking. viskit's ARCHITECTURE.md §9 has
+the rest.
 
 ```rust
 use std::sync::Arc;

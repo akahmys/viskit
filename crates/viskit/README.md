@@ -33,9 +33,9 @@ viskit = { version = "1", features = ["render"] }
 | Feature | Default | Module | Re-exports | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | *(always)* | yes | `viskit::core` | `viskit-core` | Immutable, reference-counted VTK data model |
-| `io` | yes | `viskit::io` | `viskit-io` | VTK XML (`.vtu`, `.vtp`, `.vti`, `.vtm`) & parallel (`.pvtu`, `.pvtp`, `.pvti`) I/O |
-| `filters` | yes | `viskit::filters` | `viskit-filters` | Deterministic parallel filters (`Threshold`, `Contour`, `Slice`, `Clip`, `Glyph`, `SparseToBlocks`) |
-| `pipeline` | yes | `viskit::pipeline` | `viskit-pipeline` | Cached, pull-based filter DAG with typed node handles |
+| `io` | yes | `viskit::io` | `viskit-io` | VTK XML, parallel XML (`.pvtu`/`.pvtp`/`.pvti`) and legacy `.vtk` I/O |
+| `filters` | yes | `viskit::filters` | `viskit-filters` | Deterministic parallel filters (geometry, flow, fields, mesh ops, sparse ops) |
+| `pipeline` | yes | `viskit::pipeline` | `viskit-pipeline` | Cached, pull-based filter DAG with typed node handles (plus `viskit::live` with `io`) |
 | `render` | no | `viskit::render` | `viskit-render` | WebGPU (`wgpu`) headless, windowed and WebAssembly drawing |
 | `brodo` | no | `viskit::brodo` | `viskit-brodo` | Zero-thaw conversions from `brodo` sparse grids (64-bit targets only) |
 
