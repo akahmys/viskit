@@ -15,18 +15,15 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-22, the refactoring's fifth unit, the Python bindings in the
-  gate (ADR-0042, amended): `scripts/audit/workspace.py` checks `python/Cargo.toml` and
-  `python/pyproject.toml` version sync; `scripts/audit/verify_compliance.sh` runs
-  `[Python]` (`cargo fmt`, `cargo clippy`, Rule 12 `cc`, Rule 13 `cargo deny`, pinned
-  `maturin` and `pytest` in `out/vtk-venv`, `maturin develop` and `pytest -q python/tests`);
-  and `.github/workflows/audit.yml` installs pinned `maturin==1.16.0` and `pytest==9.2.0`
-  into `out/vtk-venv`. Before it, the fourth unit added brodo's benchmark harness and dated
-  `Apple M5` baselines for `viskit-io`, `viskit-filters` and `viskit-render` (ADR-0051),
-  and every missed mutant from stages 10–13 was eliminated (mutants run `50876218162`: 0
-  missed across 5,698 mutants; `calculator::tokenize` fixed in `f7cb796`).
-- **Next**: the refactoring's sixth unit, the rules enforced by nothing; then the rules'
-  text, the scripts, the code and the documents, each unit's decision put to the owner.
+- **Done, last**: on 2026-12-22, the refactoring's rule-document cleanup (ADR-0052):
+  removed restatements across `TESTING.md` and `AUDITING.md` in favour of links to each
+  rule's single home (AGENTS.md writing rule 1), replaced `TESTING.md` §3's stale
+  `fuzz/Cargo.toml` template with benchmark and `python/` run commands, and brought
+  `AUDITING.md` §2's `.betterleaks.toml` allow-list summary up to date. Before it, the
+  fifth unit brought `python/` into the gate (ADR-0042, amended) and the fourth unit added
+  benchmarks and dated `Apple M5` baselines (ADR-0051).
+- **Next**: mechanizing the remaining enforceable rules (S4, S5, V8); then the scripts, the
+  code and the documents, each unit's decision put to the owner.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

@@ -69,7 +69,7 @@ break the rule once and watch the step fail (TESTING.md T3).
 | Where | Reads |
 | :--- | :--- |
 | `scripts/hooks/pre-commit` | the staged change, and every staged text file through standard input (`leak_input.py`); also runs `paths.py` |
-| `scripts/hooks/commit-msg` | the commit message; `commit_msg_check.py`, reading it up to the scissors line of `git commit -v`, also requires English, CJK punctuation refused, and a staged ADR named for a rule change (AGENTS.md), a lint level in `Cargo.toml` alone or in a table and a rule file renamed away included, or a test removed from a `test-list.txt` (TESTING.md T2), and a `Benchmarks` line for a change to the `src/` of a crate with a benchmark, its last report newer than the change and every item `ok` unless the line says the path is not timed (TESTING.md T10), and ROADMAP.md §1 changed by a commit that adds an ADR or ticks a box (PLANNING.md §1) |
+| `scripts/hooks/commit-msg` | the commit message (up to the scissors line of `git commit -v`); `commit_msg_check.py` checks English (AGENTS.md writing rule 6), a staged ADR for rule changes (AGENTS.md, "Changing the rules") or removed tests (TESTING.md T2), a `Benchmarks` line and fresh `report.tsv` (TESTING.md T10), and `ROADMAP.md` §1 updates (PLANNING.md §1) |
 | the audit | the working tree and the whole history, and every text file and blob of either through standard input (`leak_input.py`), and every commit message; with the personal rules also every commit message and author |
 
 **On GitHub Actions** (`.github/workflows/audit.yml`, started by each push to `main` and by hand) the gate skips the
@@ -96,20 +96,13 @@ way can pass the guard. The backstop is the audit: each commit not yet pushed, a
 GitHub each commit a push brought (`COMMIT_RANGE`), is held to `commit_msg_check.py
 --commits`, and every commit message to the project's rules.
 
-**Forbidden sources.** The same configuration files run `scripts/hooks/provenance_guard.py` before every
-Read, Grep, Glob, WebFetch, WebSearch, NotebookEdit, Bash and MCP tool call, a terminal's
-or a browser's among them, reading every string of the call's input, which blocks a path,
-URL or command naming a source AGENTS.md S1 forbids: OpenVDB but at a tag from `v12.0.0` on, OpenFOAM, and the names in the owner's local
-list, viskit's or else brodo's, kept outside the repository so that it names no other
-project of the owner's (ADR-0002); VTK and ParaView are not blocked, their reading being
-allowed and recorded (AGENTS.md S1). It
-matches names only, so no directory on any machine is written into the repository: a name
-after a `/`, or after a `:` or `=` joining a path (`<tag>:<name>/…`, `--dir=<name>`).
-OpenVDB passes where a path or URL names a tag from `v12.0.0` on, a segment `vX.Y.Z` among
-the two after its name or a directory `openvdb-vX.Y.Z`, the repository's own directories
-under it included; a path that climbs with `..` is judged segment by segment, and a path
-ends at white space, a quote or a shell's punctuation (brodo ADR-0044).
-Nothing backs it up: what was read leaves no trace in the tree.
+**Forbidden sources.** The same configuration files run `scripts/hooks/provenance_guard.py`
+before every Read, Grep, Glob, WebFetch, WebSearch, NotebookEdit, Bash and MCP tool call,
+reading every string of the call's input against the names AGENTS.md S1 forbids (OpenFOAM,
+OpenVDB below `v12.0.0`, and the owner's local list). It matches path and URL segments
+after `/`, `:` or `=` (`<tag>:<name>/…`, `--dir=<name>`), resolves `..` segment by segment,
+and stops at whitespace, quotes or shell punctuation (brodo ADR-0044). Nothing backs it up:
+what was read leaves no trace in the tree.
 
 Install the hooks once per clone:
 
@@ -126,10 +119,11 @@ given it, `-c .betterleaks.toml`, from 1.10.0, so every scan by the project's ru
 it, and the audit fails unless more rules load from it than betterleaks' default holds. It adds one rule, `path-outside-project`, for absolute paths into a home or
 temporary directory. A relative path that leads outside the root is found by
 `scripts/audit/paths.py`, which resolves each relative path against the file holding it.
-The file's path allow-list skips what `.gitignore` ignores at the root: `target/` and
-`out/`, the directories of CODING.md L2, the spikes' and the fuzzer's `target/`, `.git/`
-and `.claude/settings.local.json`; the same name deeper in the tree is scanned, and
-`paths.py` and `documents.py` read every text file git would commit, whatever its name.
+The file's path allow-list skips the root-anchored git-ignored build, cache and tool
+directories `.betterleaks.toml` lists (`OUTPUT_DIRS`, `FUZZ_DIRS`, `spikes/*/target/`,
+`python/target/`, `python/.pytest_cache/`, `.git/` and `.claude/settings.local.json`); the
+same name deeper in the tree is scanned, and `paths.py` and `documents.py` read every text
+file git would commit, whatever its name.
 betterleaks' own default allow-list skips paths by name (`node_modules/`, `.svg`, `.gltf`
 and more), so the hook and the audit also pass every text file to `betterleaks stdin`,
 where no path is matched.
@@ -143,10 +137,8 @@ as the file alone (ADR-0014, amended).
 
 ## 3. Licences and advisories (`cargo-deny`)
 
-[`deny.toml`](deny.toml) is the one place the licence allow-list is written: permissive
-licences only (brodo ADR-0005). `cargo deny check` also fails on a known advisory, an unknown
-registry or git source, and a wildcard version. Advisories need the network to refresh
-their database.
+[`deny.toml`](deny.toml) holds the configuration for `cargo deny check` (CODING.md Rule 13,
+brodo ADR-0005). Advisories need the network to refresh their database.
 
 An *unmatched license allowance* warning means no dependency uses that licence. It is
 expected while the dependency tree is small.

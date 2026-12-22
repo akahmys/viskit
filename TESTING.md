@@ -65,37 +65,9 @@ again by `scripts/audit/vtk_golden.py`, run with that Python (ADR-0010):
 out/vtk-venv/bin/python -I scripts/audit/vtk_golden.py
 ```
 
-The fuzzer (T6) needs a nightly toolchain and `cargo install cargo-fuzz`. Its manifest,
-`fuzz/Cargo.toml`, is written by hand rather than by `cargo fuzz init`, which at a virtual
-workspace's root points the dependency at the root and leaves out `[workspace]`:
-
-```toml
-[package]
-name = "fuzz"
-version = "0.0.0"
-edition = "2024"
-publish = false
-
-[package.metadata]
-cargo-fuzz = true
-
-[dependencies]
-libfuzzer-sys = "<the current version, looked up>"
-<crate> = { path = "<crates/<crate>, relative to fuzz/>" }
-
-# Its own workspace, so cargo does not look for it in the one above.
-[workspace]
-members = ["."]
-
-[[bin]]
-name = "<target>"
-path = "fuzz_targets/<target>.rs"
-test = false
-doc = false
-bench = false
-```
-
-Each target, from the root:
+The fuzzer (T6) needs a nightly toolchain and `cargo install cargo-fuzz`; its standalone
+manifest lives in `fuzz/Cargo.toml` (outside the workspace, CODING.md L1). Each target,
+from the root:
 
 ```bash
 cargo +nightly fuzz run --fuzz-dir fuzz -a -O <target> -- -max_total_time=900 -timeout=60 -rss_limit_mb=2048
@@ -159,13 +131,27 @@ the timeouts again in 20 parts, each part holding the shards' reports to every m
 listed (brodo ADR-0034); each job's download of the shards' reports is tried three times
 (ADR-0037).
 
+Benchmarks (T5, T10, ADR-0051) run on a machine at rest, per benchmarked crate (`viskit-io`,
+`viskit-filters`, `viskit-render`):
+
+```bash
+cargo bench -p <crate> --bench <crate> --all-features             # compare against baseline.tsv
+cargo bench -p <crate> --bench <crate> --all-features -- --record # record baseline.tsv (or --record NAME)
+```
+
+Python bindings (`python/`, ADR-0042) build and test in `out/vtk-venv`:
+
+```bash
+VIRTUAL_ENV=$PWD/out/vtk-venv out/vtk-venv/bin/maturin develop --manifest-path python/Cargo.toml
+PYTHONDONTWRITEBYTECODE=1 out/vtk-venv/bin/pytest -p no:cacheprovider -q python/tests
+```
+
 ## 4. Before a change lands
 
 | Check | Requirement |
 | :--- | :--- |
 | `./scripts/audit/verify_compliance.sh` | ends `=== AUDIT PASSED ===`. It runs the tests as its last step. Run it with no edit in flight |
-| ROADMAP.md §1 | updated (PLANNING.md §1) |
-| The last push's run on GitHub Actions | read before the next unit starts, every job, as a unit's last step (PLANNING.md §1, ADR-0019); one failed is fixed first, the failure recorded where its cause's rule lives (brodo ADR-0034). Held by **nothing**: the gate needs no GitHub access |
+| End of a unit | `ROADMAP.md` §1 updated and every job of the push's GitHub Actions run read before the next unit starts ([PLANNING.md](PLANNING.md) §1, ADR-0019); a failed job is fixed first |
 
 The gate also runs on GitHub Actions after each push to `main` (brodo ADR-0034), and its tests
 on macOS (arm64) and Windows (x86-64) as well; the run on the owner's machine before the
