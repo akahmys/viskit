@@ -15,18 +15,16 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-22, the refactoring's documentation refresh: removed internal
-  contradictions and past tense from `ARCHITECTURE.md` (§7, §9), and updated `README.md`
-  and the crate READMEs (`viskit`, `viskit-io`, `viskit-filters`, `viskit-render`) to match
-  stages 7–13 (`v1.8.0`). Before it, ADR-0053 mechanized S4, S5 and V8 checks, ADR-0052
-  tightened the rule documents, ADR-0042 (amended) brought `python/` into the gate, and
-  ADR-0051 added benchmarks and baselines.
-- **Next**: the refactoring's remaining areas — scripts and code review — or a new stage,
-  each unit's decision put to the owner.
-- **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
-  commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
-  amended): its documentation does not say, and only the owner, in Antigravity, can
-  measure it.
+- **Done, last**: on 2026-12-22, completed the refactoring pass (ADR-0049, ADR-0014
+  amended, ADR-0050, ADR-0051, ADR-0042 amended, ADR-0052, ADR-0053, full Stage 10–13
+  mutant elimination, `ARCHITECTURE.md` / README refresh, and manual audit of
+  non-mechanical rules).
+- **Next**: owner's choice — a `1.8.1` patch release, or a new stage from `Later,
+  unordered` (§2).
+- **Unresolved**: Antigravity was observed running `scripts/hooks/claude_guard.py` from
+  `.agents/hooks.json` and refusing `git push origin --delete` on 2026-12-21; whether
+  `provenance_guard.py` is also triggered identically on every tool call has not been
+  tested directly.
 - **Unresolved**: `viskit-brodo`'s `Blocks::new` reads the view's regions and its `add`
   reads them again, read from the code on 2026-12-08; left for a use that measures it slow.
 - **Unresolved**: the XML tree's count is measured on `roxmltree` 0.21.2, not proven; a
@@ -392,6 +390,9 @@ zero-copy, and Python exposes all Stage 9–13 APIs.
 
 ### Later, unordered
 
+- `viskit_filters::Error` (`2.0.0`, semver MAJOR): add dedicated variants (e.g. for
+  `Calculator` syntax/symbol errors and Stage 10–13 parameter errors) instead of reusing
+  `Error::NonFiniteBound(f64::NAN)` (CODING.md Rule 21)
 - VTKHDF, after an exception to CODING.md Rule 12 for HDF5
 - Higher-order cells and polyhedra
 - `.pvd` time series, once an oracle exists
