@@ -4,6 +4,10 @@ A crate is named by its package name, and its directory under `crates/` has the 
 Changing this file is changing a rule (AGENTS.md, "Changing the rules").
 """
 
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+
 # CODING.md Rule 11. A crate may depend only on crates earlier in this list. A crate is
 # added in the commit that creates it, in the order ARCHITECTURE.md §4 draws: viskit-core,
 # viskit-io, viskit-brodo, viskit-filters, viskit-render, viskit-pipeline, viskit.

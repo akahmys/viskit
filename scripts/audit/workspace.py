@@ -44,9 +44,7 @@ from pathlib import Path
 from typing import Optional
 
 from paths import committable
-from project import LAYERS, TOOLS, UNTRUSTED_INPUT, crate_of
-
-ROOT = Path(__file__).resolve().parent.parent.parent
+from project import LAYERS, ROOT, TOOLS, UNTRUSTED_INPUT, crate_of
 
 VERSION_INHERITED = re.compile(r"^version\.workspace\s*=\s*true\s*$", re.MULTILINE)
 LICENSE_INHERITED = re.compile(r"^license\.workspace\s*=\s*true\s*$", re.MULTILINE)

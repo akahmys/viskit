@@ -53,8 +53,8 @@ from pathlib import Path
 from typing import Optional
 
 from documents import section
+from project import ROOT
 
-ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG = ROOT / ".cargo" / "mutants.toml"
 OUT = ROOT / "out" / "mutants"
 GUARD = ROOT / "scripts" / "audit" / "rss_guard.py"

@@ -15,12 +15,11 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   variants). Each version is tagged and released on GitHub with its CHANGELOG.md section
   as notes. On crates.io the seven crates stand at `2.0.0`, read from its API on
   2026-12-22; 1.4.0 to 1.7.0 were never published there.
-- **Done, last**: on 2026-12-22, synchronized `README.md`, `crates/viskit/README.md`,
-  `ROADMAP.md` §1 and `PROVENANCE.md` with `2.0.0` / `brodo` 3.0.0, and updated yanked
-  `serde` `1.0.229` in `Cargo.lock` and `python/Cargo.lock`.
-- **Next**: comprehensive refactoring units B–D (`[profile.bench] codegen-units = 1` and
-  audit script `ROOT` cleanup, ADR-0055; `selftest.py` and `pre-push` hook, ADR-0056;
-  `viskit-filters` `to_f32` / `len_f64` cleanup).
+- **Done, last**: on 2026-12-22, set `[profile.bench] codegen-units = 1` in `Cargo.toml`
+  and `TESTING.md` T5, and deduplicated `ROOT` across the audit and hook scripts into
+  `scripts/audit/project.py` (ADR-0055).
+- **Next**: comprehensive refactoring units C–D (`selftest.py` and `pre-push` hook,
+  ADR-0056; `viskit-filters` `to_f32` / `len_f64` cleanup).
 - **Unresolved**: Antigravity was observed running `scripts/hooks/claude_guard.py` from
   `.agents/hooks.json` and refusing `git push origin --delete` on 2026-12-21; whether
   `provenance_guard.py` is also triggered identically on every tool call has not been

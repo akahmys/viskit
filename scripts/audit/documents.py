@@ -30,9 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 from paths import JAPANESE, text_files
-from project import LAYERS, RULE_FILES
-
-ROOT = Path(__file__).resolve().parent.parent.parent
+from project import LAYERS, ROOT, RULE_FILES
 
 PRESENT_TENSE = ["ARCHITECTURE.md", "AGENTS.md"]
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")

@@ -45,9 +45,7 @@ import sys
 from pathlib import Path
 
 from paths import committable
-from project import APPLICATIONS, UNSAFE_CALL, UNSAFE_CALLERS, UNSAFE_MODULES
-
-ROOT = Path(__file__).resolve().parent.parent.parent
+from project import APPLICATIONS, ROOT, UNSAFE_CALL, UNSAFE_CALLERS, UNSAFE_MODULES
 
 ASSERT = re.compile(r"(?<![\w:])(?:std::|core::)?assert(?:_eq|_ne)?!")
 FN = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?fn\s+(\w+)")

@@ -21,9 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from project import FUZZ_DIRS, OUTPUT_DIRS
+from project import FUZZ_DIRS, OUTPUT_DIRS, ROOT
 
-ROOT = Path(__file__).resolve().parent.parent.parent
 # Japanese letters, and CJK punctuation and full-width forms (AGENTS.md writing rule 6),
 # for every check of the repository's text and of a commit's message.
 JAPANESE = re.compile("[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]")

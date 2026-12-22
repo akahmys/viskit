@@ -30,9 +30,8 @@ import sys
 from pathlib import Path
 
 from paths import committable
-from project import APPLICATIONS
+from project import APPLICATIONS, ROOT
 
-ROOT = Path(__file__).resolve().parent.parent.parent
 TAG = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 WORKSPACE_VERSION = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
 FEATURES = re.compile(r"^\[features\]\s*$(.*?)(?=^\[|\Z)", re.MULTILINE | re.DOTALL)

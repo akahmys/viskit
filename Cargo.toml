@@ -82,3 +82,7 @@ unnecessary_wraps = "deny"              # Rule 22: no Result or Option that cann
 needless_pass_by_value = "deny"         # Rule 22: no owned argument only read
 significant_drop_in_scrutinee = "deny"  # Rule 22: no guard held past its use
 unused_self = "deny"                    # Rule 22: no self never read
+
+# One codegen unit for benchmarks so inlining does not drift with partitioning (TESTING.md T5, ADR-0055).
+[profile.bench]
+codegen-units = 1

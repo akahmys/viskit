@@ -31,7 +31,7 @@ from typing import Optional
 # The audit's own lists, so that a commit is held to the same as the repository.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "audit"))
 from paths import JAPANESE  # noqa: E402
-from project import RULE_FILES as RULE_PATTERN  # noqa: E402
+from project import ROOT, RULE_FILES as RULE_PATTERN  # noqa: E402
 
 ADR_NAME = re.compile(r"\bADR-(\d{4})\b")
 ADR_FILE = re.compile(r"^docs/adr/(\d{4})-")
@@ -45,7 +45,6 @@ TEST_LIST = re.compile(r"^crates/[^/]+/test-list\.txt$")
 SOURCE = re.compile(r"^crates/([^/]+)/src/")
 BENCHMARKS = re.compile(r"^Benchmarks\b", re.MULTILINE)
 UNTIMED = re.compile(r"^Benchmarks: not on a timed path$", re.MULTILINE)
-ROOT = Path(__file__).resolve().parent.parent.parent
 TICKED = re.compile(r"^\s*- \[x\]", re.MULTILINE)
 STATUS = re.compile(r"^## 1\. .*?(?=^## 2\. )", re.MULTILINE | re.DOTALL)
 REMOVED = re.compile(r"^-(?!--)", re.MULTILINE)
