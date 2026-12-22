@@ -15,12 +15,12 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-22, completed the refactoring pass (ADR-0049, ADR-0014
-  amended, ADR-0050, ADR-0051, ADR-0042 amended, ADR-0052, ADR-0053, full Stage 10–13
-  mutant elimination, `ARCHITECTURE.md` / README refresh, and manual audit of
-  non-mechanical rules).
-- **Next**: owner's choice — a `1.8.1` patch release, or a new stage from `Later,
-  unordered` (§2).
+- **Done, last**: on 2026-12-22, cut patch release `1.8.1` (tagged `v1.8.1`), closing the
+  post-1.8.0 refactoring pass (ADR-0049, ADR-0014 amended, ADR-0050, ADR-0051, ADR-0042
+  amended, ADR-0052, ADR-0053, full Stage 10–13 mutant elimination, and documentation
+  refresh).
+- **Next**: owner creates GitHub release `1.8.1` and publishes the seven crates' `1.8.1` to
+  crates.io (TESTING.md V4); then owner's choice of a new stage from `Later, unordered` (§2).
 - **Unresolved**: Antigravity was observed running `scripts/hooks/claude_guard.py` from
   `.agents/hooks.json` and refusing `git push origin --delete` on 2026-12-21; whether
   `provenance_guard.py` is also triggered identically on every tool call has not been

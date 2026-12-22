@@ -4,6 +4,34 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 1.8.1 (2026-12-22)
+
+Maintenance and quality patch release following the post-1.8.0 refactoring pass. Nothing
+breaks `1.8.0`'s public API (`cargo-semver-checks` passes against `v1.8.0`, TESTING.md V9).
+The minimum Rust version stays 1.98 (TESTING.md V7).
+
+### Fixed
+
+- `viskit-filters`, `viskit-render`, `viskit`: eliminated all 18 Rule 22 clippy hits of
+  wasted work (`or_fun_call`, `unnecessary_wraps`, `needless_pass_by_value`,
+  `significant_drop_in_scrutinee`, `unused_self`, ADR-0050), simplified redundant guards in
+  `edges.rs`, `lighting.rs`, `scene.rs`, `stream.rs`, `surface.rs`, `texture.rs` and
+  `calculator::tokenize`, and achieved 0 missed mutants across the entire workspace.
+- `viskit`: added `[package.metadata.docs.rs] all-features = true` so docs.rs documents
+  optional `render` and `brodo` modules (ADR-0053).
+- Updated `ARCHITECTURE.md`, `README.md`, crate READMEs (`viskit`, `viskit-io`,
+  `viskit-filters`, `viskit-render`) and `python/README.md` to match stages 7–13.
+
+### Tooling & Tests
+
+- Added std-only benchmark harness (`crates/viskit-core/benches/harness/mod.rs`) and dated
+  `Apple M5` baselines for `viskit-io`, `viskit-filters` and `viskit-render` (ADR-0051).
+- Brought `python/` formatting, clippy, Rule 12/13 checks, `maturin` and `pytest` into the
+  audit gate (ADR-0042, amended).
+- Added mechanical gate checks for release tags (ADR-0049), working-tree personal secret
+  scanning (ADR-0014, amended), S4 `brodo` isolation, S5 closing-keyword ban and V8
+  crates.io/docs.rs metadata (ADR-0053), and tightened rule documents (ADR-0052).
+
 ## 1.8.0 (2026-12-08)
 
 Closes stage 13, viskit-unique capabilities and Python parity (ROADMAP.md §2, ADR-0048).
