@@ -15,7 +15,7 @@ Add `viskit` to `Cargo.toml` (requires Rust 1.98 or later, Edition 2024):
 
 ```toml
 [dependencies]
-viskit = "1"
+viskit = "2"
 ```
 
 To enable WebGPU (`wgpu`) drawing or `brodo` sparse-grid conversions, opt into their
@@ -23,9 +23,9 @@ features:
 
 ```toml
 [dependencies]
-viskit = { version = "1", features = ["render"] }
+viskit = { version = "2", features = ["render"] }
 # 64-bit targets only:
-# viskit = { version = "1", features = ["render", "brodo"] }
+# viskit = { version = "2", features = ["render", "brodo"] }
 ```
 
 ## Features

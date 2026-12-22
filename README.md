@@ -68,21 +68,21 @@ Depend on the `viskit` facade crate from crates.io:
 
 ```toml
 [dependencies]
-viskit = "1"
+viskit = "2"
 # Or opt into WebGPU drawing and/or brodo sparse-grid conversions:
-# viskit = { version = "1", features = ["render", "brodo"] }
+# viskit = { version = "2", features = ["render", "brodo"] }
 ```
 
 Or depend on individual layer crates directly:
 
 ```toml
 [dependencies]
-viskit-core = "1"
-viskit-io = "1"
-viskit-filters = "1"
-viskit-pipeline = "1"
-viskit-render = "1"
-viskit-brodo = "1"
+viskit-core = "2"
+viskit-io = "2"
+viskit-filters = "2"
+viskit-pipeline = "2"
+viskit-render = "2"
+viskit-brodo = "2"
 ```
 
 - Needs Rust 1.98 or later (Edition 2024), with no C or C++ build dependencies.

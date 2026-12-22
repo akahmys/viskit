@@ -118,8 +118,8 @@ translated; a format is written in docs/formats.md.
 | `crates/viskit-render/src/compute.rs` | nothing else |
 | `crates/viskit-render/src/compute_grad.wgsl` | nothing else |
 | `crates/viskit-render/src/screen.rs` | nothing else |
-| `crates/viskit-brodo/src/sparse.rs` | brodo's `crates/brodo/src/view.rs` and `crates/brodo/src/tree.rs` at v1.2.0, for a view's background, leaves, tiles and their levels' edges (ADR-0026) |
-| `crates/viskit-brodo/src/convert.rs` | brodo's ARCHITECTURE.md, sections 4.1, 4.6 and 4.7, and `crates/brodo/src/view.rs`, `crates/brodo/src/tree.rs` and `crates/brodo/src/vtk.rs` at v1.2.0, for a leaf's values in order, a tile's region, and how brodo's own `.vtu` places voxels in index space (ADR-0018) |
+| `crates/viskit-brodo/src/sparse.rs` | brodo's `crates/brodo/src/view.rs` and `crates/brodo/src/tree.rs` at v1.2.0 and `topology.rs` (`LeafNumber`) at v3.0.0 (ADR-0026, ADR-0054), for a view's background, leaves, tiles and their levels' edges |
+| `crates/viskit-brodo/src/convert.rs` | brodo's ARCHITECTURE.md, sections 4.1, 4.6 and 4.7, `crates/brodo/src/view.rs`, `crates/brodo/src/tree.rs` and `crates/brodo/src/vtk.rs` at v1.2.0, and `topology.rs` (`LeafNumber`) at v3.0.0 (ADR-0018, ADR-0054), for a leaf's values in order, a tile's region, and how brodo's own `.vtu` places voxels in index space |
 | `crates/viskit-filters/src/lib.rs` | nothing else |
 | `crates/viskit-filters/src/error.rs` | nothing else |
 | `crates/viskit-filters/src/gather.rs` | nothing else |
