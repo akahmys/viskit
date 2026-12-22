@@ -482,6 +482,6 @@ Built (ADR-0035):
   components; the background is not written.
 - brodo keeps its own ASCII `.vtu` output for checking its results; viskit's I/O is for
   everything else.
-- `viskit-brodo` depends on brodo from crates.io as `brodo = "1.2"`, the least version
-  giving `GridView::regions`, the exact version the one `Cargo.lock` holds (ADR-0016);
-  the format versions it reads are brodo's (brodo's ARCHITECTURE.md, section 7).
+- `viskit-brodo` depends on brodo from crates.io as `brodo = "3.0"`, the exact version the
+  one `Cargo.lock` holds (ADR-0054); the format versions it reads are brodo's (brodo's
+  ARCHITECTURE.md, section 7).

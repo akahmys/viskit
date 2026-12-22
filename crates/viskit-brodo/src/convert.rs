@@ -1,6 +1,7 @@
 //! A frozen grid to a `MultiBlock` of `ImageData` leaves and tiles, in index space
 //! (ARCHITECTURE.md §10, ADR-0018).
 
+use brodo::topology::LeafNumber;
 use brodo::tree::{Coord, TileLevel};
 use brodo::view::GridView;
 use viskit_core::{Array, Attributes, ImageData, MultiBlock};
@@ -81,7 +82,7 @@ impl Blocks {
     ) -> Result<(), Error> {
         let mut arrays = Vec::with_capacity(self.leaves.len());
         for n in (0_u32..).take(self.leaves.len()) {
-            arrays.push(array(name, view.leaf(n)?)?);
+            arrays.push(array(name, view.leaf(LeafNumber::new(n))?)?);
         }
         for ((_, data), a) in self.leaves.iter_mut().zip(arrays) {
             push::<T>(data, a)?;

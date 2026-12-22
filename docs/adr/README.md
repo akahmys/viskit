@@ -83,3 +83,4 @@ A record is `Proposed` until the human accepts it.
 | [0051](0051-benchmarks-use-brodo-s-harness-for-io-filters-and-render.md) | Benchmarks use brodo's harness for `viskit-io`, `viskit-filters` and `viskit-render` |
 | [0052](0052-tighten-rule-documents-to-their-roles.md) | Tighten rule documents to their declared roles |
 | [0053](0053-mechanize-s4-s5-and-v8-checks.md) | Mechanize S4 `brodo` isolation, S5 closing-keyword ban and V8 package metadata |
+| [0054](0054-upgrade-to-brodo-3-and-viskit-2-0-0.md) | Upgrade `viskit-brodo` to `brodo` 3.0 and release viskit 2.0.0 |

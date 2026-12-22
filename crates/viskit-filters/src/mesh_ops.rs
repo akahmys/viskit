@@ -263,10 +263,10 @@ impl CleanPolyData {
     ///
     /// # Errors
     ///
-    /// [`Error::NonFiniteBound`] if `tolerance` is non-finite or negative.
+    /// [`Error::InvalidTolerance`] if `tolerance` is non-finite or negative.
     pub fn tolerance(mut self, tolerance: f64) -> Result<Self, Error> {
         if !tolerance.is_finite() || tolerance < 0.0 {
-            return Err(Error::NonFiniteBound(tolerance));
+            return Err(Error::InvalidTolerance(tolerance));
         }
         self.tolerance = tolerance;
         Ok(self)
@@ -459,10 +459,10 @@ impl Smooth {
     ///
     /// # Errors
     ///
-    /// [`Error::NonFiniteBound`] if `relaxation` is non-finite or outside `[0.0, 1.0]`.
+    /// [`Error::InvalidRelaxation`] if `relaxation` is non-finite or outside `[0.0, 1.0]`.
     pub fn new(iterations: usize, relaxation: f64) -> Result<Self, Error> {
         if !relaxation.is_finite() || !(0.0..=1.0).contains(&relaxation) {
-            return Err(Error::NonFiniteBound(relaxation));
+            return Err(Error::InvalidRelaxation(relaxation));
         }
         Ok(Self { iterations, relaxation })
     }

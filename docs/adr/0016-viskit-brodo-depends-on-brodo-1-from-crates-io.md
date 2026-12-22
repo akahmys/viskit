@@ -1,6 +1,6 @@
 # ADR-0016: `viskit-brodo` depends on brodo 1 from crates.io
 
-- **Status**: Amended
+- **Status**: Superseded by ADR-0054
 - **Date**: 2026-11-08
 
 ## Context

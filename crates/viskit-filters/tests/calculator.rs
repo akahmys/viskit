@@ -101,9 +101,20 @@ fn whitespace_numbers_and_names_are_read_to_their_end() {
 
 #[test]
 fn a_missing_array_a_vector_or_an_unknown_symbol_is_refused() {
-    for expr in ["c+1", "v*2", "a $ b"] {
+    assert!(matches!(
+        Calculator::new(Association::Point, "r", "c+1").execute(&dataset()),
+        Err(viskit_filters::Error::MissingArray { .. })
+    ));
+    assert!(matches!(
+        Calculator::new(Association::Point, "r", "v*2").execute(&dataset()),
+        Err(viskit_filters::Error::ScalarComponents { .. })
+    ));
+    for expr in ["a $ b", "1..2"] {
         assert!(
-            Calculator::new(Association::Point, "r", expr).execute(&dataset()).is_err(),
+            matches!(
+                Calculator::new(Association::Point, "r", expr).execute(&dataset()),
+                Err(viskit_filters::Error::InvalidExpression(_))
+            ),
             "{expr}"
         );
     }

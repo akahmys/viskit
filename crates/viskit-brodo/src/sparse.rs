@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use brodo::topology::LeafNumber;
 use brodo::view::GridView;
 use viskit_core::{LEAF_VALUES, SparseVolume, Tile};
 
@@ -22,7 +23,7 @@ pub fn to_sparse(view: &GridView<'_, f32>) -> Result<SparseVolume, Error> {
     let leaves = regions.leaves().to_vec();
     let mut values = Vec::with_capacity(leaves.len().saturating_mul(LEAF_VALUES));
     for n in (0_u32..).take(leaves.len()) {
-        values.extend_from_slice(view.leaf(n)?);
+        values.extend_from_slice(view.leaf(LeafNumber::new(n))?);
     }
     let mut tiles = Vec::with_capacity(regions.tiles().len());
     for &(level, origin, value) in regions.tiles() {

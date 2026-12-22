@@ -84,7 +84,9 @@ fn parse_symbol(b: u8, expect_unary: bool) -> Result<Token, Error> {
         b'^' => Ok(Token::Op(Op::Pow)),
         b'(' => Ok(Token::LParen),
         b')' => Ok(Token::RParen),
-        _ => Err(Error::NonFiniteBound(f64::NAN)),
+        other => {
+            Err(Error::InvalidExpression(format!("unexpected character {:?}", char::from(other))))
+        }
     }
 }
 
@@ -98,7 +100,9 @@ fn tokenize(expr: &str) -> Result<Vec<Token>, Error> {
         if b.is_ascii_digit() || b == b'.' {
             let len = rest.bytes().take_while(|c| c.is_ascii_digit() || *c == b'.').count();
             let (num, tail) = rest.split_at(len);
-            let val: f64 = num.parse().map_err(|_| Error::NonFiniteBound(f64::NAN))?;
+            let val: f64 = num
+                .parse()
+                .map_err(|_| Error::InvalidExpression(format!("invalid number {num:?}")))?;
             tokens.push(Token::Num(val));
             expect_unary = false;
             rest = tail;

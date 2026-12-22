@@ -4,6 +4,23 @@ Each version, newest first, with the stages it closed and every change that brea
 (TESTING.md V2, V3). A change to the VTK versions a writer writes or a reader accepts is
 recorded here (V6).
 
+## 2.0.0 (2026-12-22)
+
+Upgrades `viskit-brodo` to `brodo` 3.0.0 and replaces overloaded `Error::NonFiniteBound`
+uses in `viskit-filters` with dedicated typed error variants (ADR-0054). Raises MAJOR for
+the breaking changes below (TESTING.md V2, V9). The minimum Rust version stays 1.98
+(ADR-0005).
+
+### Breaking
+
+- `viskit-brodo` (and `viskit` with the `brodo` feature): upgraded `brodo` dependency from
+  `1.2` to `3.0` (`brodo 3.0.0`, ADR-0054); public APIs (`to_multiblock`, `to_sparse`,
+  `Blocks`, `Error::Grid`) now take and expose `brodo` 3.0 types.
+- `viskit-filters`: added three variants to the non-exhaustive-free `Error` enum
+  (`Error::InvalidExpression(String)`, `Error::InvalidTolerance(f64)`,
+  `Error::InvalidRelaxation(f64)`), replacing `Error::NonFiniteBound` in `Calculator`,
+  `CleanPolyData::tolerance` and `Smooth::new` (ADR-0054, CODING.md Rule 21).
+
 ## 1.8.1 (2026-12-22)
 
 Maintenance and quality patch release following the post-1.8.0 refactoring pass. Nothing

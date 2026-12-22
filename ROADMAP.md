@@ -15,11 +15,12 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-22, cut patch release `1.8.1` (tagged `v1.8.1`), closing the
-  post-1.8.0 refactoring pass (ADR-0049, ADR-0014 amended, ADR-0050, ADR-0051, ADR-0042
-  amended, ADR-0052, ADR-0053, full Stage 10–13 mutant elimination, and documentation
-  refresh).
-- **Next**: owner creates GitHub release `1.8.1` and publishes the seven crates' `1.8.1` to
+- **Done, last**: on 2026-12-22, cut major release `2.0.0` (tagged `v2.0.0`, ADR-0054):
+  upgraded `viskit-brodo` to `brodo` 3.0.0 and gave `Calculator`, `CleanPolyData::tolerance`
+  and `Smooth::new` dedicated `viskit_filters::Error` variants. Before it, `1.8.1` was
+  tagged, released on GitHub and published to crates.io on 2026-12-22 (all seven crates
+  verified at `1.8.1`).
+- **Next**: owner creates GitHub release `2.0.0` and publishes the seven crates' `2.0.0` to
   crates.io (TESTING.md V4); then owner's choice of a new stage from `Later, unordered` (§2).
 - **Unresolved**: Antigravity was observed running `scripts/hooks/claude_guard.py` from
   `.agents/hooks.json` and refusing `git push origin --delete` on 2026-12-21; whether
@@ -390,9 +391,6 @@ zero-copy, and Python exposes all Stage 9–13 APIs.
 
 ### Later, unordered
 
-- `viskit_filters::Error` (`2.0.0`, semver MAJOR): add dedicated variants (e.g. for
-  `Calculator` syntax/symbol errors and Stage 10–13 parameter errors) instead of reusing
-  `Error::NonFiniteBound(f64::NAN)` (CODING.md Rule 21)
 - VTKHDF, after an exception to CODING.md Rule 12 for HDF5
 - Higher-order cells and polyhedra
 - `.pvd` time series, once an oracle exists

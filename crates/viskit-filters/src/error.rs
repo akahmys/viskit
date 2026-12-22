@@ -94,6 +94,15 @@ pub enum Error {
     /// A sparse-to-blocks voxel size was non-finite or not positive.
     #[error("voxel size {0} must be finite and positive")]
     InvalidVoxelSize(f64),
+    /// A calculator expression contained an invalid symbol or malformed numeric literal.
+    #[error("invalid calculator expression: {0}")]
+    InvalidExpression(String),
+    /// A merge tolerance was non-finite or negative.
+    #[error("merge tolerance {0} must be finite and non-negative")]
+    InvalidTolerance(f64),
+    /// A smoothing relaxation factor was non-finite or outside `[0.0, 1.0]`.
+    #[error("smoothing relaxation {0} must be finite and in [0.0, 1.0]")]
+    InvalidRelaxation(f64),
     /// Constructing an output dataset failed a data-model invariant.
     #[error(transparent)]
     Core(#[from] viskit_core::Error),
