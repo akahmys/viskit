@@ -10,7 +10,7 @@ use viskit_core::{
     UnstructuredGrid,
 };
 
-use crate::gather::{gather_attributes, gather_points, len_f64};
+use crate::gather::{gather_attributes, gather_points, len_f64, to_f32};
 use crate::grid::{ImageTopology, all_image_points_f64, mesh_point_xyz, poly_cells};
 use crate::{Error, Filter};
 
@@ -41,14 +41,6 @@ impl TransformFilter {
             m[2][0] * p[0] + m[2][1] * p[1] + m[2][2] * p[2] + m[2][3],
         ]
     }
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "transformed F32 points preserve input Float32 precision (ADR-0003)"
-)]
-fn to_f32(v: f64) -> f32 {
-    v as f32
 }
 
 fn transform_points(points: &Points, tf: &TransformFilter) -> Result<Points, Error> {

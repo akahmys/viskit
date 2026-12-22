@@ -15,10 +15,10 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   variants). Each version is tagged and released on GitHub with its CHANGELOG.md section
   as notes. On crates.io the seven crates stand at `2.0.0`, read from its API on
   2026-12-22; 1.4.0 to 1.7.0 were never published there.
-- **Done, last**: on 2026-12-22, added `scripts/audit/selftest.py` (`[T3]` gate step) and
-  `scripts/hooks/pre-push` backed by `target/gate-passed/<sha>` (ADR-0056).
-- **Next**: comprehensive refactoring unit D (`viskit-filters` `to_f32` / `len_f64`
-  cleanup).
+- **Done, last**: on 2026-12-22, deduplicated `to_f32` across five `viskit-filters`
+  modules into `crate::gather::to_f32` and widened `len_f64` to convert via `from_u64`.
+- **Next**: open requests (§4) or the next stage when a use asks for it (ARCHITECTURE.md
+  §2, P1).
 - **Unresolved**: Antigravity was observed running `scripts/hooks/claude_guard.py` from
   `.agents/hooks.json` and refusing `git push origin --delete` on 2026-12-21; whether
   `provenance_guard.py` is also triggered identically on every tool call has not been

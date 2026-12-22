@@ -5,6 +5,7 @@ use std::sync::Arc;
 use rayon::prelude::*;
 use viskit_core::{Array, Attribute, Attributes, DataArray, Points, PolyData};
 
+use crate::gather::to_f32;
 use crate::grid::mesh_point_xyz;
 use crate::{Error, Filter};
 
@@ -33,11 +34,6 @@ impl PolyDataNormals {
         self.compute_cell_normals = enable;
         self
     }
-}
-
-#[expect(clippy::cast_possible_truncation, reason = "VTK vtkPolyDataNormals emits Float32 normals")]
-fn to_f32(v: f64) -> f32 {
-    v as f32
 }
 
 fn polygon_unit_normal(points: &Points, raw: &[i64]) -> [f64; 3] {

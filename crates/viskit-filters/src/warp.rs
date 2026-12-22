@@ -8,7 +8,7 @@ use viskit_core::{
     UnstructuredGrid,
 };
 
-use crate::gather::{from_i64, from_u64, resolve_scalar, scalar_as_f64};
+use crate::gather::{from_i64, from_u64, resolve_scalar, scalar_as_f64, to_f32};
 use crate::grid::{ImageTopology, all_image_points_f64};
 use crate::{Error, Filter, ScalarSource, VectorSource};
 
@@ -157,14 +157,6 @@ fn read_elem_f64(data: &DataArray, idx: usize) -> f64 {
 fn vec3_at(data: &DataArray, pt: usize) -> [f64; 3] {
     let b = pt * 3;
     [read_elem_f64(data, b), read_elem_f64(data, b + 1), read_elem_f64(data, b + 2)]
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "warped F32 points preserve input Float32 precision (ADR-0003)"
-)]
-fn to_f32(v: f64) -> f32 {
-    v as f32
 }
 
 fn warp_points(points: &Points, disp: impl Fn(usize) -> [f64; 3] + Sync) -> Result<Points, Error> {

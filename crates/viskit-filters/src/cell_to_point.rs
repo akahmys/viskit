@@ -5,7 +5,7 @@ use std::sync::Arc;
 use rayon::prelude::*;
 use viskit_core::{Array, Attribute, Attributes, DataArray, ImageData, PolyData, UnstructuredGrid};
 
-use crate::gather::{from_i64, from_u64, len_f64};
+use crate::gather::{from_i64, from_u64, len_f64, to_f32};
 use crate::grid::poly_cells;
 use crate::{Error, Filter};
 
@@ -92,14 +92,6 @@ fn read_f64(data: &DataArray, idx: usize) -> f64 {
         DataArray::U32(v) => f64::from(v[idx]),
         DataArray::U64(v) => from_u64(v[idx]),
     }
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "VTK vtkCellDataToPointData emits Float32 for non-Float64 cell arrays"
-)]
-fn to_f32(v: f64) -> f32 {
-    v as f32
 }
 
 fn average_array_by_adj(array: &Array, n_points: usize, adj: &PointAdjacency) -> DataArray {

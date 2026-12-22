@@ -414,7 +414,17 @@ pub(crate) fn from_u64(x: u64) -> f64 {
     f64::from(high) * 4_294_967_296.0 + f64::from(low)
 }
 
-/// Converts a small point count `n` to `f64`, defaulting to `1.0` on overflow.
+/// Converts a count `n` to `f64` without truncating above `u32::MAX`.
 pub(crate) fn len_f64(n: usize) -> f64 {
-    f64::from(u32::try_from(n).unwrap_or(1))
+    from_u64(u64::try_from(n).unwrap_or(u64::MAX))
+}
+
+/// Rounds an `f64` scalar or coordinate to `f32` when preserving `Float32` precision or
+/// emitting VTK `Float32` attributes (ADR-0003).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "intentional f64-to-f32 rounding for Float32 points and VTK Float32 outputs (ADR-0003)"
+)]
+pub(crate) fn to_f32(v: f64) -> f32 {
+    v as f32
 }
