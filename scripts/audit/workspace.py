@@ -236,6 +236,16 @@ def publishing(packages: list[dict]) -> list[str]:
         manifest = Path(pkg["manifest_path"])
         if not PUBLISH_INHERITED.search(manifest.read_text()):
             out.append(f"  {name}: does not declare `publish.workspace = true` (V8)")
+        if not (1 <= len(pkg.get("keywords", [])) <= 5):
+            out.append(f"  {name}: must declare 1 to 5 keywords for crates.io (V8)")
+        if not (1 <= len(pkg.get("categories", [])) <= 5):
+            out.append(f"  {name}: must declare 1 to 5 categories for crates.io (V8)")
+        if pkg.get("features") and (pkg.get("metadata") or {}).get("docs", {}).get("rs", {}).get("all-features") is not True:
+            out.append(f"  {name}: declares features without `[package.metadata.docs.rs] all-features = true` (V8)")
+        if name != "viskit-brodo" and any(
+            d["name"] == "brodo" and d.get("kind") in (None, "build") for d in pkg.get("dependencies", [])
+        ):
+            out.append(f"  {name}: normal or build dependency on `brodo` is only allowed in `viskit-brodo` (AGENTS.md S4)")
         for licence, expected in root_licences.items():
             held = manifest.parent / licence
             if not held.is_file() or held.read_bytes() != expected:

@@ -35,6 +35,10 @@ from project import RULE_FILES as RULE_PATTERN  # noqa: E402
 
 ADR_NAME = re.compile(r"\bADR-(\d{4})\b")
 ADR_FILE = re.compile(r"^docs/adr/(\d{4})-")
+CLOSING_KEYWORD = re.compile(
+    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#\d+\b",
+    re.IGNORECASE,
+)
 SCISSORS = re.compile(r"^# -+ >8 -+$", re.MULTILINE)
 RULE_FILES = re.compile(RULE_PATTERN)
 TEST_LIST = re.compile(r"^crates/[^/]+/test-list\.txt$")
@@ -70,6 +74,8 @@ def check(message: str, changed: list[str], diff) -> list[str]:
     function giving its diff of some paths, as the hook and as the audit see one."""
     if JAPANESE.search(message):
         return ["the message must be in English (AGENTS.md writing rule 6)"]
+    if m := CLOSING_KEYWORD.search(message):
+        return [f"commit message must not use a closing keyword ({m.group(0)!r}); name the issue by number alone (AGENTS.md S5)"]
     crates = benched(changed)
     if crates and not BENCHMARKS.search(message):
         return ["this changes the src/ of " + ", ".join(sorted(crates)) + ", so a line of the "

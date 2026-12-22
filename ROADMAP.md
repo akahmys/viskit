@@ -15,15 +15,15 @@ each version holds is in CHANGELOG.md, and why in docs/adr/.
   GitHub with its CHANGELOG.md section as notes, read on 2026-12-08. On crates.io the
   seven crates stand at 1.8.0, read from its API on 2026-12-09; 1.4.0 to 1.7.0 were never
   published there.
-- **Done, last**: on 2026-12-22, the refactoring's rule-document cleanup (ADR-0052):
-  removed restatements across `TESTING.md` and `AUDITING.md` in favour of links to each
-  rule's single home (AGENTS.md writing rule 1), replaced `TESTING.md` §3's stale
-  `fuzz/Cargo.toml` template with benchmark and `python/` run commands, and brought
-  `AUDITING.md` §2's `.betterleaks.toml` allow-list summary up to date. Before it, the
-  fifth unit brought `python/` into the gate (ADR-0042, amended) and the fourth unit added
-  benchmarks and dated `Apple M5` baselines (ADR-0051).
-- **Next**: mechanizing the remaining enforceable rules (S4, S5, V8); then the scripts, the
-  code and the documents, each unit's decision put to the owner.
+- **Done, last**: on 2026-12-22, the refactoring's seventh unit, mechanizing the remaining
+  enforceable rules (ADR-0053): `commit_msg_check.py` rejects closing keywords (AGENTS.md
+  S5), and `workspace.py` enforces `brodo` normal/build dependency isolation in
+  `viskit-brodo` (AGENTS.md S4) and crates.io `keywords`/`categories`/`docs.rs` metadata
+  (TESTING.md V8, with `[package.metadata.docs.rs]` added to `crates/viskit/Cargo.toml`).
+  Before it, ADR-0052 tightened the rule documents to their declared roles, ADR-0042
+  (amended) brought `python/` into the gate, and ADR-0051 added benchmarks and baselines.
+- **Next**: the refactoring's remaining areas — the scripts, the code and the documents —
+  each unit's decision put to the owner.
 - **Unresolved**: whether Antigravity runs both guards from `.agents/hooks.json`, whose
   commands assume the hook runs in `.agents/`, and refuses a denied command (ADR-0036,
   amended): its documentation does not say, and only the owner, in Antigravity, can

@@ -12,6 +12,10 @@ categories = ["science", "visualization", "graphics"]
 # The package holds its sources, README and licences, never its tests (TESTING.md V8).
 include = ["src/**", "README.md", "LICENSE-APACHE", "LICENSE-MIT"]
 
+# docs.rs documents every feature (TESTING.md V8, ADR-0053).
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 # Lightweight defaults that build on wasm32-unknown-unknown; `render` (wgpu) and `brodo`
 # (64-bit targets only) are opt-in (ADR-0040).

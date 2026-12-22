@@ -82,3 +82,4 @@ A record is `Proposed` until the human accepts it.
 | [0050](0050-no-work-is-done-for-nothing.md) | No work is done for nothing |
 | [0051](0051-benchmarks-use-brodo-s-harness-for-io-filters-and-render.md) | Benchmarks use brodo's harness for `viskit-io`, `viskit-filters` and `viskit-render` |
 | [0052](0052-tighten-rule-documents-to-their-roles.md) | Tighten rule documents to their declared roles |
+| [0053](0053-mechanize-s4-s5-and-v8-checks.md) | Mechanize S4 `brodo` isolation, S5 closing-keyword ban and V8 package metadata |
